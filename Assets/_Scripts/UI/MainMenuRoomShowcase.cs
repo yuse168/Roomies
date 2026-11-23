@@ -14,19 +14,34 @@ using UnityEngine.Rendering.Universal;
 [DisallowMultipleComponent]
 public sealed class MainMenuRoomShowcase : MonoBehaviour
 {
-    public const int CurrentBuildVersion = 3;
+    // 4: ゲーム本編と同じ街並み（RoomiesNeighborhood）も背景に置くようにした
+    // 5-6: キャラとカメラをリビングの床の高さへ移した
+    // 7: コピーした部屋の当たり判定を外した（巨大MeshColliderの警告対策）
+    public const int CurrentBuildVersion = 7;
 
-    // 構図（1920x1080想定）
-    private static readonly Vector3 CameraPosition = new Vector3(21.4f, 7.15f, 19.7f);
-    private static readonly Vector3 FallbackSubject = new Vector3(17.3f, 5.72f, 16.73f);
-    private const float SubjectEyeHeight = 0.45f;   // 足元基準からの見上げ補正
-    private const float FrameBias        = 1.15f;   // 被写体を画面右へ寄せる量
-    private const float FieldOfView      = 40f;
+    // 構図（1920x1080想定）。シェアハウスのリビング（床の高さ 約3.3）の中から写す
+    [Header("構図")]
+    [Tooltip("カメラの位置（ワールド座標）。")]
+    [SerializeField] private Vector3 cameraAnchor = new Vector3(21.4f, 5.3f, 19.7f);
+    [Tooltip("キャラがいないときに見る位置。")]
+    [SerializeField] private Vector3 fallbackSubject = new Vector3(17.3f, 4.18f, 16.73f);
+    [Tooltip("足元基準からの見上げ補正。")]
+    [SerializeField] private float subjectEyeHeight = 0.45f;
+    [Tooltip("被写体を画面右へ寄せる量。")]
+    [SerializeField] private float frameBias = 1.15f;
+    [SerializeField] private float fieldOfView = 40f;
 
     [SerializeField] private Transform roomRoot;
     [SerializeField] private Transform[] characters;
     [SerializeField] private Material skyboxMaterial;
     [SerializeField, HideInInspector] private int buildVersion;
+
+    // 夜の部屋に合わせた空と外の光（本編の夜と同じ値）。部屋の中の明かりはシーンに置く
+    [Header("空と外の光")]
+    [SerializeField, Range(0f, 2f)] private float ambientIntensity = 0.5f;
+    [SerializeField, Range(0f, 2f)] private float reflectionIntensity = 0.45f;
+    [SerializeField, Range(0f, 3f)] private float sunIntensity = 0.12f;
+    [SerializeField] private Color sunColor = new Color(0.6f, 0.72f, 1f);
 
     private Camera showcaseCamera;
     private Vector3 cameraPosition;
@@ -60,11 +75,9 @@ public sealed class MainMenuRoomShowcase : MonoBehaviour
         ConfigurePostProcessing();
         ConfigureLighting();
 
-        if (roomRoot != null)
-        {
-            foreach (Collider collider in roomRoot.GetComponentsInChildren<Collider>(true))
-                collider.enabled = false;
-        }
+        // 背景は見せるだけ。部屋・街並みの当たり判定は使わない
+        foreach (Collider collider in GetComponentsInChildren<Collider>(true))
+            collider.enabled = false;
     }
 
     private void PrepareCharacters()
@@ -103,9 +116,9 @@ public sealed class MainMenuRoomShowcase : MonoBehaviour
     /// </summary>
     private void FrameSubject()
     {
-        cameraPosition = CameraPosition;
+        cameraPosition = cameraAnchor;
 
-        Vector3 subject = FallbackSubject;
+        Vector3 subject = fallbackSubject;
         int counted = 0;
         Vector3 sum = Vector3.zero;
         for (int i = 0; i < characters.Length; i++)
@@ -118,7 +131,7 @@ public sealed class MainMenuRoomShowcase : MonoBehaviour
 
         Vector3 forward = (subject - cameraPosition).normalized;
         Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
-        cameraFocus = subject + Vector3.up * SubjectEyeHeight - right * FrameBias;
+        cameraFocus = subject + Vector3.up * subjectEyeHeight - right * frameBias;
     }
 
     private void ApplyCamera()
@@ -129,15 +142,15 @@ public sealed class MainMenuRoomShowcase : MonoBehaviour
         showcaseCamera.transform.position = cameraPosition;
         showcaseCamera.transform.rotation =
             Quaternion.LookRotation(cameraFocus - cameraPosition, Vector3.up);
-        showcaseCamera.fieldOfView = FieldOfView;
+        showcaseCamera.fieldOfView = fieldOfView;
         showcaseCamera.clearFlags = CameraClearFlags.Skybox;
 
         if (skyboxMaterial != null)
         {
             RenderSettings.skybox = skyboxMaterial;
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Skybox;
-            RenderSettings.ambientIntensity = 0.85f;
-            RenderSettings.reflectionIntensity = 0.65f;
+            RenderSettings.ambientIntensity = ambientIntensity;
+            RenderSettings.reflectionIntensity = reflectionIntensity;
             DynamicGI.UpdateEnvironment();
         }
     }
@@ -183,54 +196,23 @@ public sealed class MainMenuRoomShowcase : MonoBehaviour
 
     private void ConfigureLighting()
     {
-        Light directional = FindAnyObjectByType<Light>();
+        // 街並みにも街灯のライトがあるので、太陽（Directional）だけを選ぶ
+        Light directional = null;
+        foreach (Light candidate in FindObjectsByType<Light>(FindObjectsSortMode.None))
+        {
+            if (candidate.type != LightType.Directional) continue;
+            directional = candidate;
+            break;
+        }
         if (directional != null)
         {
-            directional.color = new Color(1f, 0.91f, 0.80f);
-            directional.intensity = 1.45f;
+            directional.color = sunColor;
+            directional.intensity = sunIntensity;
             directional.shadows = LightShadows.Soft;
         }
 
-        // パーティーゲームらしい明るさ。影の中も沈まないよう環境光を上げる。
-        RenderSettings.ambientLight = new Color(0.48f, 0.50f, 0.64f);
-
-        CreateFillLight(
-            "Menu Warm Fill",
-            new Vector3(17.4f, 8.4f, 14.6f),
-            new Color(1f, 0.52f, 0.42f),
-            5.0f,
-            13f);
-        CreateFillLight(
-            "Menu Cool Fill",
-            new Vector3(13.8f, 7.2f, 19.2f),
-            new Color(0.28f, 0.66f, 1f),
-            3.8f,
-            11f);
-        // キャラの輪郭を背景から浮かせるリムライト
-        CreateFillLight(
-            "Menu Rim",
-            new Vector3(15.2f, 7.9f, 13.6f),
-            new Color(1f, 0.86f, 0.72f),
-            4.4f,
-            10f);
-    }
-
-    private void CreateFillLight(
-        string lightName,
-        Vector3 position,
-        Color color,
-        float intensity,
-        float range)
-    {
-        var lightObject = new GameObject(lightName);
-        lightObject.transform.SetParent(transform, false);
-        lightObject.transform.position = position;
-        Light fill = lightObject.AddComponent<Light>();
-        fill.type = LightType.Point;
-        fill.color = color;
-        fill.intensity = intensity;
-        fill.range = range;
-        fill.shadows = LightShadows.None;
+        // 部屋の明かり（吊りランプ・ネオン・キャラを照らす明かり）はシーンに置いてある
+        // （配置ツール「Roomies/Art/Restyle/Build Title Room」）。ここでは作らない。
     }
 
     private void Update()

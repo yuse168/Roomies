@@ -13,26 +13,30 @@ public class DayManager : NetworkBehaviour
     [SerializeField, Range(0f, 2f)] private float nightAmbientIntensity = 0.5f;
     [SerializeField, Range(0f, 2f)] private float morningReflectionIntensity = 0.7f;
     [SerializeField, Range(0f, 2f)] private float nightReflectionIntensity = 0.45f;
+    [SerializeField] private Light environmentSun;
+    [SerializeField, Range(0f, 3f)] private float morningSunIntensity = 1.2f;
+    [SerializeField, Range(0f, 1f)] private float nightSunIntensity = 0.12f;
 
     [Header("Day設定")]
     [SerializeField] private int maxDay = 3;
 
     [Header("家賃設定")]
+    [Tooltip("GameBalance.asset が無いときに使う家賃。通常は Resources/Balance/GameBalance を見る。")]
     [SerializeField] private int rentAmount = 500;
 
     [Header("ターン時間")]
     [SerializeField, Min(10f)] private float turnDuration = 180f;
 
     [Header("開発用")]
-    [Tooltip("Editor/Development BuildのHostでのみ、Nキーによるターン送りを許可します。")]
-    [SerializeField] private bool enableDebugDaySkip;
+    [Tooltip("Hostでのみ、Nキーによるターン送りを許可します。Editor と Development Build だけで効きます。")]
+    [SerializeField] private bool enableDebugDaySkip = true;
 
-    [Header("UI")]
-    [SerializeField] private TextMeshProUGUI dayText;
-    [SerializeField] private TextMeshProUGUI timerText;
-    [SerializeField] private DayTransitionUI transitionUI;
-    [SerializeField] private DayResultUI resultUI;
-    [SerializeField] private RentPaymentUI rentPaymentUI;
+    // UIは別シーン（GameRoomUI）にあるので、読み込まれたら GameUIRefs から受け取る
+    private TextMeshProUGUI dayText;
+    private TextMeshProUGUI timerText;
+    private DayTransitionUI transitionUI;
+    private DayResultUI resultUI;
+    private RentPaymentUI rentPaymentUI;
 
     [Header("家具のマルチ同期")]
     [Tooltip("NetworkObject + NetworkFurniture を付けた家具プレハブ。NetworkManagerのNetworkPrefabにも登録すること。")]
@@ -42,7 +46,8 @@ public class DayManager : NetworkBehaviour
     public bool CanSpawnNetworkFurniture => networkFurniturePrefab != null;
 
     // 朝への切り替え演出中フラグ（サーバー側でタイマー・再入を止める）
-    private bool isTransitioning = false;
+    private readonly NetworkVariable<bool> isTransitioning = new(false);
+    private int furnitureDeliveryCount;
 
     // 各プレイヤーの「その日の開始時点」の稼ぎ（今日の収支計算用）
     private readonly System.Collections.Generic.Dictionary<ulong, int> dayStartEarning
@@ -52,12 +57,23 @@ public class DayManager : NetworkBehaviour
     public static DayManager Instance { get; private set; }
     /// <summary>現在が夜ターンかどうか。</summary>
     public bool IsNight => currentTime != null && currentTime.Value == 1;
+    public bool IsGameOver => isGameOver.Value;
+    public bool CanBuyFurniture => IsSpawned && IsNight && !isGameOver.Value && !isTransitioning.Value;
+
+    /// <summary>朝・夜の切り替え演出中か（BGMの開始待ちなどに使う）。</summary>
+    public bool IsTransitioning => isTransitioning != null && isTransitioning.Value;
 
     /// <summary>残り時間（秒）。HUDの進捗バーなどが参照する。</summary>
     public float RemainingSeconds => remainingTime != null ? remainingTime.Value : 0f;
 
     /// <summary>1ターンの長さ（秒）。</summary>
     public float TurnDurationSeconds => turnDuration;
+
+    /// <summary>現在のDay（1始まり）。夜イベントの難易度スケールなどが参照する。</summary>
+    public int CurrentDay => currentDay != null ? Mathf.Max(1, currentDay.Value) : 1;
+
+    /// <summary>家賃徴収までの日数サイクル（既定3日）。</summary>
+    public int MaxDay => Mathf.Max(1, maxDay);
 
     // 診断用
     public int  DebugDay     => currentDay  != null ? currentDay.Value  : -1;
@@ -76,8 +92,29 @@ public class DayManager : NetworkBehaviour
         NetworkVariableReadPermission.Everyone,
         NetworkVariableWritePermission.Server);
 
+    /// <summary>
+    /// 何周目の家賃か（1始まり）。3日ごとに徴収するなら Day1〜3 が1周目、Day4〜6 が2周目。
+    /// </summary>
+    public int RentCycle => (Mathf.Max(1, CurrentDay) - 1) / MaxDay + 1;
+
+    /// <summary>
+    /// この周の基本家賃。`GameBalance.asset` があれば周ごとに上がる（難易度上昇）。
+    /// 資産が無いときはインスペクターの `rentAmount` をそのまま使う。
+    /// </summary>
+    public int BaseRentThisCycle
+    {
+        get
+        {
+            GameBalance balance = GameBalance.Current;
+            return balance != null ? balance.RentForCycle(RentCycle) : rentAmount;
+        }
+    }
+
+    /// <summary>次回家賃への上乗せ額。セーブに残して続きから戻す。</summary>
+    public int RentSurcharge => rentSurcharge != null ? rentSurcharge.Value : 0;
+
     /// <summary>次回の家賃徴収額（基本額＋上乗せ）。</summary>
-    public int CurrentRentTotal => rentAmount + rentSurcharge.Value;
+    public int CurrentRentTotal => BaseRentThisCycle + rentSurcharge.Value;
     public int DaysUntilRent
     {
         get
@@ -88,11 +125,16 @@ public class DayManager : NetworkBehaviour
         }
     }
 
-    /// <summary>夜イベントなどから次回家賃に上乗せする（サーバーのみ）。</summary>
+    /// <summary>
+    /// 夜イベントなどから次回家賃を上乗せ／値引きする（サーバーのみ）。
+    /// 負の値を渡すと値引き。値引きは基本家賃の半額までに制限する
+    /// （大家の気まぐれで家賃が無くなると3日の緊張感が消えるため）。
+    /// </summary>
     public void ServerAddRentSurcharge(int amount)
     {
-        if (!IsServer || amount <= 0) return;
-        rentSurcharge.Value += amount;
+        if (!IsServer || amount == 0) return;
+        int discountFloor = -(BaseRentThisCycle / 2);
+        rentSurcharge.Value = Mathf.Max(discountFloor, rentSurcharge.Value + amount);
     }
 
     private NetworkVariable<int> currentDay = new NetworkVariable<int>(
@@ -146,45 +188,23 @@ public class DayManager : NetworkBehaviour
     {
         if (!enabled) return;
 
-        currentDay.OnValueChanged += OnDayChanged;
-        currentTime.OnValueChanged += OnTimeChanged;
-        isGameOver.OnValueChanged += OnGameOverChanged;
+        // 朝の演出・今日の収支・家賃の支払い・HUDの文字はUIシーン（GameRoomUI）にある。
+        // UIシーンが読み込まれたら受け取る（足りないときは GameUIRefs が知らせる）
+        GameUIRefs.WhenReady(OnGameUIReady);
 
-        // 全画面の朝演出UIが未設定ならランタイムで生成する（シーン配置不要）
-        if (transitionUI == null)
-        {
-            var go = new GameObject("DayTransitionUI");
-            transitionUI = go.AddComponent<DayTransitionUI>();
-        }
-
-        // 収支リザルトUIも同様に生成
-        if (resultUI == null)
-        {
-            var go = new GameObject("DayResultUI");
-            resultUI = go.AddComponent<DayResultUI>();
-        }
-
-        // 3日目の家賃支払い演出も各クライアントでランタイム生成
-        if (rentPaymentUI == null)
-        {
-            var go = new GameObject("RentPaymentUI");
-            rentPaymentUI = go.AddComponent<RentPaymentUI>();
-        }
-
-        // 家具編集コントローラがシーンに無ければ生成する（仮カタログで動作）。
-        // 見た目を差し替えたい場合は GameRoom に FurnitureEditController を手動で置き、
-        // catalog に Prefab を割り当てること（手動配置があればそちらが使われる）。
+        // 家具編集と夜イベント管理もシーンに実体で置いてある
+        // （メニュー『Roomies/UI/Build Night Banner』が夜イベント管理も一緒に置く）
         if (FindAnyObjectByType<FurnitureEditController>() == null)
         {
-            var fgo = new GameObject("FurnitureEditController");
-            fgo.AddComponent<FurnitureEditController>();
+            Debug.LogError(
+                "[UI] FurnitureEditController がシーンにありません。GameRoom に置いてください。", this);
         }
 
-        // 夜イベント管理もシーンに無ければ生成する（シーン配置不要）
         if (FindAnyObjectByType<NightEventManager>() == null)
         {
-            var ngo = new GameObject("NightEventManager");
-            ngo.AddComponent<NightEventManager>();
+            Debug.LogError(
+                "[UI] NightEventManager がシーンにありません。" +
+                "メニュー『Roomies/UI/Build Night Banner』で置いてください。", this);
         }
 
         UpdateDayUI();
@@ -195,33 +215,57 @@ public class DayManager : NetworkBehaviour
 
     public override void OnNetworkSpawn()
     {
+        currentDay.OnValueChanged += OnDayChanged;
+        currentTime.OnValueChanged += OnTimeChanged;
+        isGameOver.OnValueChanged += OnGameOverChanged;
         if (IsServer)
         {
             remainingTime.Value = turnDuration;
             SnapshotDayStartEarnings();
         }
+        UpdateDayUI();
+        UpdateTimerUI();
+        ApplySkyMaterial(currentTime.Value);
+        ApplySmugglingTime(currentTime.Value);
+    }
+
+    public override void OnNetworkDespawn()
+    {
+        StopAllCoroutines();
+        currentDay.OnValueChanged -= OnDayChanged;
+        currentTime.OnValueChanged -= OnTimeChanged;
+        isGameOver.OnValueChanged -= OnGameOverChanged;
     }
 
     public override void OnDestroy()
     {
         base.OnDestroy();
 
+        GameUIRefs.Unsubscribe(OnGameUIReady);
         if (Instance == this) Instance = null;
+    }
 
-        currentDay.OnValueChanged -= OnDayChanged;
-        currentTime.OnValueChanged -= OnTimeChanged;
-        isGameOver.OnValueChanged -= OnGameOverChanged;
+    private void OnGameUIReady(GameUIRefs ui)
+    {
+        dayText = ui.DayText;
+        timerText = ui.TimerText;
+        transitionUI = ui.TransitionUI;
+        resultUI = ui.ResultUI;
+        rentPaymentUI = ui.RentPaymentUI;
+        UpdateDayUI();
+        UpdateTimerUI();
     }
 
     private void Update()
     {
-        if (isGameOver.Value) return;
+        if (!IsSpawned || isGameOver.Value) return;
 
         UpdateTimerUI();
 
         if (!IsServer) return;
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
+        // 開発用のターン送り。製品ビルドでは、インスペクターの設定に関係なく効かない
         if (enableDebugDaySkip &&
             Keyboard.current != null &&
             Keyboard.current.nKey.wasPressedThisFrame)
@@ -231,7 +275,7 @@ public class DayManager : NetworkBehaviour
 #endif
 
         // 朝への切り替え演出中はタイマーを止める
-        if (isTransitioning) return;
+        if (isTransitioning.Value) return;
 
         remainingTime.Value -= Time.deltaTime;
 
@@ -241,11 +285,24 @@ public class DayManager : NetworkBehaviour
         }
     }
 
+    /// <summary>
+    /// 全員が寝たときに夜を切り上げる（サーバーのみ）。
+    /// 夜のあいだだけ効く。<see cref="SleepManager"/> から呼ぶ。
+    /// </summary>
+    public void ServerSkipToMorning()
+    {
+        if (!IsServer || !IsSpawned) return;
+        if (isGameOver.Value || isTransitioning.Value) return;
+        if (currentTime.Value != 1) return;
+
+        AdvanceTurnServer();
+    }
+
     private void AdvanceTurnServer()
     {
         if (!IsServer) return;
         if (isGameOver.Value) return;
-        if (isTransitioning) return;
+        if (isTransitioning.Value) return;
 
         remainingTime.Value = turnDuration;
 
@@ -272,7 +329,7 @@ public class DayManager : NetworkBehaviour
     /// </summary>
     private IEnumerator NightEndRoutine(int nextDay, bool collectRent)
     {
-        isTransitioning = true;
+        isTransitioning.Value = true;
 
         // ---- 1) 今日の収支リザルト ----
         string resultData = BuildResultData(out int playerCount);
@@ -283,7 +340,7 @@ public class DayManager : NetworkBehaviour
         // ---- 2) 3日目だけ、全員へ家賃支払いフェーズを表示 ----
         if (collectRent)
         {
-            int total = rentAmount + rentSurcharge.Value;
+            int total = CurrentRentTotal;
             SharedMoneyManager money = SharedMoneyManager.Instance;
             int balance = money != null
                 ? money.CurrentMoney
@@ -314,7 +371,7 @@ public class DayManager : NetworkBehaviour
 
             if (!canPay)
             {
-                isTransitioning = false;
+                isTransitioning.Value = false;
                 GameOver();
                 yield break;
             }
@@ -335,67 +392,107 @@ public class DayManager : NetworkBehaviour
 
         yield return new WaitForSeconds(2.6f);
 
-        isTransitioning = false;
+        isTransitioning.Value = false;
     }
 
     /// <summary>家具をネットワーク同期で生成する（サーバー権限・代金もここで引く）。</summary>
     [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
     public void BuyFurnitureServerRpc(
         int catalogIndex,
-        Vector3 ground,
-        float yaw,
         RpcParams rpcParams = default)
     {
         ulong requester = rpcParams.Receive.SenderClientId;
-        if (networkFurniturePrefab == null)
-        {
-            FurniturePurchaseResultClientRpc(
-                requester, false, catalogIndex,
-                "同期用家具Prefabが設定されていません");
-            return;
-        }
+        bool success = TryPurchaseFurniture(requester, catalogIndex, out string message);
+        FurniturePurchaseResultClientRpc(requester, success, catalogIndex, message);
+    }
+
+    // 金額・時間帯・配達先はServerで確定し、生成に成功した注文だけ決済する。
+    private bool TryPurchaseFurniture(ulong requester, int catalogIndex, out string message)
+    {
+        message = "家具ショップは夜の自由行動中だけ利用できます";
+        if (!IsServer || !CanBuyFurniture) return false;
+
+        message = "プレイヤーの準備ができていません";
+        if (NetworkManager == null ||
+            !NetworkManager.ConnectedClients.TryGetValue(requester, out var client) ||
+            client.PlayerObject == null || !client.PlayerObject.IsSpawned)
+            return false;
+
+        message = "同期用家具Prefabの設定が不正です";
+        if (networkFurniturePrefab == null ||
+            networkFurniturePrefab.GetComponent<NetworkObject>() == null ||
+            networkFurniturePrefab.GetComponent<NetworkFurniture>() == null ||
+            !NetworkManager.NetworkConfig.Prefabs.Contains(networkFurniturePrefab))
+            return false;
 
         var item = FurnitureCatalog.Get(catalogIndex);
-        if (item == null)
-        {
-            FurniturePurchaseResultClientRpc(
-                requester, false, catalogIndex,
-                "商品データが見つかりません");
-            return;
-        }
+        message = "商品データが不正です";
+        if (item == null || item.cost <= 0 ||
+            !float.IsFinite(item.placeholderSize.x) || item.placeholderSize.x <= 0f ||
+            !float.IsFinite(item.placeholderSize.y) || item.placeholderSize.y <= 0f ||
+            !float.IsFinite(item.placeholderSize.z) || item.placeholderSize.z <= 0f)
+            return false;
+
+        // カタログのPrefabは見た目用。同期ルートの子にNetworkObjectを追加しない。
+        if (item.prefab != null && item.prefab.GetComponentInChildren<NetworkObject>(true) != null)
+            return false;
+
+        var marker = FindAnyObjectByType<FurnitureDeliveryPoint>();
+        message = "家具の配達地点が設定されていません";
+        if (marker == null) return false;
+
+        // 注文者ごとのローカルカウンターではなく、全注文で一つの配置順を使う。
+        float angle = furnitureDeliveryCount * 1.1f;
+        float radius = Mathf.Min(0.4f + 0.25f * furnitureDeliveryCount, 1.6f);
+        Vector3 ground = marker.transform.position +
+                         new Vector3(Mathf.Cos(angle) * radius, 0f, Mathf.Sin(angle) * radius);
+        Vector3 center = ground + Vector3.up * (item.placeholderSize.y * 0.5f);
+        message = "家具の配達地点が不正です";
+        if (!float.IsFinite(center.x) || !float.IsFinite(center.y) || !float.IsFinite(center.z))
+            return false;
 
         var money = SharedMoneyManager.Instance;
-        if (money == null)
+        message = $"残高不足（必要 ¥{item.cost}）";
+        if (money == null || !money.CanPay(item.cost)) return false;
+
+        GameObject go = null;
+        NetworkObject no = null;
+        try
         {
-            FurniturePurchaseResultClientRpc(
-                requester, false, catalogIndex,
-                "共有口座が見つかりません");
-            return;
+            go = Instantiate(networkFurniturePrefab, center, Quaternion.identity);
+            no = go.GetComponent<NetworkObject>();
+            no.Spawn(true);
+            NetworkFurniture furniture = go.GetComponent<NetworkFurniture>();
+            furniture.ServerSetIndex(catalogIndex);
+            // 見た目が決まってから床へ載せ直す（配達地点の高さのままだと床に埋まる）
+            furniture.ServerPlaceOnGround();
         }
+        catch (System.Exception exception)
+        {
+            RemoveFailedFurniture(go, no);
+            Debug.LogWarning($"[Furniture] 家具生成に失敗: {exception.Message}");
+            message = "家具を配達できませんでした。代金は引かれていません";
+            return false;
+        }
+
         if (!money.TrySpend(
                 item.cost,
                 SharedMoneyReason.FurniturePurchase,
                 $"client={requester}, item={item.id}"))
         {
-            FurniturePurchaseResultClientRpc(
-                requester, false, catalogIndex,
-                $"残高不足（必要 ¥{item.cost}）");
-            return;
+            RemoveFailedFurniture(go, no);
+            return false;
         }
 
-        // 仮ブロックの中心 = 地面 + 高さ/2（底が地面に乗るように）
-        Vector3 center = new Vector3(ground.x, ground.y + item.placeholderSize.y * 0.5f, ground.z);
+        furnitureDeliveryCount++;
+        message = $"{item.displayName}を配達しました";
+        return true;
+    }
 
-        var go = Instantiate(networkFurniturePrefab, center, Quaternion.Euler(0f, yaw, 0f));
-        var no = go.GetComponent<NetworkObject>();
-        no.Spawn(true);
-
-        var nf = go.GetComponent<NetworkFurniture>();
-        if (nf != null) nf.ServerSetIndex(catalogIndex);
-
-        FurniturePurchaseResultClientRpc(
-            requester, true, catalogIndex,
-            $"{item.displayName}を配達しました");
+    private static void RemoveFailedFurniture(GameObject go, NetworkObject no)
+    {
+        if (no != null && no.IsSpawned) no.Despawn(true);
+        else if (go != null) Destroy(go);
     }
 
     [ClientRpc]
@@ -486,6 +583,8 @@ public class DayManager : NetworkBehaviour
     [Rpc(SendTo.ClientsAndHost)]
     private void PlayRentPaymentClientRpc(int rent, int balance, bool canPay)
     {
+        GameAudio.Play(canPay ? "rent/paid" : "rent/failed");
+
         if (rentPaymentUI != null)
             rentPaymentUI.Play(rent, balance, canPay);
     }
@@ -591,8 +690,126 @@ public class DayManager : NetworkBehaviour
         if (!IsServer) return;
 
         isGameOver.Value = true;
+        ShowGameOverClientRpc(CurrentRentTotal);
 
         Debug.Log("GAME OVER");
+    }
+
+    [Rpc(SendTo.ClientsAndHost)]
+    private void ShowGameOverClientRpc(int rent)
+    {
+        if (GameOverScreen.Instance != null) GameOverScreen.Instance.Show(rent);
+    }
+
+    /// <summary>
+    /// セーブから進行を戻す（サーバーのみ）。
+    /// 続きから始めるときに <see cref="RunSaveManager"/> が1回だけ呼ぶ。
+    /// </summary>
+    /// <param name="savedDay">Day（1始まり）</param>
+    /// <param name="savedTime">0=朝 / 1=夜</param>
+    /// <param name="savedRemaining">そのターンの残り秒。0以下ならターンの頭から</param>
+    /// <param name="savedSurcharge">次回家賃への上乗せ額</param>
+    public void ServerApplySavedState(int savedDay, int savedTime, float savedRemaining, int savedSurcharge)
+    {
+        if (!IsServer || !IsSpawned) return;
+
+        isGameOver.Value = false;
+        isTransitioning.Value = false;
+        currentDay.Value = Mathf.Max(1, savedDay);
+        currentTime.Value = savedTime == 1 ? 1 : 0;
+        rentSurcharge.Value = savedSurcharge;
+        remainingTime.Value = savedRemaining > 1f && savedRemaining <= turnDuration
+            ? savedRemaining
+            : turnDuration;
+
+        ApplySkyMaterial(currentTime.Value);
+        ApplySmugglingTime(currentTime.Value);
+        UpdateDayUI();
+        UpdateTimerUI();
+        SnapshotDayStartEarnings();
+    }
+
+    /// <summary>
+    /// セーブにあった家具を、覚えていた場所へ置き直す（サーバーのみ）。
+    /// 買うときと違ってお金は引かない。置けなければ null を返す。
+    /// </summary>
+    public NetworkFurniture ServerSpawnFurniture(int catalogIndex, Vector3 position, float yaw)
+    {
+        if (!IsServer || !IsSpawned) return null;
+        if (!CanSpawnNetworkFurniture) return null;
+        if (FurnitureCatalog.Get(catalogIndex) == null) return null;
+        if (!float.IsFinite(position.x) || !float.IsFinite(position.y) || !float.IsFinite(position.z)) return null;
+
+        GameObject go = null;
+        NetworkObject no = null;
+        try
+        {
+            go = Instantiate(networkFurniturePrefab, position, Quaternion.Euler(0f, yaw, 0f));
+            no = go.GetComponent<NetworkObject>();
+            no.Spawn(true);
+
+            NetworkFurniture furniture = go.GetComponent<NetworkFurniture>();
+            furniture.ServerSetIndex(catalogIndex);
+            furnitureDeliveryCount++;
+            return furniture;
+        }
+        catch (System.Exception exception)
+        {
+            RemoveFailedFurniture(go, no);
+            Debug.LogWarning($"[Save] 家具の復元に失敗: {exception.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// ゲームオーバー画面の「もう一度」から呼ぶ。Day1の朝からやり直す。
+    /// 家具と所持金はそのまま残す（建て直しの楽しみを消さないため）。
+    /// </summary>
+    public void ServerRestartGame()
+    {
+        if (!IsSpawned) return;
+        if (!IsServer)
+        {
+            RequestRestartServerRpc();
+            return;
+        }
+
+        ServerRestartInternal();
+    }
+
+    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+    private void RequestRestartServerRpc(RpcParams rpcParams = default)
+    {
+        // やり直せるのはホストだけ（画面側でもボタンを隠しているが、念のため）
+        if (rpcParams.Receive.SenderClientId != NetworkManager.ServerClientId) return;
+        ServerRestartInternal();
+    }
+
+    private void ServerRestartInternal()
+    {
+        if (!IsServer || !isGameOver.Value) return;
+
+        StopAllCoroutines();
+
+        isGameOver.Value = false;
+        isTransitioning.Value = false;
+        rentSurcharge.Value = 0;
+        currentDay.Value = 1;
+        currentTime.Value = 0;
+        remainingTime.Value = turnDuration;
+        furnitureDeliveryCount = 0;
+
+        RespawnAllPlayers();
+        SnapshotDayStartEarnings();
+        HideGameOverClientRpc();
+
+        Debug.Log("ゲームをDay1からやり直します");
+    }
+
+    [Rpc(SendTo.ClientsAndHost)]
+    private void HideGameOverClientRpc()
+    {
+        if (GameOverScreen.Instance != null) GameOverScreen.Instance.Hide();
     }
 
     private void OnDayChanged(int oldDay, int newDay)
@@ -609,11 +826,13 @@ public class DayManager : NetworkBehaviour
         // 夜(1)→朝(0) になったら配達などのトリガーを発火
         if (newTime == 0)
         {
+            GameAudio.Play("day/morning");
             OnMorningArrived?.Invoke();
         }
         // 朝(0)→夜(1) になったら夜イベントのトリガーを発火
         else if (newTime == 1)
         {
+            GameAudio.Play("day/night");
             OnNightArrived?.Invoke();
         }
     }
@@ -630,6 +849,12 @@ public class DayManager : NetworkBehaviour
     {
         UpdateDayUI();
         UpdateTimerUI();
+
+        if (newValue && !oldValue)
+        {
+            GameAudio.Play("day/gameover");
+            if (GameMusic.Instance != null) GameMusic.Instance.StopMusic();
+        }
     }
 
     private void UpdateDayUI()
@@ -651,6 +876,12 @@ public class DayManager : NetworkBehaviour
     {
         bool isMorning = time == 0;
         Material skyMaterial = time == 0 ? morningSkyMaterial : nightSkyMaterial;
+
+        if (environmentSun != null)
+        {
+            environmentSun.intensity = isMorning ? morningSunIntensity : nightSunIntensity;
+            environmentSun.color = isMorning ? new Color(1f, .94f, .82f) : new Color(.6f, .72f, 1f);
+        }
 
         if (skyMaterial != null)
         {

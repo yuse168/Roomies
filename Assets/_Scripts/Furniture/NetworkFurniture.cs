@@ -173,6 +173,10 @@ public class NetworkFurniture : NetworkBehaviour
 
     private void OnHeldChanged(bool oldValue, bool newValue)
     {
+        // 持ち上げ・設置の音（家具の位置から鳴らす）
+        if (oldValue != newValue)
+            GameAudio.PlayAt(newValue ? "furniture/pickup" : "furniture/place", transform.position);
+
         ApplyHeldState(newValue);
     }
 
@@ -278,6 +282,16 @@ public class NetworkFurniture : NetworkBehaviour
     private bool IsValidHolder(ulong senderClientId)
     {
         return isHeld.Value && holderClientId.Value == senderClientId;
+    }
+
+    /// <summary>
+    /// いまの位置から真下の床を探して、その上に載せ直す（サーバーのみ）。
+    /// 買った家具が配達地点の高さのまま床に埋まるのを防ぐ。
+    /// </summary>
+    public void ServerPlaceOnGround()
+    {
+        if (!IsServer) return;
+        transform.position = SnapPositionToGround(transform.position, null);
     }
 
     private Vector3 SnapPositionToGround(

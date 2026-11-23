@@ -52,6 +52,12 @@ public class LobbyUIManager : MonoBehaviour
     // 最低起動人数（ホストを含む）
     [SerializeField] private int minPlayersToStart = 2;
 
+    // 名札の間隔。はみ出し判定（FitListToWidth）と同じ値を使う。
+    private const float ListSpacing = 18f;
+
+    // ロビーの決定音。メニューの音と区別するため別のキーにしている。
+    private const string LobbySoundKey = "ui/lobby";
+
     private Coroutine refreshCoroutine;
     private Coroutine feedbackCoroutine;
 
@@ -76,6 +82,7 @@ public class LobbyUIManager : MonoBehaviour
         SteamLobby.Instance.OnMembersChanged   += RefreshPlayerList;
         SteamLobby.Instance.OnHostStartedGame  += HandleGameStarting;
         SteamLobby.Instance.OnLobbyDisbanded   += HandleLobbyDisbanded;
+        SteamLobby.Instance.BusyStateChanged   += HandleBusyChanged;
     }
 
     private void OnDisable()
@@ -88,6 +95,7 @@ public class LobbyUIManager : MonoBehaviour
         SteamLobby.Instance.OnMembersChanged   -= RefreshPlayerList;
         SteamLobby.Instance.OnHostStartedGame  -= HandleGameStarting;
         SteamLobby.Instance.OnLobbyDisbanded   -= HandleLobbyDisbanded;
+        SteamLobby.Instance.BusyStateChanged   -= HandleBusyChanged;
     }
 
     // =========================================================
@@ -114,7 +122,10 @@ public class LobbyUIManager : MonoBehaviour
         // クライアント側: NGO接続開始を待つのでUIはそのまま
         // 接続が確立するとNGOがGameRoomシーンを同期ロードする
         if (waitingText != null)
+        {
+            waitingText.gameObject.SetActive(true);
             waitingText.text = "接続中...";
+        }
         if (startButton != null)
             startButton.interactable = false;
     }
@@ -123,6 +134,11 @@ public class LobbyUIManager : MonoBehaviour
     {
         HideLobbyUI();
         ShowError("ホストがロビーを解散しました");
+    }
+
+    private void HandleBusyChanged(bool busy)
+    {
+        if (busy && startButton != null) startButton.interactable = false;
     }
 
     // =========================================================
@@ -163,7 +179,10 @@ public class LobbyUIManager : MonoBehaviour
 
         // クライアント専用
         if (waitingText != null)
+        {
             waitingText.gameObject.SetActive(!isHost);
+            waitingText.text = "ホストの開始を待っています…";
+        }
 
         // Leave
         if (leaveButton != null)
@@ -241,7 +260,8 @@ public class LobbyUIManager : MonoBehaviour
         // Start ボタンの有効/無効
         if (startButton != null && SteamLobby.Instance.IsHost)
         {
-            startButton.interactable = members.Count >= minPlayersToStart;
+            startButton.interactable = !SteamLobby.Instance.IsBusy &&
+                                       members.Count >= minPlayersToStart;
         }
 
         string signature = BuildSignature(members, hostId);
@@ -260,6 +280,50 @@ public class LobbyUIManager : MonoBehaviour
             CreatePlayerRow(id, name, PlayerColors[index % PlayerColors.Length], isSelf, isHost);
             index++;
         }
+
+        FitListToWidth();
+        ApplyLobbySound();
+    }
+
+    /// <summary>
+    /// ロビーのボタンだけ別の決定音にする（メニューと区別が付くように）。
+    /// 戻る・退出のボタンはキャンセル音のまま。
+    /// </summary>
+    private void ApplyLobbySound()
+    {
+        foreach (UIButtonJuice juice in GetComponentsInChildren<UIButtonJuice>(true))
+        {
+            if (juice == null || juice.useCancelSound) continue;
+            juice.soundKeyOverride = LobbySoundKey;
+        }
+    }
+
+    /// <summary>
+    /// 名札を横一列に並べたとき画面幅に収まらない場合だけ、一列まとめて縮小する。
+    /// 5人＋長い名前でも札がはみ出さないようにするための保険（収まるときは等倍のまま）。
+    /// </summary>
+    private void FitListToWidth()
+    {
+        var listRt = playerListParent as RectTransform;
+        if (listRt == null) return;
+
+        float total = 0f;
+        int count = 0;
+        foreach (RectTransform child in listRt)
+        {
+            total += child.sizeDelta.x;
+            count++;
+        }
+        if (count == 0) { listRt.localScale = Vector3.one; return; }
+
+        total += (count - 1) * ListSpacing;
+
+        float available = listRt.rect.width - 40f;
+        float scale = (available > 0f && total > available)
+            ? Mathf.Clamp(available / total, 0.6f, 1f)
+            : 1f;
+
+        listRt.localScale = new Vector3(scale, scale, 1f);
     }
 
     /// <summary>
@@ -302,7 +366,7 @@ public class LobbyUIManager : MonoBehaviour
         hlg.childControlHeight     = false;
         hlg.childForceExpandWidth  = false;
         hlg.childForceExpandHeight = false;
-        hlg.spacing = 18f;
+        hlg.spacing = ListSpacing;
     }
 
     /// <summary>
@@ -357,7 +421,10 @@ public class LobbyUIManager : MonoBehaviour
         label.textWrappingMode = TextWrappingModes.NoWrap;
         label.raycastTarget = false;
 
-        float nameWidth = label.GetPreferredValues(displayName).x;
+        // 長すぎる名前は札を押し広げてしまうので、幅を切って末尾を省略する。
+        const float nameWidthLimit = 230f;
+        float nameWidth = Mathf.Min(label.GetPreferredValues(displayName).x, nameWidthLimit);
+        label.overflowMode = TextOverflowModes.Ellipsis;
 
         var nameRt = label.rectTransform;
         nameRt.anchorMin = new Vector2(0f, 0f);
@@ -474,6 +541,7 @@ public class LobbyUIManager : MonoBehaviour
     {
         if (SteamLobby.Instance == null) return;
         if (!SteamLobby.Instance.IsHost) return;
+        if (SteamLobby.Instance.IsBusy) return;
 
         startButton.interactable = false;
         SteamLobby.Instance.StartGame();
@@ -493,6 +561,20 @@ public class LobbyUIManager : MonoBehaviour
 
     private void ShowError(string message)
     {
+        if (lobbyPanel != null && lobbyPanel.activeInHierarchy && waitingText != null)
+        {
+            waitingText.text = message;
+            waitingText.gameObject.SetActive(true);
+            return;
+        }
+
+        // JoinPanel内のErrorTextはロビー解散時には非表示。メインの状態表示を使う。
+        var menu = GetComponent<MainMenuManager>();
+        if (menu != null)
+        {
+            menu.ShowConnectionStatus(message);
+            return;
+        }
         if (joinErrorText == null) return;
         joinErrorText.text = message;
         joinErrorText.gameObject.SetActive(true);

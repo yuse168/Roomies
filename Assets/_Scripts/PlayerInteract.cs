@@ -24,6 +24,8 @@ public class PlayerInteract : NetworkBehaviour
     public LayerMask holdBlockMask;
 
     private CarryableObject heldObject;
+    public CarryableObject HeldObject => heldObject;
+    public bool HasHeldFurniture => heldFurniture != null;
     private NetworkFurniture heldFurniture;
     private SmugglingPlayer smugglingPlayer;
     private PlayerNameDisplay playerNameDisplay;
@@ -114,6 +116,14 @@ public class PlayerInteract : NetworkBehaviour
         UpdateInteractUI();
         UpdateSlotBetInput();
         UpdateBlackjackBetInput();
+        UpdateCasinoGameBetInput();
+        if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame &&
+            heldObject == null && heldFurniture == null && cameraTransform != null &&
+            Physics.Raycast(cameraTransform.position, cameraTransform.forward, out var miningHit, interactDistance))
+        {
+            var rock = miningHit.collider.GetComponentInParent<MiningInteractable>();
+            if (rock != null && rock.action == MiningAction.Rock) rock.Use(this);
+        }
 
         if (heldObject != null)
         {
@@ -134,7 +144,7 @@ public class PlayerInteract : NetworkBehaviour
         {
             if (heldFurniture != null)
                 furnitureYawOffset = Mathf.Repeat(furnitureYawOffset + 45f, 360f);
-            else
+            else if (!TryCasinoGameSecondary())
                 TryStandBlackjack();
         }
 
@@ -148,7 +158,7 @@ public class PlayerInteract : NetworkBehaviour
             {
                 DropObject();
             }
-            else
+            else if (!TryDoubleBlackjack() && !TryCasinoGameTertiary())
             {
                 TryPickup();
             }
@@ -164,7 +174,13 @@ public class PlayerInteract : NetworkBehaviour
         // 持ち中
         if (heldObject != null)
         {
-            label = Key(GameAction.Carry) + " 離す";
+            var ore = heldObject.GetComponent<MiningOre>();
+            label = Key(GameAction.Carry) + " 離す" + (ore != null ? " / " + ore.displayName + " " + ore.ValueLabel : "");
+            if (ore != null && TryInteractionHit(out var stationHit))
+            {
+                var station = stationHit.collider.GetComponentInParent<MiningInteractable>();
+                if (station != null) label = Key(GameAction.Interact) + " " + station.Label + " / " + Key(GameAction.Carry) + " 離す";
+            }
         }
         else if (heldFurniture != null)
         {
@@ -179,9 +195,22 @@ public class PlayerInteract : NetworkBehaviour
                 // 持てる物
                 SmugglingInteractable smuggling = hit.collider.GetComponentInParent<SmugglingInteractable>();
                 CharacterCloset closet = hit.collider.GetComponentInParent<CharacterCloset>();
-                if (closet != null && closet.CanInteract(playerNameDisplay))
+                var mining = hit.collider.GetComponentInParent<MiningInteractable>();
+                // 閉鎖中はここで何ができるか見せない（操作の案内も出さない）
+                if (mining != null && MineClosed) mining = null;
+                if (mining != null)
+                {
+                    label = (mining.action == MiningAction.Rock ? "" : Key(GameAction.Interact) + " ") + mining.Label;
+                }
+                else if (closet != null && closet.CanInteract(playerNameDisplay))
                 {
                     label = Key(GameAction.Interact) + " クローゼットを開く";
+                }
+                // 家の設備（冷蔵庫・ブレーカーなど）
+                else if (hit.collider.GetComponentInParent<HomeAppliance>() is HomeAppliance appliance
+                         && appliance.CanInteract())
+                {
+                    label = Key(GameAction.Interact) + " " + appliance.Label;
                 }
                 else if (smuggling != null && smuggling.CanInteract(smugglingPlayer))
                 {
@@ -220,6 +249,11 @@ public class PlayerInteract : NetworkBehaviour
                 else if (hit.collider.GetComponentInParent<BlackjackTable>() is BlackjackTable blackjack)
                 {
                     label = Key(GameAction.Interact) + " " + blackjack.GetInteractionLabel(OwnerClientId);
+                }
+                // カジノの新しいゲーム（ルーレットなど）。案内の文は、キーの表示も含めてゲームの側が作る
+                else if (hit.collider.GetComponentInParent<CasinoGame>() is CasinoGame casinoGame)
+                {
+                    label = casinoGame.GetLabel(hit.collider, OwnerClientId);
                 }
             }
         }
@@ -306,12 +340,22 @@ public class PlayerInteract : NetworkBehaviour
 
         Ray ray = new Ray(cameraTransform.position, cameraTransform.forward);
 
-        if (Physics.Raycast(ray, out RaycastHit hit, interactDistance))
+        if (TryInteractionHit(out RaycastHit hit))
         {
+            var mining = hit.collider.GetComponentInParent<MiningInteractable>();
+            if (mining != null && !MineClosed) { mining.Use(this); return; }
             CharacterCloset closet = hit.collider.GetComponentInParent<CharacterCloset>();
             if (closet != null)
             {
                 closet.Open(playerNameDisplay);
+                return;
+            }
+
+            // 家の設備（冷蔵庫・ブレーカーなど）
+            var appliance = hit.collider.GetComponentInParent<HomeAppliance>();
+            if (appliance != null && appliance.CanInteract())
+            {
+                appliance.Interact();
                 return;
             }
 
@@ -359,7 +403,63 @@ public class PlayerInteract : NetworkBehaviour
                 blackjack.Interact(playerEarning);
                 return;
             }
+
+            // カジノの新しいゲーム（ルーレットなど）
+            CasinoGame casinoGame = hit.collider.GetComponentInParent<CasinoGame>();
+
+            if (casinoGame != null)
+            {
+                casinoGame.Interact(hit.collider, playerEarning);
+                return;
+            }
         }
+    }
+
+    // カジノの新しいゲーム：見ている台の賭け金をホイール／←→で変える
+    private void UpdateCasinoGameBetInput()
+    {
+        if (cameraTransform == null) return;
+
+        float scroll = Mouse.current != null ? Mouse.current.scroll.ReadValue().y : 0f;
+        bool next = scroll > 0.01f || Keyboard.current.rightArrowKey.wasPressedThisFrame;
+        bool previous = scroll < -0.01f || Keyboard.current.leftArrowKey.wasPressedThisFrame;
+        if (!next && !previous) return;
+
+        Ray ray = new Ray(cameraTransform.position, cameraTransform.forward);
+        if (!Physics.Raycast(ray, out RaycastHit hit, interactDistance)) return;
+
+        CasinoGame game = hit.collider.GetComponentInParent<CasinoGame>();
+        if (game != null) game.ChangeBet(next ? 1 : -1);
+    }
+
+    // カジノの新しいゲーム：3 つ目の操作（F）。台を見ていなければ false（ふつうの「持つ」へ進む）
+    private bool TryCasinoGameTertiary()
+    {
+        if (cameraTransform == null) return false;
+
+        Ray ray = new Ray(cameraTransform.position, cameraTransform.forward);
+        if (!Physics.Raycast(ray, out RaycastHit hit, interactDistance)) return false;
+
+        CasinoGame game = hit.collider.GetComponentInParent<CasinoGame>();
+        if (game == null) return false;
+
+        game.Tertiary(hit.collider, playerEarning);
+        return true;
+    }
+
+    // カジノの新しいゲーム：2 つ目の操作（R）。台を見ていなければ false
+    private bool TryCasinoGameSecondary()
+    {
+        if (cameraTransform == null) return false;
+
+        Ray ray = new Ray(cameraTransform.position, cameraTransform.forward);
+        if (!Physics.Raycast(ray, out RaycastHit hit, interactDistance)) return false;
+
+        CasinoGame game = hit.collider.GetComponentInParent<CasinoGame>();
+        if (game == null) return false;
+
+        game.Secondary(hit.collider, playerEarning);
+        return true;
     }
 
     private void TryStandBlackjack()
@@ -373,6 +473,41 @@ public class PlayerInteract : NetworkBehaviour
         if (blackjack == null || !blackjack.CanLocalPlayerStand(OwnerClientId)) return;
 
         blackjack.Stand();
+    }
+
+    /// <summary>ブラックジャックの台を見ていて、ダブルダウンできるときだけ、持つキーで賭け金を倍にする。</summary>
+    private bool TryDoubleBlackjack()
+    {
+        if (cameraTransform == null) return false;
+
+        Ray ray = new Ray(cameraTransform.position, cameraTransform.forward);
+        if (!Physics.Raycast(ray, out RaycastHit hit, interactDistance)) return false;
+
+        BlackjackTable blackjack = hit.collider.GetComponentInParent<BlackjackTable>();
+        if (blackjack == null || !blackjack.CanLocalPlayerDouble(OwnerClientId)) return false;
+
+        blackjack.DoubleDown();
+        return true;
+    }
+
+    // A carried ore sits in front of the camera. Do not let it occlude the sell/lift button.
+    /// <summary>採掘場がアップデート待ちで閉鎖中か。閉鎖中は案内も操作も出さない。</summary>
+    private static bool MineClosed =>
+        MiningSite.Instance != null && MiningSite.Instance.IsServiceClosed;
+
+    private bool TryInteractionHit(out RaycastHit result)
+    {
+        result = default;
+        if (cameraTransform == null) return false;
+        float nearest = float.PositiveInfinity;
+        foreach (var hit in Physics.RaycastAll(cameraTransform.position, cameraTransform.forward, interactDistance, ~0, QueryTriggerInteraction.UseGlobal))
+        {
+            if (hit.collider.transform.IsChildOf(transform)) continue;
+            if (heldObject != null && hit.collider.GetComponentInParent<CarryableObject>() == heldObject) continue;
+            if (hit.distance >= nearest) continue;
+            nearest = hit.distance; result = hit;
+        }
+        return !float.IsPositiveInfinity(nearest);
     }
 
     void TryPickup()

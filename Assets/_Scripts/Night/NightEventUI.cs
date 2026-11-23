@@ -6,7 +6,9 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 夜イベント・トラブルの告知バナー。
-/// シーンに配置不要：NightEventManagerがランタイムで生成する。
+///
+/// シーンに**実体として置く**（メニュー `Roomies/UI/Build Night Banner`）。
+/// 文字の大きさ・色・位置はインスペクターとシーンビューで直せる。
 ///
 /// 見た目：角丸パネル＋ドロップシャドウ＋スタイル色のアイコンバッジ＋上端のアクセントライン。
 /// 角丸はコード生成したスプライト（9-slice）なので画像アセット不要。
@@ -15,13 +17,14 @@ using UnityEngine.UI;
 /// </summary>
 public class NightEventUI : MonoBehaviour
 {
-    private CanvasGroup group;
-    private RectTransform panelRt;
-    private Image accentLine;
-    private Image iconBadge;
-    private TextMeshProUGUI iconLabel;
-    private TextMeshProUGUI titleLabel;
-    private TextMeshProUGUI bodyLabel;
+    [Header("シーンに置いた中身（配置ツールが入れる）")]
+    [SerializeField] private CanvasGroup group;
+    [SerializeField] private RectTransform panelRt;
+    [SerializeField] private Image accentLine;
+    [SerializeField] private Image iconBadge;
+    [SerializeField] private TextMeshProUGUI iconLabel;
+    [SerializeField] private TextMeshProUGUI titleLabel;
+    [SerializeField] private TextMeshProUGUI bodyLabel;
 
     // 演出のタイミング
     private const float InTime   = 0.45f;
@@ -44,14 +47,24 @@ public class NightEventUI : MonoBehaviour
 
     private void Awake()
     {
-        BuildUI();
+        if (group == null)
+        {
+            Debug.LogError(
+                "[UI] NightEventUI の中身が空です。" +
+                "メニュー『Roomies/UI/Build Night Banner』でシーンに置き直してください。", this);
+        }
     }
 
     // ================================================================
     // UI構築
     // ================================================================
 
-    private void BuildUI()
+#if UNITY_EDITOR
+    /// <summary>
+    /// シーンへ実体を置くための組み立て（エディタ専用）。
+    /// 配置ツール `Roomies/UI/Build Night Banner` から呼ぶ。実行中は動かない。
+    /// </summary>
+    public void EditorBuildUI()
     {
         var canvasGo = new GameObject("NightEventCanvas");
         canvasGo.transform.SetParent(transform, false);
@@ -108,10 +121,9 @@ public class NightEventUI : MonoBehaviour
         titleRt.anchorMin = new Vector2(0f, 1f);
         titleRt.anchorMax = new Vector2(1f, 1f);
         titleRt.pivot     = new Vector2(0.5f, 1f);
-        titleRt.anchoredPosition = new Vector2(48, -18);
-        titleRt.sizeDelta = new Vector2(-186, 40);
-        titleLabel.textWrappingMode = TextWrappingModes.NoWrap;
-        titleLabel.overflowMode = TextOverflowModes.Ellipsis;
+        titleRt.anchoredPosition = new Vector2(48, -10);
+        titleRt.sizeDelta = new Vector2(-186, TitleHeight);
+        ApplyTitleFit(titleLabel);
 
         // ---- 本文 ----
         bodyLabel = UITheme.Label(panelRt, "Body", "",
@@ -120,8 +132,55 @@ public class NightEventUI : MonoBehaviour
         bodyRt.anchorMin = new Vector2(0f, 0f);
         bodyRt.anchorMax = new Vector2(1f, 0f);
         bodyRt.pivot     = new Vector2(0.5f, 0f);
-        bodyRt.anchoredPosition = new Vector2(48, 30);
+        bodyRt.anchoredPosition = new Vector2(48, BodyBottom);
         bodyRt.sizeDelta = new Vector2(-186, 46);
+    }
+
+    // 本文の下端。見出し（上から10px＋高さ50px）と重ならない位置
+    private const float BodyBottom = 22f;
+
+    /// <summary>
+    /// シーンに置いてあるバナーの見出しを、消えない設定へ直す（エディタ専用）。
+    /// 作り直さずに直すだけなので、シーンで動かした位置や色はそのまま。
+    /// </summary>
+    public bool EditorFixTitle()
+    {
+        if (titleLabel == null) return false;
+        UnityEditor.Undo.RecordObject(titleLabel, "Fix night banner title");
+        UnityEditor.Undo.RecordObject(titleLabel.rectTransform, "Fix night banner title");
+        ApplyTitleFit(titleLabel);
+        var titleRt = titleLabel.rectTransform;
+        titleRt.anchoredPosition = new Vector2(titleRt.anchoredPosition.x, -10f);
+        titleRt.sizeDelta = new Vector2(titleRt.sizeDelta.x, TitleHeight);
+        if (bodyLabel != null)
+        {
+            UnityEditor.Undo.RecordObject(bodyLabel.rectTransform, "Fix night banner title");
+            var bodyRt = bodyLabel.rectTransform;
+            bodyRt.anchoredPosition = new Vector2(bodyRt.anchoredPosition.x, BodyBottom);
+        }
+        return true;
+    }
+
+#endif
+
+    // 見出しの枠の高さ。日本語の1行（30px＋行間）が必ず収まる高さにする。
+    // 40px だと M PLUS の行の高さが枠を超え、はみ出し扱いで見出しごと消えていた。
+    public const float TitleHeight = 50f;
+
+    /// <summary>
+    /// 見出しが「消えない」設定。長い見出しは縮めて収め、それでも溢れたら
+    /// 消さずにそのまま描く（Ellipsis/Truncate は行が枠に収まらないと全部消える）。
+    /// 配置ツールとシーンの直し（Roomies/UI/Fix Night Banner Title）の両方から使う。
+    /// </summary>
+    public static void ApplyTitleFit(TMP_Text title)
+    {
+        if (title == null) return;
+        title.textWrappingMode = TextWrappingModes.NoWrap;
+        title.overflowMode     = TextOverflowModes.Overflow;
+        title.enableAutoSizing = true;
+        title.fontSizeMax      = 30f;
+        title.fontSizeMin      = 20f;
+        title.alignment        = TextAlignmentOptions.Left;
     }
 
     private static void StretchFull(RectTransform rt)
@@ -159,7 +218,9 @@ public class NightEventUI : MonoBehaviour
         switch (style)
         {
             case NightEventManager.StyleDanger: return "！";
-            case NightEventManager.StyleFun:    return "☆";
+            // ☆★ は M PLUS U にも予備の LiberationSans にも無く □ になる。
+            // ♥ は LiberationSans（予備フォント）にあるのでこれを使う。
+            case NightEventManager.StyleFun:    return "♥";
             case NightEventManager.StylePeace:  return "♪";
             default:                            return "？";
         }

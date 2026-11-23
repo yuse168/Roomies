@@ -36,6 +36,10 @@ public class BlackjackTable : NetworkBehaviour
     [SerializeField, Min(1f)] private float normalWinReturnMultiplier = 2f;
     [SerializeField, Min(1f)] private float blackjackReturnMultiplier = 2.5f;
 
+    [Header("ダブルダウン（上の階の台）")]
+    [Tooltip("最初の 2 枚のときだけ、賭け金を倍にして 1 枚だけ引ける。1 階の台は切っておく")]
+    [SerializeField] private bool allowDoubleDown;
+
     [Header("Server検証")]
     [SerializeField, Min(0.1f)] private float serverInteractDistance = 4f;
 
@@ -90,22 +94,31 @@ public class BlackjackTable : NetworkBehaviour
         NetworkVariableReadPermission.Everyone,
         NetworkVariableWritePermission.Server);
 
+    // いまダブルダウンできるか（最初の 2 枚で、まだ何もしていないとき。サーバーが決める）
+    private readonly NetworkVariable<bool> canDouble = new(
+        false,
+        NetworkVariableReadPermission.Everyone,
+        NetworkVariableWritePermission.Server);
+
     private readonly List<Card> playerCards = new();
     private readonly List<Card> dealerCards = new();
 
     private int currentBetIndex;
-    private TextMeshProUGUI displayText;
-    private Image displayPanel;
-    private Image resultBanner;
-    private TextMeshProUGUI resultBannerText;
-    private RectTransform resultBannerRect;
-    private CanvasGroup resultOverlayGroup;
-    private Image resultOverlayBackground;
-    private RectTransform resultOverlayRect;
-    private TextMeshProUGUI resultHeadlineText;
-    private TextMeshProUGUI resultMessageText;
-    private TextMeshProUGUI resultAmountText;
-    private TextMeshProUGUI resultOutcomeText;
+
+    [Header("画面（プレハブの Anchor_Display の中。配置ツール Roomies/Casino/2 Build Gimmick Prefabs が置いて割り当てる）")]
+    [SerializeField] private TextMeshProUGUI displayText;
+    [SerializeField] private Image displayPanel;
+    [SerializeField] private Image resultBanner;
+    [SerializeField] private TextMeshProUGUI resultBannerText;
+    [SerializeField] private RectTransform resultBannerRect;
+    [SerializeField] private CanvasGroup resultOverlayGroup;
+    [SerializeField] private Image resultOverlayBackground;
+    [SerializeField] private RectTransform resultOverlayRect;
+    [SerializeField] private TextMeshProUGUI resultHeadlineText;
+    [SerializeField] private TextMeshProUGUI resultMessageText;
+    [SerializeField] private TextMeshProUGUI resultAmountText;
+    [SerializeField] private TextMeshProUGUI resultOutcomeText;
+
     private Coroutine resetCoroutine;
     private Coroutine resultAnimationCoroutine;
 
@@ -128,7 +141,9 @@ public class BlackjackTable : NetworkBehaviour
 
     private void Awake()
     {
-        BuildDisplayIfNeeded();
+        // 画面はプレハブに置いてある（実行時には作らない）。割り当てが無いときは、配置ツールを実行し直す
+        if (displayText == null)
+            Debug.LogWarning("[Blackjack] 画面（Anchor_Display）が割り当てられていません。Roomies/Casino/2 Build Gimmick Prefabs を実行してください。", this);
         RefreshDisplay();
     }
 
@@ -172,7 +187,10 @@ public class BlackjackTable : NetworkBehaviour
             return "DEAL   <color=#FFA31F>WHEEL</color> BET " + CurrentBetLabel;
 
         if (currentPhase == RoundPhase.PlayerTurn && roundOwnerClientId.Value == clientId)
-            return "HIT   <color=#FFA31F>R</color> STAND";
+            return "HIT   <color=#FFA31F>R</color> STAND" +
+                   (canDouble.Value
+                       ? "   <color=#FFA31F>" + GameSettings.GetKeyLabel(GameAction.Carry) + "</color> DOUBLE"
+                       : "");
 
         return "ゲーム中…";
     }
@@ -214,6 +232,25 @@ public class BlackjackTable : NetworkBehaviour
         if (!IsSpawned) return;
         StandServerRpc();
     }
+
+    /// <summary>自分の番で、いまダブルダウンできるか（操作の案内とキーの受け付けに使う）。</summary>
+    public bool CanLocalPlayerDouble(ulong clientId)
+    {
+        return canDouble.Value &&
+               phase.Value == (int)RoundPhase.PlayerTurn &&
+               roundOwnerClientId.Value == clientId;
+    }
+
+    public void DoubleDown()
+    {
+        if (!IsSpawned) return;
+        DoubleServerRpc();
+    }
+
+    /// <summary>勝ったとき・ブラックジャックのときに戻る倍率（確認の道具用）。</summary>
+    public float BlackjackReturnMultiplier => blackjackReturnMultiplier;
+    public bool AllowsDoubleDown => allowDoubleDown;
+    public int[] BetAmounts => betAmounts;
 
     [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
     private void StartRoundServerRpc(
@@ -269,9 +306,11 @@ public class BlackjackTable : NetworkBehaviour
         dealerCards.Add(DrawCard());
 
         resultKind.Value = (int)ResultKind.None;
+        canDouble.Value = allowDoubleDown;
         phase.Value = (int)RoundPhase.PlayerTurn;
         UpdateHandsForClients(false);
-        resultDisplay.Value = new FixedString128Bytes("EでHIT　RでSTAND");
+        resultDisplay.Value = new FixedString128Bytes(
+            allowDoubleDown ? "HIT / STAND / DOUBLE（賭け金を倍に）" : "EでHIT　RでSTAND");
 
         int playerTotal = GetHandValue(playerCards);
         int dealerTotal = GetHandValue(dealerCards);
@@ -295,6 +334,7 @@ public class BlackjackTable : NetworkBehaviour
     {
         if (!IsValidRoundOwner(rpcParams.Receive.SenderClientId)) return;
 
+        canDouble.Value = false;
         playerCards.Add(DrawCard());
         UpdateHandsForClients(false);
 
@@ -320,8 +360,43 @@ public class BlackjackTable : NetworkBehaviour
         PlayDealerTurn();
     }
 
+    /// <summary>
+    /// ダブルダウン：最初の 2 枚のときだけ。賭け金と同じ額をもう一度払い、1 枚だけ引いて親の番へ進む。
+    /// 払えないときは何も変えない（そのままヒットかスタンドを選べる）。
+    /// </summary>
+    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+    private void DoubleServerRpc(RpcParams rpcParams = default)
+    {
+        if (!IsValidRoundOwner(rpcParams.Receive.SenderClientId)) return;
+        if (!allowDoubleDown || !canDouble.Value || playerCards.Count != 2) return;
+
+        int extra = activeBet.Value;
+        if (SharedMoneyManager.Instance == null ||
+            !SharedMoneyManager.Instance.TrySpend(
+                extra,
+                SharedMoneyReason.BlackjackBet,
+                $"double client={rpcParams.Receive.SenderClientId}"))
+        {
+            resultDisplay.Value = new FixedString128Bytes("お金が足りません（HIT か STAND）");
+            return;
+        }
+
+        if (TryGetRoundPlayer(out PlayerEarning playerEarning)) playerEarning.SpendEarning(extra);
+
+        canDouble.Value = false;
+        activeBet.Value = extra * 2;
+        playerCards.Add(DrawCard());
+        UpdateHandsForClients(false);
+
+        if (GetHandValue(playerCards) > 21)
+            FinishRound("バースト！ 負け…", 0, ResultKind.Lose);
+        else
+            PlayDealerTurn();
+    }
+
     private void PlayDealerTurn()
     {
+        canDouble.Value = false;
         while (GetHandValue(dealerCards) < 17)
             dealerCards.Add(DrawCard());
 
@@ -346,6 +421,7 @@ public class BlackjackTable : NetworkBehaviour
 
     private void FinishRound(string message, int returnAmount, ResultKind kind)
     {
+        canDouble.Value = false;
         UpdateHandsForClients(true);
 
         if (returnAmount > 0)
@@ -354,7 +430,8 @@ public class BlackjackTable : NetworkBehaviour
                             SharedMoneyManager.Instance.TryAdd(
                                 returnAmount,
                                 SharedMoneyReason.BlackjackPayout,
-                                $"client={roundOwnerClientId.Value}");
+                                $"client={roundOwnerClientId.Value}",
+                                activeBet.Value);   // おねがいは、賭け金を引いた差だけを数える（引き分けは 0）
 
             if (credited &&
                 TryGetRoundPlayer(out PlayerEarning playerEarning))
@@ -548,6 +625,10 @@ public class BlackjackTable : NetworkBehaviour
     private void OnStateChanged(int oldValue, int newValue)
     {
         RefreshDisplay();
+
+        // 配り始めの音
+        if (oldValue == (int)RoundPhase.Idle && newValue == (int)RoundPhase.PlayerTurn)
+            GameAudio.PlayAt("blackjack/deal", transform.position);
     }
 
     private void OnStateChanged(ulong oldValue, ulong newValue)
@@ -569,6 +650,23 @@ public class BlackjackTable : NetworkBehaviour
     {
         RefreshDisplay();
 
+        // 結果ごとに音を変える（筐体の位置から鳴らすので、近くの人にだけ聞こえる）
+        switch ((ResultKind)newValue)
+        {
+            case ResultKind.Blackjack:
+                GameAudio.PlayAt("blackjack/blackjack", transform.position, 1.1f);
+                break;
+            case ResultKind.Win:
+                GameAudio.PlayAt("blackjack/win", transform.position);
+                break;
+            case ResultKind.Lose:
+                GameAudio.PlayAt("blackjack/lose", transform.position);
+                break;
+            case ResultKind.Push:
+                GameAudio.PlayAt("blackjack/push", transform.position);
+                break;
+        }
+
         if (newValue != (int)ResultKind.None && isActiveAndEnabled)
         {
             if (resultAnimationCoroutine != null) StopCoroutine(resultAnimationCoroutine);
@@ -576,41 +674,21 @@ public class BlackjackTable : NetworkBehaviour
         }
     }
 
-    private void BuildDisplayIfNeeded()
+#if UNITY_EDITOR
+    /// <summary>
+    /// 画面（Anchor_Display）を組み立てて、参照を割り当てる。配置ツールがプレハブに対して呼ぶ。実行中は呼ばない。
+    /// 位置・大きさは上の displayLocalPosition / displaySize / displayScale。置いたあとは、プレハブの中で直接直してよい。
+    /// </summary>
+    public void EditorBuildUI()
     {
-        Transform existing = transform.Find("RuntimeDisplay");
-        if (existing != null)
+        foreach (string old in new[] { "RuntimeDisplay", "Anchor_Display" })
         {
-            Transform panel = existing.Find("Panel");
-            Transform text = panel != null ? panel.Find("BlackjackText") : null;
-            Transform banner = panel != null ? panel.Find("ResultBanner") : null;
-            Transform overlay = panel != null ? panel.Find("ResultOverlay") : null;
-
-            displayPanel = panel != null ? panel.GetComponent<Image>() : null;
-            displayText = text != null ? text.GetComponent<TextMeshProUGUI>() : null;
-            resultBanner = banner != null ? banner.GetComponent<Image>() : null;
-            resultBannerRect = banner != null ? banner.GetComponent<RectTransform>() : null;
-            resultBannerText = banner != null
-                ? banner.GetComponentInChildren<TextMeshProUGUI>(true)
-                : null;
-            resultOverlayRect = overlay != null ? overlay.GetComponent<RectTransform>() : null;
-            resultOverlayGroup = overlay != null ? overlay.GetComponent<CanvasGroup>() : null;
-            resultOverlayBackground = overlay != null ? overlay.GetComponent<Image>() : null;
-            resultHeadlineText = FindOverlayText(overlay, "Headline");
-            resultMessageText = FindOverlayText(overlay, "Message");
-            resultAmountText = FindOverlayText(overlay, "Amount");
-            resultOutcomeText = FindOverlayText(overlay, "Outcome");
-
-            if (displayText != null && resultBannerText != null && panel != null)
-            {
-                if (resultOverlayGroup == null || resultHeadlineText == null)
-                    BuildResultOverlay(panel);
-                return;
-            }
+            Transform existing = transform.Find(old);
+            if (existing != null) DestroyImmediate(existing.gameObject);
         }
 
         GameObject canvasObject = new GameObject(
-            "RuntimeDisplay",
+            "Anchor_Display",
             typeof(RectTransform),
             typeof(Canvas),
             typeof(CanvasScaler));
@@ -700,6 +778,13 @@ public class BlackjackTable : NetworkBehaviour
         resultBannerText.raycastTarget = false;
 
         BuildResultOverlay(panelObject.transform);
+        // 再生しなくても、シーンビューで待機中の画面が見えるようにしておく。
+        // ここでは英数字だけにする：日本語を入れると、予備のフォント用の子（TMP_SubMeshUI）ができてプレハブに残り、開くたびにエラーが出る
+        displayText.text = "<size=115%><b><color=#FFD34E>BLACKJACK</color></b></size>\n<size=72%><color=#FF8C99>DEALER</color></size>\n-\n<size=72%><color=#74E0B5>PLAYER</color></size>\n-";
+        resultBanner.color = new Color(0.09f, 0.18f, 0.24f, 0.96f);
+        resultBannerText.text = "PRESS E";
+        foreach (TMP_SubMeshUI sub in canvasObject.GetComponentsInChildren<TMP_SubMeshUI>(true))
+            DestroyImmediate(sub.gameObject);
     }
 
     private void BuildResultOverlay(Transform parent)
@@ -720,10 +805,10 @@ public class BlackjackTable : NetworkBehaviour
         resultOverlayRect.offsetMax = new Vector2(-14f, -14f);
 
         resultOverlayBackground = overlayObject.GetComponent<Image>();
-        resultOverlayBackground.sprite = UITheme.PanelSprite;
+        // 角丸の板は、保存できる絵（アセット）を使う。UITheme.PanelSprite は実行中に作る絵なので、プレハブには残せない
+        resultOverlayBackground.sprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Art/UI/RoomiesPanel.png");
         resultOverlayBackground.type = Image.Type.Sliced;
         resultOverlayBackground.raycastTarget = false;
-        UITheme.AddSurfaceDetail(resultOverlayBackground, UITheme.Accent);
 
         Outline outline = overlayObject.GetComponent<Outline>();
         outline.effectColor = new Color(1f, 0.83f, 0.31f, 0.9f);
@@ -808,13 +893,7 @@ public class BlackjackTable : NetworkBehaviour
         outline.useGraphicAlpha = true;
         return text;
     }
-
-    private static TextMeshProUGUI FindOverlayText(Transform overlay, string childName)
-    {
-        if (overlay == null) return null;
-        Transform child = overlay.Find(childName);
-        return child != null ? child.GetComponent<TextMeshProUGUI>() : null;
-    }
+#endif
 
     private void RefreshDisplay()
     {
@@ -909,7 +988,7 @@ public class BlackjackTable : NetworkBehaviour
                 break;
             case ResultKind.Blackjack:
                 headline = "BLACKJACK!";
-                outcome = "★  SPECIAL WIN  ★";
+                outcome = "♠  SPECIAL WIN  ♠"; // ★ はフォントに無く □ になる
                 background = new Color(0.22f, 0.08f, 0.28f, 0.99f);
                 accent = new Color(1f, 0.82f, 0.18f, 1f);
                 break;

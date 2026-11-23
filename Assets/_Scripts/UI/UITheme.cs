@@ -31,10 +31,12 @@ public static class UITheme
 
     // ---- メニュー用パレット ------------------------------------------
     // 3Dの部屋の上に直接乗る前提。白いカードではなく「濃い面＋太い白フチ」。
-    public static readonly Color MenuInk     = new Color(0.13f, 0.07f, 0.25f, 0.95f);
-    public static readonly Color MenuInkSoft = new Color(0.24f, 0.16f, 0.42f, 0.95f);
-    public static readonly Color MenuEdge    = new Color(1.00f, 1.00f, 1.00f, 0.88f);
-    public static readonly Color MenuShade   = new Color(0.07f, 0.03f, 0.15f);
+    // 2026/11/13：夜の部屋に合わせて「半透明の黒い面＋細い白フチ」に変えた
+    // （前は濃い青緑 0.055,0.105,0.14 / 0.12,0.22,0.25 と、青白いフチ 0.72,0.86,0.83）。
+    public static readonly Color MenuInk     = new Color(0.045f, 0.04f, 0.065f, 0.93f);
+    public static readonly Color MenuInkSoft = new Color(0.14f, 0.125f, 0.19f, 0.92f);
+    public static readonly Color MenuEdge    = new Color(1f, 1f, 1f, 0.30f);
+    public static readonly Color MenuShade   = new Color(0.025f, 0.045f, 0.065f);
     public static readonly Color Pink        = new Color(1.00f, 0.31f, 0.58f);
     public static readonly Color Cyan        = new Color(0.16f, 0.76f, 1.00f);
     public static readonly Color Lime        = new Color(0.44f, 0.87f, 0.30f);
@@ -329,7 +331,7 @@ public static class UITheme
 
         var outline = go.GetComponent<Outline>();
         if (outline != null) outline.enabled = false;
-        AddShadow(go, 0.42f, 10f);
+        AddShadow(go, 0.28f, 6f);
 
         var fillTr = go.transform.Find("Fill") as RectTransform;
         Image fillImage;
@@ -734,6 +736,21 @@ public class UIButtonJuice : MonoBehaviour,
     private Outline border;
     private Color defaultBorder;
 
+    /// <summary>
+    /// 押した時にキャンセル音を鳴らす（戻る・閉じる・退出系）。
+    /// 既定ではGameObject名とラベルから自動判定するので、個別の配線は不要。
+    /// 名前で拾えないボタンだけ、生成側からこの値を立てる。
+    /// </summary>
+    public bool useCancelSound;
+
+    [Tooltip("この画面だけ別の音にしたいときのキー（例：ui/lobby）。空なら決定/キャンセルの音")]
+    public string soundKeyOverride;
+
+    // StyleButton/StylePillはボタンの意味を知らないため、ここで名前から推定する。
+    // 網羅ではないので、外した場合は useCancelSound を直接立てる。
+    private static readonly string[] CancelNameHints =
+        { "Cancel", "Back", "Close", "Leave", "Quit", "Exit", "もどる", "戻る", "やめる" };
+
     /// <summary>厚みのあるボタンの天面と厚み量を登録する。</summary>
     public void SetCap(RectTransform capRect, float capDepth)
     {
@@ -745,11 +762,35 @@ public class UIButtonJuice : MonoBehaviour,
     {
         border = GetComponent<Outline>();
         if (border != null) defaultBorder = border.effectColor;
+
+        if (!useCancelSound) useCancelSound = LooksLikeCancel();
+    }
+
+    private bool LooksLikeCancel()
+    {
+        TMP_Text label = GetComponentInChildren<TMP_Text>(true);
+        string labelText = label != null ? label.text : string.Empty;
+
+        foreach (string hint in CancelNameHints)
+        {
+            if (name.Contains(hint)) return true;
+            if (!string.IsNullOrEmpty(labelText) && labelText.Contains(hint)) return true;
+        }
+        return false;
     }
 
     public void OnPointerEnter(PointerEventData e) => hovered = true;
     public void OnPointerExit(PointerEventData e)  { hovered = false; pressed = false; }
-    public void OnPointerDown(PointerEventData e)  => pressed = true;
+    public void OnPointerDown(PointerEventData e)
+    {
+        pressed = true;
+        // 離した時より押した瞬間のほうが反応が良く感じるのでDownで鳴らす
+        GameAudio.Play(
+            !string.IsNullOrEmpty(soundKeyOverride) ? soundKeyOverride
+            : useCancelSound ? "ui/cancel"
+            : "ui/confirm");
+    }
+
     public void OnPointerUp(PointerEventData e)    => pressed = false;
 
     public void OnSelect(BaseEventData eventData)

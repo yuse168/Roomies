@@ -1,0 +1,583 @@
+#if UNITY_EDITOR
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+/// <summary>
+/// 遠景（山なみ・街の続き・高架を走る電車）をシーンに置くツール。
+///
+/// 目的：
+///  ・マップの端（x±39.3 / z±24）で世界が切れて見えないように、外側へ街と地面を続ける
+///  ・家を出て左（-X側）のすぐ近くに高架を通し、電車が頭上を走るようにする
+///  ・遠くに山なみを置いて奥行きを出す
+///
+/// 規約（AGENTS.md）：
+///  ・実行時には何も生成しない。ここで実体をシーンへ置く
+///  ・見た目は `Visual` の下。電車の動きだけスクリプトが位置を変える
+///  ・当たり判定は「近い高架の橋脚」だけ。遠景には付けない（負荷と事故を避ける）
+///
+/// メニュー：
+///  Roomies/Environment/Build Distant Backdrop
+///  Roomies/Environment/Remove Distant Backdrop
+/// </summary>
+internal static partial class RoomiesBackdropBuilder
+{
+    private const string RootName = "Roomies_Backdrop";
+    private const string MaterialFolder = "Assets/Resources/RoomiesArt/Materials";
+    private const string MeshFolder = "Assets/_Prefabs/Backdrop";
+
+    // 遊べる範囲：x ±39.3 / z ±24（Boundary rail の位置）。街の中心はほぼ原点。
+    private static readonly Vector3 MapCenter = new Vector3(0f, 0f, 0f);
+
+    private static System.Random random;
+
+    [MenuItem("Roomies/Environment/Build Distant Backdrop")]
+    private static void Build()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode)
+        {
+            Debug.LogError("[Backdrop] Play Modeを抜けてから実行してください。");
+            return;
+        }
+
+        Remove(silent: true);
+        random = new System.Random(20261022);
+
+        var root = new GameObject(RootName);
+        Undo.RegisterCreatedObjectUndo(root, "Build distant backdrop");
+
+        BuildGroundExtension(root.transform);
+        // 角丸・回転体などのメッシュ（RoomiesRestyleKit）と、倉庫の波板の素材を作り直す準備
+        RoomiesRestyleKit.Begin();
+        corrugated = null;
+        BuildOuterTown(root.transform);
+        BuildMountains(root.transform);
+
+        // 家を出て左（-X側）のすぐ近く。頭上を電車が通る
+        BuildRailway(root.transform, "Railway near (west)",
+            new Vector3(-13f, 0f, 0f), 90f, deckHeight: 12f, length: 520f,
+            pierCollider: true, waitSeconds: 16f, startDelay: 3f, speed: 26f);
+
+        // 海の上の遠い高架（奥行き用）
+        BuildRailway(root.transform, "Railway far (east)",
+            new Vector3(180f, 0f, 0f), 90f, deckHeight: 10f, length: 620f,
+            pierCollider: false, waitSeconds: 24f, startDelay: 18f, speed: 42f,
+            detailed: false);
+
+        // 自然物の作り直し（2026/11/13）：境界の外の起伏のある地面（道・家・木の足元は平らに残す）
+        RoomiesNature.BuildOuterTerrain(root.transform);
+        MarkStatic(root.transform);
+        // 町の作り直し（2026/11/13）：素材の型をかけ、ビルの窓の素材をそろえ、見た目だけの部品を素材ごとにまとめる（軽量化）
+        RoomiesMaterialFinishBuilder.ApplyTownUnder(root.transform, new Dictionary<string, Material>());
+        RoomiesTownRebuild.DressBackdrop(false);
+        RoomiesTownRebuild.CombineBackdrop(false);
+
+        EditorSceneManager.MarkSceneDirty(root.scene);
+        Selection.activeGameObject = root;
+
+        int renderers = root.GetComponentsInChildren<MeshRenderer>(true).Length;
+        Debug.Log($"[Backdrop] 遠景（街の続き・山なみ・電車）を置きました。描画物 {renderers} 個・" +
+                  "動かないものは静的バッチング対象（シーンを保存してください）");
+    }
+
+    /// <summary>地面の続きだけを作り直す（Build と同じ乱数の順なので、道の形は Build と同じになる）。町の作り直しの軽量化から呼ぶ。</summary>
+    internal static Transform RebuildGround(Transform root)
+    {
+        var old = root.Find("Ground beyond the fence");
+        int index = old != null ? old.GetSiblingIndex() : 0;
+        if (old != null) Object.DestroyImmediate(old.gameObject);
+        random = new System.Random(20261022);
+        BuildGroundExtension(root);
+        var group = root.Find("Ground beyond the fence");
+        group.SetSiblingIndex(index);
+        MarkStatic(group);
+        return group;
+    }
+
+    [MenuItem("Roomies/Environment/Remove Distant Backdrop")]
+    private static void RemoveMenu() => Remove(silent: false);
+
+    private static void Remove(bool silent)
+    {
+        GameObject existing = GameObject.Find(RootName);
+        if (existing == null)
+        {
+            if (!silent) Debug.Log("[Backdrop] 遠景はまだ置かれていません。");
+            return;
+        }
+
+        Undo.DestroyObjectImmediate(existing);
+        if (!silent) Debug.Log("[Backdrop] 遠景を外しました（シーンを保存してください）");
+    }
+
+    // ================================================================
+    // 地面の続き
+    // ================================================================
+
+    private static void BuildGroundExtension(Transform parent)
+    {
+        Transform group = Group(parent, "Ground beyond the fence");
+        Transform visual = Group(group, "Visual");
+
+        // 地面そのものは、ゆるい起伏のある「Outer terrain」（RoomiesNature.BuildOuterTerrain。Build の最後に作る。2026/11/13）。
+        // 町の地面（x ±40 / z ±25）の下は空ける（同じ所を二重に描かないように）
+        const float hx = 39.9f, half = 450f;
+
+        // 街路の続き（マップの道路と同じ z=0 の東西方向）。これだけは通しの道にする（町の中はマップの道路を使う）
+        Box(visual, "Main road", new Vector3((half + hx) / 2f, -0.02f, 0f), new Vector3(half - hx, 0.06f, 7.4f), "ink");
+        Box(visual, "Main road", new Vector3(-(half + hx) / 2f, -0.02f, 0f), new Vector3(half - hx, 0.06f, 7.4f), "ink");
+        for (float x = -440f; x <= 440f; x += 14f)
+        {
+            if (Mathf.Abs(x) < 42f) continue;      // 遊べる範囲の道路は既存のものを使う
+            Box(visual, "Lane dash", new Vector3(x, 0.01f, 0f),
+                new Vector3(5f, 0.02f, 0.3f), "mustard");
+        }
+
+        BuildIrregularRoads(visual);
+    }
+
+    /// <summary>
+    /// 枝分かれする道。碁盤の目にせず、行き止まりやT字、斜めの道を混ぜる。
+    /// （「全部が交差点」に見えないようにするため）
+    /// </summary>
+    private static void BuildIrregularRoads(Transform visual)
+    {
+        // 本道から南北へ伸びる枝道。左右で本数も位置も変える
+        float[] branches = { -352f, -268f, -184f, -96f, -58f, 74f, 128f, 212f, 296f, 388f };
+
+        foreach (float x in branches)
+        {
+            bool north = random.Next(2) == 0;
+            float length = Range(70f, 280f);
+            float width = Range(5f, 8f);
+            float z = north ? length / 2f : -length / 2f;
+
+            Box(visual, "Side road", new Vector3(x, -0.02f, z),
+                new Vector3(width, 0.06f, length), "ink");
+
+            // 半分くらいはT字に曲がって終わる（十字にはしない）
+            if (random.Next(10) < 5)
+            {
+                float turnZ = north ? length : -length;
+                float turnLength = Range(60f, 190f);
+                float direction = random.Next(2) == 0 ? 1f : -1f;
+
+                Box(visual, "Side road turn",
+                    new Vector3(x + direction * turnLength / 2f, -0.02f, turnZ),
+                    new Vector3(turnLength, 0.06f, width), "ink");
+            }
+
+            // 行き止まりの広場
+            if (random.Next(10) < 3)
+            {
+                float endZ = north ? length : -length;
+                Box(visual, "Cul-de-sac", new Vector3(x, -0.02f, endZ),
+                    new Vector3(width * 2.6f, 0.06f, width * 2.6f), "ink");
+            }
+        }
+
+        // 斜めに走る旧道を2本（碁盤の目をくずす）
+        foreach ((Vector3 position, float angle, float length) in new[]
+        {
+            (new Vector3(-210f, -0.02f, 150f), 34f, 420f),
+            (new Vector3(250f, -0.02f, -190f), -27f, 380f),
+        })
+        {
+            Transform road = Group(visual, "Diagonal road");
+            road.localPosition = position;
+            road.localRotation = Quaternion.Euler(0f, angle, 0f);
+            Box(road, "Surface", Vector3.zero, new Vector3(length, 0.06f, 6.6f), "ink");
+        }
+
+        // 川（道ばかりだと単調なので）
+        Transform river = Group(visual, "River");
+        river.localPosition = new Vector3(-120f, -0.05f, -300f);
+        river.localRotation = Quaternion.Euler(0f, 18f, 0f);
+        Box(river, "Water", Vector3.zero, new Vector3(620f, 0.06f, 26f), "blue");
+        Box(river, "Bank", new Vector3(0f, 0.02f, 14.5f), new Vector3(620f, 0.1f, 3f), "cream");
+        Box(river, "Bank", new Vector3(0f, 0.02f, -14.5f), new Vector3(620f, 0.1f, 3f), "cream");
+        Box(river, "Bridge", new Vector3(90f, 0.6f, 0f), new Vector3(9f, 1.2f, 34f), "cream");
+    }
+
+    // ================================================================
+    // 外側の街並み
+    // ================================================================
+
+    private static void BuildOuterTown(Transform parent)
+    {
+        Transform group = Group(parent, "Outer town");
+        Transform visual = Group(group, "Visual");
+
+        // 街は「かたまり」で置く。密なところと、畑や林だけのところを作る
+        (Vector3 center, float spread, int count, int kind)[] clusters =
+        {
+            (new Vector3(-150f, 0f,  -90f), 90f, 16, 0),   // 住宅
+            (new Vector3( 140f, 0f,   80f), 85f, 15, 0),
+            (new Vector3(-250f, 0f,  170f), 70f, 10, 1),   // 商店・ビル
+            (new Vector3( 230f, 0f, -210f), 95f, 14, 1),
+            (new Vector3(  60f, 0f,  260f), 80f, 10, 2),   // 倉庫
+            (new Vector3(-330f, 0f, -250f), 90f,  9, 3),   // 工場
+            (new Vector3( 340f, 0f,  230f), 70f,  8, 1),
+        };
+
+        foreach ((Vector3 center, float spread, int count, int kind) in clusters)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                Vector3 position = center + new Vector3(Range(-spread, spread), 0f, Range(-spread, spread));
+                if (Mathf.Abs(position.x) < 52f && Mathf.Abs(position.z) < 44f) continue;
+                if (Mathf.Abs(position.z) < 7f) continue;   // 本道の上には置かない
+
+                switch (kind)
+                {
+                    case 0: House(visual, position); break;
+                    case 1: Block(visual, position); break;
+                    case 2: Warehouse(visual, position); break;
+                    default: Factory(visual, position); break;
+                }
+            }
+        }
+
+        BuildLandmarks(visual);
+        BuildFieldsAndWoods(visual);
+    }
+
+    // ---- 建物の種類 ----
+
+    private static void House(Transform parent, Vector3 position)
+    {
+        Transform house = Group(parent, "House");
+        house.position = position;
+        house.localRotation = Quaternion.Euler(0f, Range(0f, 360f), 0f);
+
+        float width = Range(8f, 13f);
+        float depth = Range(8f, 12f);
+        float height = Range(4.5f, 7f);
+        string wall = Pick("cream", "paper", "pink", "mustard");
+
+        // 乱数の使い方は前と同じにする（ほかの建物の位置が変わらないように）
+        Range(26f, 36f);
+        string roof = Pick("coral", "teal", "ink");
+        Pick("coral", "teal", "ink");
+
+        // 形は町の家と同じ（切妻屋根・軒・煙突・枠のある窓。2026/11/13 の町の作り直し）
+        var spec = RoomiesTownRebuild.FarSpec(width, depth, height, wall, roof, house.GetSiblingIndex());
+        RoomiesTownRebuild.BuildFarHouse(house, spec);
+    }
+
+    // ビル・倉庫・工場は RoomiesBackdropBuilder.OuterTown.cs（2026/11/14 作り直し。乱数の使い方は前と同じ）
+
+    // ---- 目印になる大きな物 ----
+
+    private static void BuildLandmarks(Transform parent)
+    {
+        // 電波塔
+        Transform tower = Group(parent, "Radio tower");
+        tower.position = new Vector3(-196f, 0f, 256f);
+        for (int i = 0; i < 4; i++)
+        {
+            float angle = 90f * i;
+            Transform leg = Group(tower, "Leg");
+            leg.localRotation = Quaternion.Euler(0f, angle, 0f);
+            Box(leg, "Steel", new Vector3(2.4f, 28f, 0f), new Vector3(0.7f, 58f, 0.7f), "coral");
+        }
+        for (int i = 1; i <= 5; i++)
+            Box(tower, "Brace", new Vector3(0f, i * 9.5f, 0f), new Vector3(6.4f, 0.4f, 6.4f), "coral");
+        Box(tower, "Mast", new Vector3(0f, 68f, 0f), new Vector3(0.5f, 24f, 0.5f), "silver");
+        Box(tower, "Beacon", new Vector3(0f, 80f, 0f), new Vector3(1.2f, 1.2f, 1.2f), "coral");
+
+        // 観覧車（RoomiesBackdropBuilder.Ferris.cs。乱数はゴンドラの色の16回だけで、前と同じ順）
+        FerrisWheel(parent);
+
+        // 球形のガスタンク（丸い物が1つあると目を引く）
+        Transform gas = Group(parent, "Gas holder");
+        gas.position = new Vector3(-300f, 0f, -120f);
+        Sphere(gas, "Sphere", new Vector3(0f, 16f, 0f), 28f, "paper");
+        for (int i = 0; i < 6; i++)
+        {
+            float angle = 60f * i;
+            Transform leg = Group(gas, "Leg");
+            leg.localRotation = Quaternion.Euler(0f, angle, 0f);
+            Box(leg, "Steel", new Vector3(11f, 6f, 0f), new Vector3(0.8f, 12f, 0.8f), "silver");
+        }
+
+        // 丘の上の時計塔
+        Transform clock = Group(parent, "Clock tower");
+        clock.position = new Vector3(96f, 0f, -300f);
+        Box(clock, "Base", new Vector3(0f, 4f, 0f), new Vector3(12f, 8f, 12f), "cream");
+        Box(clock, "Shaft", new Vector3(0f, 18f, 0f), new Vector3(7f, 20f, 7f), "paper");
+        Box(clock, "Face", new Vector3(0f, 25f, 3.6f), new Vector3(4f, 4f, 0.3f), "ink");
+        Box(clock, "Roof", new Vector3(0f, 29f, 0f), new Vector3(9f, 2f, 9f), "coral");
+        Box(clock, "Spire", new Vector3(0f, 33f, 0f), new Vector3(0.6f, 6f, 0.6f), "mustard");
+    }
+
+    // ---- 畑と林 ----
+
+    private static void BuildFieldsAndWoods(Transform parent)
+    {
+        // 畑（道の向こうが全部街だと単調なので）
+        (Vector3 center, int rows)[] farms =
+        {
+            (new Vector3(-80f, 0f, 300f), 6),
+            (new Vector3(300f, 0f, -80f), 5),
+            (new Vector3(-360f, 0f, 90f), 4),
+        };
+
+        foreach ((Vector3 center, int rows) in farms)
+        {
+            Transform farm = Group(parent, "Farm");
+            farm.position = center;
+            farm.localRotation = Quaternion.Euler(0f, Range(0f, 360f), 0f);
+
+            for (int i = 0; i < rows; i++)
+            {
+                Box(farm, "Plot", new Vector3(0f, 0.02f, -rows * 7f / 2f + i * 7f),
+                    new Vector3(Range(50f, 80f), 0.08f, 5.6f), i % 2 == 0 ? "wood" : "green");
+            }
+        }
+
+        // 林（かたまりで生やす）
+        (Vector3 center, float spread, int count)[] woods =
+        {
+            (new Vector3(-40f, 0f, -320f), 60f, 26),
+            (new Vector3(330f, 0f, 60f), 50f, 20),
+            (new Vector3(-280f, 0f, 320f), 70f, 24),
+        };
+
+        foreach ((Vector3 center, float spread, int count) in woods)
+        {
+            Transform wood = Group(parent, "Woods");
+            wood.position = center;
+
+            for (int i = 0; i < count; i++)
+            {
+                Transform tree = Group(wood, "Tree");
+                tree.localPosition = new Vector3(Range(-spread, spread), 0f, Range(-spread, spread));
+
+                float trunk = Range(3f, 6f);
+                float canopy = Range(4f, 7f);
+                // 2026/11/13 自然物の作り直し：広葉樹と針葉樹を交互に（LOD 付きのプレハブ。乱数の使い方は前と同じ）
+                RoomiesNature.PlaceTree(tree, i % 3 == 1 ? RoomiesNature.TreeKind.Pine : RoomiesNature.TreeKind.Oak,
+                    trunk + 2f + canopy / 2f, (i * 137.5f) % 360f);
+            }
+        }
+
+        // 道沿いの街路樹（まばらに）
+        for (int i = 0; i < 34; i++)
+        {
+            float x = Range(-400f, 400f);
+            if (Mathf.Abs(x) < 50f) continue;
+            float z = (random.Next(2) == 0 ? 1f : -1f) * Range(8f, 14f);
+
+            Transform tree = Group(parent, "Street tree");
+            tree.position = new Vector3(x, 0f, z);
+
+            float trunk = Range(2.6f, 4f);
+            float canopy = Range(3.2f, 4.6f);
+            RoomiesNature.PlaceTree(tree, RoomiesNature.TreeKind.Street, trunk + 1.6f + canopy / 2f, (i * 97.3f) % 360f);
+        }
+    }
+
+    private static string Pick(params string[] options) => options[random.Next(options.Length)];
+
+    // ================================================================
+    // 山なみ
+    // ================================================================
+
+    private static void BuildMountains(Transform parent)
+    {
+        Transform group = Group(parent, "Mountains");
+        Transform visual = Group(group, "Visual");
+
+        // 形の違う山を3種類作って使い分ける（同じ形が並ぶと作り物っぽく見える）。
+        // 2026/11/13 自然物の作り直し：尾根のある高さの場のメッシュと、斜面・高さで草地・森・岩・雪を塗り分けた素材（RoomiesNature）
+        RoomiesNature.ResetMountains();
+        Mesh[] shapes = { RoomiesNature.MountainMesh(0), RoomiesNature.MountainMesh(1), RoomiesNature.MountainMesh(2) };
+
+        (float radius, float minHeight, float maxHeight, string material, int count, bool snow)[] rings =
+        {
+            (330f,  55f,  90f,  "teal",  13, false),
+            (470f,  95f, 150f,  "blue",  11, true),
+            (640f, 150f, 230f,  "blue",   9, true),
+        };
+
+        for (int ringIndex = 0; ringIndex < rings.Length; ringIndex++)
+        {
+            var (radius, minHeight, maxHeight, _, count, snow) = rings[ringIndex];
+            for (int i = 0; i < count; i++)
+            {
+                // 等間隔に置くと輪っかに見えるので角度はばらす。
+                // 距離は外側にだけばらす（内側へ寄せると街の中に山が生えてしまう）
+                float angle = (360f / count) * i + Range(-22f, 22f);
+                float distance = Mathf.Max(300f, radius + Range(-30f, 150f));
+                float height = Range(minHeight, maxHeight);
+                float width = height * Range(1.25f, 2.0f);
+
+                Vector3 position = MapCenter + Quaternion.Euler(0f, angle, 0f) * Vector3.forward * distance;
+                position.y = -6f;
+
+                var mountain = new GameObject($"Mountain {Mathf.RoundToInt(radius)}-{i}");
+                mountain.transform.SetParent(visual, false);
+                mountain.transform.position = position;
+                mountain.transform.localRotation = Quaternion.Euler(0f, Range(0f, 360f), 0f);
+                mountain.transform.localScale = new Vector3(width, height, width);
+
+                int shape = random.Next(shapes.Length);
+                mountain.AddComponent<MeshFilter>().sharedMesh = shapes[shape];
+                var renderer = mountain.AddComponent<MeshRenderer>();
+                // 高い山には雪（前は別の円錐をかぶせていた。いまは素材の中で高い所を雪にする）
+                renderer.sharedMaterial = RoomiesNature.MountainMaterial(shape, snow && height >= 120f, ringIndex);
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+        }
+    }
+
+    /// <summary>
+    /// 山のメッシュ。円錐を縦横に分割し、尾根が出るように半径を揺らす。
+    /// 24面×7段で、以前の10面の円錐よりはっきり形が出る。
+    /// </summary>
+    private static Mesh LoadOrCreateMountainMesh(string name, int seed)
+    {
+        string path = $"{MeshFolder}/{name}.asset";
+        var existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+        if (existing != null) return existing;
+
+        System.IO.Directory.CreateDirectory(MeshFolder);
+
+        const int sides = 24;
+        const int rings = 7;
+        var shape = new System.Random(seed);
+
+        // 段ごと・方向ごとの半径の揺らぎ（尾根と谷）
+        var ridge = new float[sides];
+        for (int i = 0; i < sides; i++) ridge[i] = 0.78f + (float)shape.NextDouble() * 0.44f;
+
+        var vertices = new List<Vector3>();
+        var triangles = new List<int>();
+
+        Vector3 Point(int ring, int side)
+        {
+            float t = (float)ring / rings;                 // 0 = 地面, 1 = 頂上
+            float y = t;
+            float baseRadius = Mathf.Lerp(0.5f, 0f, Mathf.Pow(t, 0.85f));
+            float wobble = Mathf.Lerp(ridge[side % sides], 1f, t);   // 上へ行くほど揃える
+            float angle = Mathf.PI * 2f * side / sides;
+            float r = baseRadius * wobble;
+            return new Vector3(Mathf.Cos(angle) * r, y, Mathf.Sin(angle) * r);
+        }
+
+        for (int ring = 0; ring < rings; ring++)
+        {
+            for (int side = 0; side < sides; side++)
+            {
+                Vector3 a = Point(ring, side);
+                Vector3 b = Point(ring, side + 1);
+                Vector3 c = Point(ring + 1, side);
+                Vector3 d = Point(ring + 1, side + 1);
+
+                int index = vertices.Count;
+                vertices.Add(a); vertices.Add(b); vertices.Add(c); vertices.Add(d);
+
+                triangles.Add(index); triangles.Add(index + 2); triangles.Add(index + 1);
+                triangles.Add(index + 1); triangles.Add(index + 2); triangles.Add(index + 3);
+            }
+        }
+
+        var mesh = new Mesh { name = name };
+        mesh.SetVertices(vertices);
+        mesh.SetTriangles(triangles, 0);
+        mesh.RecalculateNormals();
+        mesh.RecalculateBounds();
+
+        AssetDatabase.CreateAsset(mesh, path);
+        AssetDatabase.SaveAssets();
+        return mesh;
+    }
+
+    /// <summary>
+    /// 動かない遠景をまとめて静的にする（Unityがまとめて描けるようになり、描画負荷が下がる）。
+    /// 走る電車だけは動くので対象から外す。
+    /// </summary>
+    private static void MarkStatic(Transform root)
+    {
+        foreach (Transform child in root.GetComponentsInChildren<Transform>(true))
+        {
+            if (child.GetComponentInParent<BackdropTrain>() != null) continue;
+
+            GameObjectUtility.SetStaticEditorFlags(
+                child.gameObject,
+                StaticEditorFlags.BatchingStatic |
+                StaticEditorFlags.OccluderStatic |
+                StaticEditorFlags.OccludeeStatic);
+        }
+    }
+
+    // ================================================================
+    // 部品
+    // ================================================================
+
+    private static float Range(float min, float max) => min + (float)random.NextDouble() * (max - min);
+
+    private static Transform Group(Transform parent, string name)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        return go.transform;
+    }
+
+    private static void Box(Transform parent, string name, Vector3 localPosition, Vector3 size,
+                            string material, bool keepCollider = false)
+    {
+        var box = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        box.name = name;
+        box.transform.SetParent(parent, false);
+        box.transform.localPosition = localPosition;
+        box.transform.localScale = size;
+
+        if (!keepCollider) Object.DestroyImmediate(box.GetComponent<Collider>());
+        else box.layer = Mathf.Max(0, LayerMask.NameToLayer("Wall"));
+
+        Paint(box.GetComponent<MeshRenderer>(), LoadMaterial(material));
+    }
+
+    private static void Sphere(Transform parent, string name, Vector3 localPosition, float diameter,
+                               string material)
+    {
+        var sphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        sphere.name = name;
+        sphere.transform.SetParent(parent, false);
+        sphere.transform.localPosition = localPosition;
+        sphere.transform.localScale = Vector3.one * diameter;
+        Object.DestroyImmediate(sphere.GetComponent<Collider>());
+        Paint(sphere.GetComponent<MeshRenderer>(), LoadMaterial(material));
+    }
+
+    private static void Cylinder(Transform parent, string name, Vector3 localPosition,
+                                 float diameter, float thickness, string material,
+                                 bool upright = false)
+    {
+        var cylinder = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        cylinder.name = name;
+        cylinder.transform.SetParent(parent, false);
+        cylinder.transform.localPosition = localPosition;
+        // 立てる＝煙突やタンク、寝かせる＝車輪
+        cylinder.transform.localRotation = upright ? Quaternion.identity : Quaternion.Euler(90f, 0f, 0f);
+        cylinder.transform.localScale = upright
+            ? new Vector3(diameter, thickness / 2f, diameter)
+            : new Vector3(diameter, thickness, diameter);
+        Object.DestroyImmediate(cylinder.GetComponent<Collider>());
+        Paint(cylinder.GetComponent<MeshRenderer>(), LoadMaterial(material));
+    }
+
+    private static void Paint(MeshRenderer renderer, Material material)
+    {
+        if (material != null) renderer.sharedMaterial = material;
+        renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        renderer.receiveShadows = false;
+    }
+
+    private static Material LoadMaterial(string id) =>
+        AssetDatabase.LoadAssetAtPath<Material>($"{MaterialFolder}/{id}.mat");
+}
+#endif

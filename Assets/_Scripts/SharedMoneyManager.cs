@@ -18,7 +18,16 @@ public enum SharedMoneyReason
     FurniturePurchase,
     FurniturePassiveIncome,
     UtilityBill,
-    Rent
+    Rent,
+    MiningSale,
+    NightTrouble,
+    NightLuck,
+    DailyRequest,
+    FurnitureUse,       // 置いた家具を使う代金（飲み物・コーヒーなど）。家具の購入とは別
+    FoodBill,           // 夜の食費（共同口座から払う）
+    CasinoKey,          // カジノの上の階の鍵（買い切り）
+    CasinoBet,          // カジノの新しいゲーム（ルーレットなど）の賭け金
+    CasinoPayout        // カジノの新しいゲームの払い戻し
 }
 
 public class SharedMoneyManager : NetworkBehaviour
@@ -33,8 +42,8 @@ public class SharedMoneyManager : NetworkBehaviour
     [Tooltip("Editor/Development Buildでのみ、Kキーによる+100Rを許可します。")]
     [SerializeField] private bool enableDebugGrant;
 
-    [Header("UI")]
-    [SerializeField] private TextMeshProUGUI sharedMoneyText;
+    // 金額の文字はUIシーン（GameRoomUI）にあるので、読み込まれたら GameUIRefs から受け取る
+    private TextMeshProUGUI sharedMoneyText;
 
     private NetworkVariable<int> sharedMoney = new NetworkVariable<int>(
         0,
@@ -54,6 +63,19 @@ public class SharedMoneyManager : NetworkBehaviour
         }
 
         Instance = this;
+        GameUIRefs.WhenReady(OnGameUIReady);
+    }
+
+    public override void OnDestroy()
+    {
+        GameUIRefs.Unsubscribe(OnGameUIReady);
+        base.OnDestroy();
+    }
+
+    private void OnGameUIReady(GameUIRefs ui)
+    {
+        sharedMoneyText = ui.SharedMoneyText;
+        UpdateSharedMoneyUI(sharedMoney.Value);
     }
 
     public override void OnNetworkSpawn()
@@ -89,11 +111,14 @@ public class SharedMoneyManager : NetworkBehaviour
     /// <summary>
     /// Server側で共有口座へ正の金額を入金する。
     /// 不正値・Server以外・int上限超過は拒否する。
+    /// `stake` は、この入金のもとになった賭け金（ギャンブルの払い戻しのときだけ渡す）。
+    /// 「今日のおねがい」は、払い戻しそのものではなく、賭け金を引いた差（勝った額）だけを数える。
     /// </summary>
     public bool TryAdd(
         int amount,
         SharedMoneyReason reason,
-        string context = null)
+        string context = null,
+        int stake = 0)
     {
         if (!CanApplyTransaction(amount, "入金", reason)) return false;
 
@@ -106,11 +131,28 @@ public class SharedMoneyManager : NetworkBehaviour
         }
 
         ApplyTransaction((int)nextBalance, amount, reason, context);
+
+        // 「今日のおねがい」の進み具合は、入金の理由を見て数える
+        DailyRequestManager.ServerNotifyMoney(reason, amount - Mathf.Max(0, stake));
         return true;
     }
 
     /// <summary>現在の共同口座残高（全員が参照可）。</summary>
     public int CurrentMoney => sharedMoney.Value;
+
+    /// <summary>
+    /// セーブから残高を戻す（サーバーのみ）。入出金ではないので履歴の増減とは別扱い。
+    /// 続きから始めるときに <see cref="RunSaveManager"/> が1回だけ呼ぶ。
+    /// </summary>
+    public void ServerRestoreBalance(int balance)
+    {
+        if (!IsServer) return;
+
+        int clamped = Mathf.Max(0, balance);
+        int old = sharedMoney.Value;
+        sharedMoney.Value = clamped;
+        Debug.Log($"[Money] セーブから残高を復元: {old}R -> {clamped}R");
+    }
 
     public bool CanPay(int amount)
     {

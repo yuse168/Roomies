@@ -39,8 +39,76 @@ public class CarryableObject : NetworkBehaviour
     private Collider[] holderColliders;
     private Coroutine restoreCollisionCoroutine;
     private float disconnectCheckTimer;
+    private float relocationUntil;
+
+    public void ServerRelocate(Vector3 position)
+    {
+        if (!IsServer) return;
+        transform.position = position;
+        relocationUntil = Time.time + .75f;
+    }
+
+    public void ServerRelease() => ReleaseHolder();
 
     public bool IsHeld => isHeld.Value;
+
+    /// <summary>
+    /// 最後に持った人の ClientId（サーバーだけが持つ。まだ誰も持っていなければ ulong.MaxValue）。
+    /// 配達トラックが「誰が積んだか」を個人の稼ぎに記録するのに使う。
+    /// </summary>
+    public ulong ServerLastHolderClientId { get; private set; } = NoHolder;
+
+    [Header("落ちてぶつかった音")]
+    [Tooltip("この速さ以上でぶつかったときだけ鳴らす（m/s）")]
+    [SerializeField, Min(0.1f)] private float impactMinSpeed = 1.6f;
+
+    [Tooltip("この速さでぶつかると音量が最大になる（m/s）")]
+    [SerializeField, Min(1f)] private float impactLoudSpeed = 7f;
+
+    [Tooltip("続けて鳴らさないための間隔（秒）。転がって何度も鳴るのを防ぐ")]
+    [SerializeField, Min(0f)] private float impactCooldown = 0.18f;
+
+    private float nextImpactTime;
+
+    /// <summary>
+    /// 落ちた先でぶつかったときの音。手を離した瞬間ではなく、着地した場所で鳴る。
+    /// 物理はサーバーが持っているので、サーバーだけが判定して全員へ配る。
+    /// </summary>
+    private void OnCollisionEnter(Collision collision)
+    {
+        if (!IsSpawned || !IsServer) return;
+        if (isHeld.Value) return;                       // 持っている間は鳴らさない
+        if (Time.time < nextImpactTime) return;
+
+        float speed = collision.relativeVelocity.magnitude;
+        if (speed < impactMinSpeed) return;
+
+        nextImpactTime = Time.time + impactCooldown;
+
+        Vector3 point = collision.contactCount > 0
+            ? collision.GetContact(0).point
+            : transform.position;
+
+        float strength = Mathf.InverseLerp(impactMinSpeed, impactLoudSpeed, speed);
+        ImpactSoundRpc(point, strength);
+    }
+
+    /// <summary>ぶつかった音（全員に聞こえる。ぶつかった場所から鳴る）。</summary>
+    [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
+    private void ImpactSoundRpc(Vector3 position, float strength)
+    {
+        // 重さで音を変える。軽い物はカタッ、重い物はドスン
+        string key = weightLevel <= 1 ? "drop/light"
+            : weightLevel <= 3 ? "drop/medium"
+            : "drop/heavy";
+
+        // 重いものほど低く、勢いが強いほど大きく鳴らす
+        float pitch = Mathf.Clamp(1.12f - (weightLevel - 1) * 0.06f, 0.7f, 1.2f);
+        float volume = Mathf.Lerp(0.45f, 1f, Mathf.Clamp01(strength));
+
+        GameAudio.PlayExclusiveAt(
+            key, "drop#" + NetworkObjectId, position, volume, pitch, 26f);
+    }
     public bool IsHeldBy(ulong clientId)
     {
         return isHeld.Value && holderClientId.Value == clientId;
@@ -68,6 +136,9 @@ public class CarryableObject : NetworkBehaviour
         if (clientId != rpcParams.Receive.SenderClientId) return;
         if (!TryGetPlayer(playerNetworkObjectId, clientId, out NetworkObject playerObject))
             return;
+        if (!playerObject.IsPlayerObject) return;
+        var interaction = playerObject.GetComponent<PlayerInteract>();
+        if (interaction == null || HasOtherHeldObject(clientId)) return;
 
         if (Vector3.Distance(playerObject.transform.position, transform.position) >
             serverPickupDistance)
@@ -76,9 +147,13 @@ public class CarryableObject : NetworkBehaviour
             return;
         }
 
+        // Another player may grab a thrown ore before the delayed collision restore.
+        // Restore the previous holder before replacing its network id/collider cache.
+        IgnoreHolderCollision(false);
         isHeld.Value = true;
         holderClientId.Value = clientId;
         holderNetworkObjectId.Value = playerNetworkObjectId;
+        ServerLastHolderClientId = clientId;
 
         if (restoreCollisionCoroutine != null)
         {
@@ -106,6 +181,7 @@ public class CarryableObject : NetworkBehaviour
     {
         if (!isHeld.Value) return;
         if (rpcParams.Receive.SenderClientId != holderClientId.Value) return;
+        if (Time.time < relocationUntil) return;
         if (!IsFinite(position) || !IsFinite(rotation)) return;
         if (!TryGetHolderPlayer(out NetworkObject playerObject))
         {
@@ -170,6 +246,14 @@ public class CarryableObject : NetworkBehaviour
     void IgnoreHolderCollision(bool ignore)
     {
         if (objectCollider == null) return;
+        if (!ignore)
+        {
+            if (holderColliders != null)
+                foreach (var col in holderColliders)
+                    if (col != null) Physics.IgnoreCollision(objectCollider, col, false);
+            holderColliders = null;
+            return;
+        }
         if (NetworkManager.Singleton == null) return;
 
         if (NetworkManager.Singleton.SpawnManager.SpawnedObjects.TryGetValue(holderNetworkObjectId.Value, out NetworkObject holderObject))
@@ -236,6 +320,12 @@ public class CarryableObject : NetworkBehaviour
     {
         if (!IsServer) return;
 
+        if (restoreCollisionCoroutine != null)
+        {
+            StopCoroutine(restoreCollisionCoroutine);
+            restoreCollisionCoroutine = null;
+        }
+
         IgnoreHolderCollision(false);
         isHeld.Value = false;
         holderClientId.Value = NoHolder;
@@ -246,6 +336,19 @@ public class CarryableObject : NetworkBehaviour
             rb.isKinematic = false;
             rb.useGravity = true;
         }
+    }
+
+    private bool HasOtherHeldObject(ulong clientId)
+    {
+        foreach (var item in NetworkManager.SpawnManager.SpawnedObjectsList)
+        {
+            if (item == NetworkObject) continue;
+            var carry = item.GetComponent<CarryableObject>();
+            if (carry != null && carry.IsHeldBy(clientId)) return true;
+            var furniture = item.GetComponent<NetworkFurniture>();
+            if (furniture != null && furniture.IsHeldBy(clientId)) return true;
+        }
+        return false;
     }
 
     private static bool IsFinite(Vector3 value)

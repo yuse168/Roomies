@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -40,6 +41,7 @@ public class SmugglingPlayer : NetworkBehaviour
 
     private GameObject bagVisual;
     private bool localControlLocked;
+    private readonly HashSet<ulong> activeChaseSources = new HashSet<ulong>();
 
     public bool HasBag => state.Value == JobState.CarryingBag;
     public bool CanTakeBag => state.Value == JobState.None;
@@ -60,7 +62,27 @@ public class SmugglingPlayer : NetworkBehaviour
     {
         state.OnValueChanged -= OnStateChanged;
         DayManager.OnMorningArrived -= OnMorningArrived;
+        activeChaseSources.Clear();
+        if (IsOwner) SetLocalChaseOverlay(false);
         if (bagVisual != null) Destroy(bagVisual);
+    }
+
+    /// <summary>
+    /// 警察AIが追跡を始めた・やめた時だけServerから呼ぶ。
+    /// 警察ごとに記録し、複数人に追われている途中で表示が消えないようにする。
+    /// </summary>
+    public void ServerSetChasedBy(ulong policeNetworkObjectId, bool chasing)
+    {
+        if (!IsServer) return;
+
+        bool wasChased = activeChaseSources.Count > 0;
+        if (chasing)
+            activeChaseSources.Add(policeNetworkObjectId);
+        else
+            activeChaseSources.Remove(policeNetworkObjectId);
+
+        bool isChased = activeChaseSources.Count > 0;
+        if (wasChased != isChased) SetChaseStateOwnerRpc(isChased);
     }
 
     public void RequestContactInteraction(SmugglingContact.ContactRole role)
@@ -145,6 +167,7 @@ public class SmugglingPlayer : NetworkBehaviour
     {
         if (!IsServer || state.Value != JobState.CarryingBag) return;
 
+        ClearServerChaseState();
         state.Value = JobState.ArrestedWaitingMorning;
         contentIndex.Value = -1;
         laborProgress.Value = 0;
@@ -233,6 +256,42 @@ public class SmugglingPlayer : NetworkBehaviour
             DayManager.Instance.ServerSendAnnounceTo(OwnerClientId, title, body, style);
     }
 
+    private void ClearServerChaseState()
+    {
+        if (!IsServer || activeChaseSources.Count == 0) return;
+        activeChaseSources.Clear();
+        SetChaseStateOwnerRpc(false);
+    }
+
+    [Rpc(SendTo.Owner)]
+    private void SetChaseStateOwnerRpc(bool chasing)
+    {
+        SetLocalChaseOverlay(chasing);
+    }
+
+    private static void SetLocalChaseOverlay(bool chasing)
+    {
+        ArrestCinematic cinematic = FindCinematic();
+        if (cinematic != null) cinematic.SetChasing(chasing);
+    }
+
+    /// <summary>
+    /// 逮捕演出はシーンに置いてある実体を使う（実行時に作らない）。
+    /// 置き忘れていたら警告だけ出して、ゲームは止めない。
+    /// </summary>
+    private static ArrestCinematic FindCinematic()
+    {
+        ArrestCinematic cinematic = ArrestCinematic.Instance != null
+            ? ArrestCinematic.Instance
+            : FindAnyObjectByType<ArrestCinematic>();
+
+        if (cinematic == null)
+            Debug.LogWarning("[Smuggling] ArrestCinematic がシーンにありません。" +
+                             "メニュー Roomies/Smuggling/Place Arrest Cinematic In Open Scene で置いてください。");
+
+        return cinematic;
+    }
+
     private void OnStateChanged(JobState oldState, JobState newState)
     {
         RefreshBagVisual();
@@ -274,21 +333,16 @@ public class SmugglingPlayer : NetworkBehaviour
     [Rpc(SendTo.Owner)]
     private void ArrestOwnerRpc()
     {
-        SmugglingArrestOverlay overlay = FindAnyObjectByType<SmugglingArrestOverlay>();
-        if (overlay == null)
-        {
-            overlay = new GameObject("SmugglingArrestOverlay").AddComponent<SmugglingArrestOverlay>();
-            DontDestroyOnLoad(overlay.gameObject);
-        }
-
-        overlay.Play();
+        ArrestCinematic cinematic = FindCinematic();
+        if (cinematic != null) cinematic.PlayArrest();
         StartCoroutine(LocalControlLockRoutine());
     }
 
     private IEnumerator LocalControlLockRoutine()
     {
         localControlLocked = true;
-        yield return new WaitForSecondsRealtime(1.8f);
+        // 演出（サイレン→白→暗転→牢屋で明転）が終わるまで操作を止める
+        yield return new WaitForSecondsRealtime(2.9f);
         localControlLocked = false;
     }
 

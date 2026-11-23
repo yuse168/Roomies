@@ -12,15 +12,16 @@ public sealed class RentPaymentUI : MonoBehaviour
     public const float SuccessDuration = 4.7f;
     public const float FailureDuration = 5.8f;
 
-    private CanvasGroup group;
-    private Image background;   // 拒否演出用の赤いフラッシュ層（通常は透明）
-    private Image card;         // パネルの白フチ
-    private Image cardFill;     // パネルの内側の面（成功／失敗で色を変える）
-    private Image progressFill;
-    private TMP_Text rentLabel;
-    private TMP_Text balanceLabel;
-    private TMP_Text statusLabel;
-    private TMP_Text resultLabel;
+    [Header("シーンに置いた中身（配置ツールが入れる）")]
+    [SerializeField] private CanvasGroup group;
+    [SerializeField] private Image background;   // 拒否演出用の赤いフラッシュ層（通常は透明）
+    [SerializeField] private Image card;         // パネルの白フチ
+    [SerializeField] private Image cardFill;     // パネルの内側の面（成功／失敗で色を変える）
+    [SerializeField] private Image progressFill;
+    [SerializeField] private TMP_Text rentLabel;
+    [SerializeField] private TMP_Text balanceLabel;
+    [SerializeField] private TMP_Text statusLabel;
+    [SerializeField] private TMP_Text resultLabel;
     private Vector2 cardBasePosition;
 
     private static readonly Color Clear = new Color(0.62f, 0f, 0.04f, 0f);
@@ -32,7 +33,14 @@ public sealed class RentPaymentUI : MonoBehaviour
 
     private void Awake()
     {
-        BuildUI();
+        if (group == null || rentLabel == null || balanceLabel == null ||
+            statusLabel == null || resultLabel == null)
+        {
+            Debug.LogError(
+                "[UI] RentPaymentUI の中身が空です。" +
+                "メニュー『Roomies/UI/Fix Rent Payment Labels』を実行するか、" +
+                "『Roomies/UI/Build Day Screens』でシーンに置き直してください。", this);
+        }
     }
 
     public void Play(int rent, int balance, bool canPay)
@@ -48,7 +56,58 @@ public sealed class RentPaymentUI : MonoBehaviour
         if (resultLabel != null) resultLabel.gameObject.SetActive(false);
     }
 
-    private void BuildUI()
+    // カード（高さ560）の中の並び。請求額（上から208〜308）の下に残高、その下に進み具合のバー。
+    // 残高の行とバーが重ならない位置にしてある（配置ツールと EditorFixLayout の両方で使う）。
+    public const float BalanceTop   = -316f;  // 上端から（316〜362）
+    public const float ProgressBarY = -112f;  // カードの中心から（上から 381〜403）
+
+#if UNITY_EDITOR
+    /// <summary>
+    /// 置いてある画面の残高の行と進み具合のバーを、重ならない位置へ動かす。色・文言・フォントは変えない。
+    /// 配置ツール `Roomies/UI/Fix Overlapping Layouts` から呼ぶ。直せたら true。
+    /// </summary>
+    public bool EditorFixLayout()
+    {
+        if (balanceLabel == null || card == null) return false;
+        var bar = card.transform.Find("ProgressBar") as RectTransform;
+        if (bar == null) return false;
+
+        UnityEditor.Undo.RecordObjects(new Object[] { balanceLabel.rectTransform, bar }, "Fix rent payment layout");
+        var balanceRt = balanceLabel.rectTransform;
+        balanceRt.anchoredPosition = new Vector2(balanceRt.anchoredPosition.x, BalanceTop);
+        bar.anchoredPosition = new Vector2(bar.anchoredPosition.x, ProgressBarY);
+        return true;
+    }
+
+    /// <summary>
+    /// すでに置いてある画面の文字（請求額・残高・状態・結果）を、組み立てで付けた名前で探して参照に入れる。
+    /// 以前は参照がシーンに保存されない作りだったので、置き直さずに直すための道具。
+    /// 配置ツール `Roomies/UI/Fix Rent Payment Labels` から呼ぶ。見つかれば true。
+    /// </summary>
+    public bool EditorBindLabels()
+    {
+        Transform cardTransform = card != null ? card.transform : null;
+        Transform canvasTransform = transform.Find("RentPaymentCanvas");
+        if (cardTransform == null || canvasTransform == null) return false;
+
+        rentLabel = FindLabel(cardTransform, "Rent");
+        balanceLabel = FindLabel(cardTransform, "Balance");
+        statusLabel = FindLabel(cardTransform, "Status");
+        resultLabel = FindLabel(canvasTransform, "Result");
+        return rentLabel != null && balanceLabel != null && statusLabel != null && resultLabel != null;
+    }
+
+    private static TMP_Text FindLabel(Transform parent, string name)
+    {
+        Transform child = parent.Find(name);
+        return child != null ? child.GetComponent<TMP_Text>() : null;
+    }
+
+    /// <summary>
+    /// シーンへ実体を置くための組み立て（エディタ専用）。
+    /// 配置ツール `Roomies/UI/Build Day Screens` から呼ぶ。実行中は動かない。
+    /// </summary>
+    public void EditorBuildUI()
     {
         Canvas canvas = UITheme.CreateCanvas(transform, "RentPaymentCanvas", 9500);
 
@@ -101,12 +160,12 @@ public sealed class RentPaymentUI : MonoBehaviour
         balanceLabel = CreateLabel(card.transform, "Balance", "", 30f,
             new Color(1f, 1f, 1f, 0.72f), true);
         SetRect(balanceLabel.rectTransform, new Vector2(0.5f, 1f),
-            new Vector2(840f, 46f), new Vector2(0f, -292f));
+            new Vector2(840f, 46f), new Vector2(0f, BalanceTop));
 
         var barBg = CreateChip(card.transform, "ProgressBar",
             new Color(0f, 0f, 0f, 0.42f), 11f);
         SetRect(barBg.rectTransform, new Vector2(0.5f, 0.5f),
-            new Vector2(760f, 22f), new Vector2(0f, -48f));
+            new Vector2(760f, 22f), new Vector2(0f, ProgressBarY));
 
         progressFill = CreateChip(barBg.transform, "Fill", Orange, 11f);
         var fillRt = progressFill.rectTransform;
@@ -130,6 +189,8 @@ public sealed class RentPaymentUI : MonoBehaviour
         resultLabel.outlineColor = new Color32(20, 0, 0, 230);
         resultLabel.gameObject.SetActive(false);
     }
+
+#endif
 
     private IEnumerator PlayRoutine(int rent, int balance, bool canPay)
     {

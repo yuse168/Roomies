@@ -28,21 +28,170 @@ public class MenuThemer : MonoBehaviour
     private const float TaglineY    = 274f;
     private const float TitleY      = 322f;
 
-    private TMP_Text waitingText;
+    [Header("シーンに置いた中身（配置ツールが入れる）")]
+    [SerializeField] private TMP_Text waitingText;
+    [SerializeField] private Button playButton;
+    [SerializeField] private Button playBackButton;
+    [SerializeField] private Button hostButton;
+    [SerializeField] private Button joinButton;
+    [Tooltip("「続きから」。あそぶを押して部屋の選択に移る間は隠す。")]
+    [SerializeField] private Button continueButton;
+    [Tooltip("左下の「設定」。押すと settings を開く。")]
+    [SerializeField] private Button settingsButton;
+    [SerializeField] private MainMenuSettingsUI settings;
+
+    private const float ContinueW = 400f;
+
     private float pulseTime;
 
-    private Button playButton;
-    private Button playBackButton;
-    private Button hostButton;
-    private Button joinButton;
-
     private void Awake()
+    {
+        if (playButton == null)
+        {
+            Debug.LogError(
+                "[UI] メニューの中身が空です。" +
+                "メニュー『Roomies/UI/Build Menu』でシーンに置き直してください。", this);
+            return;
+        }
+        WireUI();
+    }
+
+    private void Start()
+    {
+        // 最初は「あそぶ」だけ。つくる/はいる/もどる は隠しておく
+        HidePlayOptions();
+    }
+
+    /// <summary>
+    /// ボタンの反応を結ぶ（実行時）。
+    /// エディタの組み立て（EditorBuildUI）で AddListener しても、その反応はシーンに保存されない。
+    /// そのため、押したときの処理はここで毎回つなぐ。
+    /// 参照が空のときだけ、組み立てで付けた名前（PlayBackButton など）で探す。
+    /// </summary>
+    private void WireUI()
+    {
+        Transform root = playButton.transform.parent;
+        if (playBackButton == null) playBackButton = FindIn(root, "PlayBackButton")?.GetComponent<Button>();
+        if (hostButton == null) hostButton = FindIn(root, "HostButton")?.GetComponent<Button>();
+        if (joinButton == null) joinButton = FindIn(root, "JoinButton")?.GetComponent<Button>();
+        if (continueButton == null) continueButton = FindIn(root, "ContinueButton")?.GetComponent<Button>();
+        if (settingsButton == null) settingsButton = FindIn(root, "SettingsButton")?.GetComponent<Button>();
+        if (settings == null) settings = GetComponent<MainMenuSettingsUI>();
+
+        playButton.onClick.AddListener(ShowPlayOptions);
+        if (playBackButton != null) playBackButton.onClick.AddListener(HidePlayOptions);
+
+        if (settings != null && settings.Bind(root) && settingsButton != null)
+            settingsButton.onClick.AddListener(settings.Open);
+        else
+            Debug.LogWarning("[UI] メニューの設定画面が見つかりません。『Roomies/UI/Build Menu』で置き直してください。", this);
+    }
+
+#if UNITY_EDITOR
+    /// <summary>
+    /// シーンへ実体を置くための組み立て（エディタ専用）。
+    /// 配置ツール `Roomies/UI/Build Menu` から呼ぶ。実行中は動かない。
+    /// すでにあるボタンやパネルは作り直さず、見た目を整えるだけ。
+    /// </summary>
+    public void EditorBuildUI()
     {
         BuildMainMenu();
         BuildJoinPanel();
         BuildLobbyPanel();
         ApplyStatusTexts();
+        EditorApplyRestyle();
     }
+
+    /// <summary>
+    /// 置いてあるタイトルの見た目（見出しの位置・色・フォント、主ボタンの色）を整える（エディタ専用）。
+    /// 配置ツール `Roomies/UI/Restyle Title UI` と `EditorBuildUI` から呼ぶ。何度呼んでも同じ結果。
+    /// 参照・部品の名前は変えない（見出しの下の帯 TaglineBand だけ足す）。
+    /// </summary>
+    public void EditorApplyRestyle()
+    {
+        var panel = UITheme.FindDeep("MainMenuPanel");
+        if (panel == null) return;
+        var root = (RectTransform)panel.transform;
+        var font = UnityEditor.AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(
+            "Assets/TextMesh Pro/Resources/Fonts & Materials/MPLUSU-Black SDF.asset");
+        const float tilt = -1.6f;
+
+        // --- 見出し：左上に1行。キーワードだけ黄色
+        var title = FindIn(root, "Title");
+        if (title != null && title.TryGetComponent(out TMP_Text titleText))
+        {
+            UnityEditor.Undo.RecordObject(titleText, "Restyle Title");
+            UnityEditor.Undo.RecordObject(titleText.rectTransform, "Restyle Title");
+            titleText.text = "3日後の<color=#FFD23F>家賃</color>、払える？";
+            if (font != null) titleText.font = font;
+            titleText.fontStyle = FontStyles.Normal;
+            titleText.fontSizeMin = 48f;
+            titleText.fontSizeMax = 82f;
+            titleText.alignment = TextAlignmentOptions.Left;
+            titleText.characterSpacing = 0f;
+            titleText.lineSpacing = 0f;
+            SetTopLeft(titleText.rectTransform, new Vector2(Margin - 4f, -112f), new Vector2(1040f, 112f));
+            UnityEditor.EditorUtility.SetDirty(titleText);
+        }
+
+        // --- タグライン：紫の帯に白い文字
+        var subtitle = FindIn(root, "Subtitle");
+        if (subtitle != null && subtitle.TryGetComponent(out TMP_Text subtitleText))
+        {
+            var bandObject = FindIn(root, "TaglineBand");
+            Image band = bandObject != null ? bandObject.GetComponent<Image>() : null;
+            if (band == null)
+            {
+                band = NewImage(root, "TaglineBand");
+                UnityEditor.Undo.RegisterCreatedObjectUndo(band.gameObject, "Restyle Title");
+            }
+            band.sprite = null;
+            band.color = new Color(0.37f, 0.23f, 0.65f, 0.96f);
+            band.raycastTarget = false;
+            band.transform.SetSiblingIndex(subtitle.transform.GetSiblingIndex());
+            SetTopLeft(band.rectTransform, new Vector2(Margin - 10f, -232f), new Vector2(604f, 58f));
+            band.rectTransform.localEulerAngles = new Vector3(0f, 0f, tilt);
+
+            UnityEditor.Undo.RecordObject(subtitleText, "Restyle Title");
+            UnityEditor.Undo.RecordObject(subtitleText.rectTransform, "Restyle Title");
+            if (font != null) subtitleText.font = font;
+            subtitleText.fontStyle = FontStyles.Normal;
+            subtitleText.fontSize = 27f;
+            subtitleText.color = Color.white;
+            SetTopLeft(subtitleText.rectTransform, new Vector2(Margin + 12f, -241f), new Vector2(580f, 40f));
+            subtitleText.rectTransform.localEulerAngles = new Vector3(0f, 0f, tilt);
+            UnityEditor.EditorUtility.SetDirty(subtitleText);
+        }
+
+        // --- 主ボタンは黄色に濃い文字（紫のボタンはそのまま）
+        var ink = new Color(0.15f, 0.09f, 0.03f);
+        Repaint(playButton, UITheme.Sun, ink);
+        Repaint(hostButton, UITheme.Sun, ink);
+        UnityEditor.EditorUtility.SetDirty(this);
+    }
+
+    /// <summary>厚みのあるボタンの色だけを塗り替える（形・ラベルの配置は StylePill のまま）。</summary>
+    private static void Repaint(Button button, Color bg, Color fg)
+    {
+        if (button == null) return;
+        UnityEditor.Undo.RecordObject(button, "Restyle Title");
+        var baseImage = button.GetComponent<Image>();
+        if (baseImage != null) { UnityEditor.Undo.RecordObject(baseImage, "Restyle Title"); baseImage.color = UITheme.Shade(bg, 0.46f); }
+        var colors = button.colors;
+        colors.normalColor = bg;
+        colors.highlightedColor = UITheme.Tint(bg, 0.16f);
+        colors.pressedColor = UITheme.Shade(bg, 0.08f);
+        colors.selectedColor = UITheme.Tint(bg, 0.10f);
+        colors.disabledColor = new Color(bg.r * 0.55f, bg.g * 0.55f, bg.b * 0.60f, 0.75f);
+        button.colors = colors;
+        foreach (var label in button.GetComponentsInChildren<TMP_Text>(true))
+        {
+            UnityEditor.Undo.RecordObject(label, "Restyle Title");
+            label.color = fg;
+        }
+        UnityEditor.EditorUtility.SetDirty(button);
+    }
+#endif
 
     // ================================================================
     // メインメニュー
@@ -115,26 +264,44 @@ public class MenuThemer : MonoBehaviour
         if (hostButton != null) UITheme.StylePill(hostButton, UITheme.Pink, Color.white, 32f, 10f);
         if (joinButton != null) UITheme.StylePill(joinButton, UITheme.Cyan, Color.white, 32f, 10f);
 
+        // 押したときの処理は実行時に WireUI で結ぶ（ここで AddListener してもシーンに残らない）
         playBackButton = CreatePill(root, "PlayBackButton", "もどる",
             new Vector2(Margin + 596f, ActionY), new Vector2(132f, ActionH),
             UITheme.Grape, Color.white, 24f);
-        playBackButton.onClick.AddListener(HidePlayOptions);
 
-        playButton = CreatePill(root, "PlayButton", "▶  あそぶ",
+        playButton = CreatePill(root, "PlayButton", "あそぶ",
             new Vector2(Margin, ActionY), new Vector2(480f, ActionH),
             UITheme.Pink, Color.white, 48f, 12f);
-        playButton.onClick.AddListener(ShowPlayOptions);
         PopIn(playButton.gameObject, 0.12f);
 
+        // --- 続きから（あそぶの右。セーブがあるときだけ MainMenuManager が表示する） ---
+        // 置くのは `Roomies/Save/Build Continue Button`。ここでは見た目と位置をそろえるだけ。
+        var continueObject = FindIn(root, "ContinueButton");
+        continueButton = continueObject != null ? continueObject.GetComponent<Button>() : null;
+        if (continueButton != null)
+        {
+            SetBottomLeft((RectTransform)continueButton.transform,
+                new Vector2(Margin + 496f, ActionY), new Vector2(ContinueW, ActionH));
+            UITheme.StylePill(continueButton, UITheme.Grape, Color.white, 36f, 10f);
+            // 2行（「続きから」＋セーブの内容）を枠の中に収める
+            foreach (var label in continueButton.GetComponentsInChildren<TMP_Text>(true))
+            {
+                label.fontSizeMin = 14f;
+                label.lineSpacing = -12f;
+                label.overflowMode = TextOverflowModes.Overflow;
+                label.margin = new Vector4(10f, 0f, 10f, 0f);
+            }
+            PopIn(continueObject, 0.14f);
+        }
+
         // --- フッター（設定・やめる） ---
-        Button settingsButton = CreatePill(root, "SettingsButton", "設定",
+        settingsButton = CreatePill(root, "SettingsButton", "設定",
             new Vector2(Margin, FooterY), new Vector2(190f, FooterH),
             UITheme.Grape, Color.white, 24f, 6f);
 
-        var settings = GetComponent<MainMenuSettingsUI>();
+        settings = GetComponent<MainMenuSettingsUI>();
         if (settings == null) settings = gameObject.AddComponent<MainMenuSettingsUI>();
         settings.Initialize(root);
-        settingsButton.onClick.AddListener(settings.Open);
         PopIn(settingsButton.gameObject, 0.16f);
 
         var quit = FindIn(root, "QuitButton");
@@ -494,6 +661,7 @@ public class MenuThemer : MonoBehaviour
     private void ShowPlayOptions()
     {
         SetButtonVisible(playButton, false);
+        SetButtonVisible(continueButton, false);
         SetButtonVisible(hostButton, true);
         SetButtonVisible(joinButton, true);
         SetButtonVisible(playBackButton, true);
@@ -507,6 +675,7 @@ public class MenuThemer : MonoBehaviour
     private void HidePlayOptions()
     {
         SetButtonVisible(playButton, true);
+        SetButtonVisible(continueButton, true);
         SetButtonVisible(hostButton, false);
         SetButtonVisible(joinButton, false);
         SetButtonVisible(playBackButton, false);
@@ -710,6 +879,8 @@ public class MenuThemer : MonoBehaviour
     private static void PopIn(GameObject go, float delay)
     {
         if (go == null) return;
+        // エディタの組み立て中に動かすと、飛び込み前のずれ（46px下）がそのままシーンに保存されてしまう
+        if (!Application.isPlaying) return;
         var pop = go.GetComponent<UIPopIn>();
         if (pop == null) pop = go.AddComponent<UIPopIn>();
         pop.Play(delay);

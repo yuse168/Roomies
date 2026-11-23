@@ -156,6 +156,7 @@ GameObject:
   - component: {fileID: 1111111111111111111}
   - component: {fileID: 6273409185634918264}
   - component: {fileID: 1831777166222390729}
+  - component: {fileID: 6313867958169767751}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -252,6 +253,9 @@ MonoBehaviour:
   groundDeceleration: 32
   airAcceleration: 7
   carrySlowAmount: 0.15
+  speedScale: 1
+  boostSecondsLeft: 0
+  bounceCooldown: 0.2
   mouseSensitivity: 0.22
   jumpHeight: 1.5
   gravity: -18
@@ -260,6 +264,9 @@ MonoBehaviour:
   crouchHeight: 1
   standHeight: 2
   crouchTransitionSpeed: 12
+  stanceCollisionMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
   enableCameraMotion: 1
   walkBobAmount: 0.035
   sprintBobAmount: 0.055
@@ -267,6 +274,8 @@ MonoBehaviour:
   sprintBobFrequency: 12.5
   strafeTilt: 1.6
   landingDipAmount: 0.09
+  footstepDistance: 1.55
+  footstepMinInterval: 0.26
   cameraMotionSmoothness: 14
   sprintFieldOfViewBonus: 5
   fieldOfViewSmoothness: 7
@@ -426,6 +435,19 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!114 &6313867958169767751
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2715674321747750427}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 96da8fd862a1b3e49917547dec560ea8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MiningPlayer
+  ShowTopMostFoldoutHeaderGroup: 1
 --- !u!1 &3093804080407733222
 GameObject:
   m_ObjectHideFlags: 0
@@ -438,7 +460,6 @@ GameObject:
   - component: {fileID: 5849879318059085742}
   - component: {fileID: 3444028868513721196}
   - component: {fileID: 1255044894027407538}
-  - component: {fileID: 5890902756385162234}
   m_Layer: 0
   m_Name: NameCanvas
   m_TagString: Untagged
@@ -530,21 +551,6 @@ MonoBehaviour:
   m_BlockingMask:
     serializedVersion: 2
     m_Bits: 4294967295
---- !u!114 &5890902756385162234
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3093804080407733222}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c072782aa1fee354eb254508f2bcf537, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PlayerNameDisplay
-  ShowTopMostFoldoutHeaderGroup: 1
-  nameCanvasTransform: {fileID: 0}
-  nameText: {fileID: 0}
 --- !u!1 &3137352057730088421
 GameObject:
   m_ObjectHideFlags: 0
@@ -798,8 +804,8 @@ MonoBehaviour:
     m_Bits: 1
   m_VolumeTrigger: {fileID: 0}
   m_VolumeFrameworkUpdateModeOption: 2
-  m_RenderPostProcessing: 0
-  m_Antialiasing: 0
+  m_RenderPostProcessing: 1
+  m_Antialiasing: 2
   m_AntialiasingQuality: 2
   m_StopNaN: 0
   m_Dithering: 0
@@ -1074,7 +1080,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: fe700ea8612ce864c8c5bc5359dd281d, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -0.135
+      value: -0.1
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: fe700ea8612ce864c8c5bc5359dd281d, type: 3}
       propertyPath: m_LocalPosition.z
@@ -1187,7 +1193,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: c0505eee179d6b44488a72e5d4aea0ca, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -0.856
+      value: -0.98
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: c0505eee179d6b44488a72e5d4aea0ca, type: 3}
       propertyPath: m_LocalPosition.z

@@ -13,55 +13,88 @@ public class DeliveryZone : NetworkBehaviour
     [SerializeField] private Vector2 spawnJitter = new Vector2(0.6f, 0.6f);
     [SerializeField] private float spawnHeight = 0.5f;
 
-    [Header("箱の最大数")]
-    [SerializeField] private int maxBoxCount = 3;
+    [Header("配達トラック")]
+    [Tooltip("荷物を積むトラック。荷台にある箱は「町に出ている数」に数えない")]
+    [SerializeField] private DeliveryTruck truck;
+
+    // 出ている数の上限は GameBalance（deliveryLooseBoxes / deliveryMaxBoxes）で決める
 
     [Header("レア確率")]
     [SerializeField, Range(0, 100)]
     private int rarePercent = 20;
 
     private List<NetworkObject> boxesInZone = new List<NetworkObject>();
+    private readonly List<NetworkObject> spawnedBoxes = new List<NetworkObject>();
+    private readonly Dictionary<NetworkObject, HashSet<Collider>> collidersInZone = new();
 
-    private void Start()
+    public override void OnNetworkSpawn()
     {
         if (!IsServer) return;
 
-        for (int i = 0; i < maxBoxCount; i++)
-        {
-            SpawnNewBox();
-        }
+        ServerRefill();
+    }
+
+    /// <summary>
+    /// 町に出ている箱（荷台の外・割れていない）が GameBalance の数になるまで集荷場に出す（サーバーのみ）。
+    /// 荷台に積んだときと、割れたときに呼ぶ。全体の上限（deliveryMaxBoxes）は超えない。
+    /// </summary>
+    public void ServerRefill()
+    {
+        if (!IsServer) return;
+
+        spawnedBoxes.RemoveAll(b => b == null || !b.IsSpawned);
+
+        GameBalance balance = GameBalance.Current;
+        int loose = 0;
+        foreach (var box in spawnedBoxes)
+            if (truck == null || !truck.ServerContains(box)) loose++;
+
+        int room = Mathf.Min(balance.deliveryLooseBoxes - loose, balance.deliveryMaxBoxes - spawnedBoxes.Count);
+        for (int i = 0; i < room; i++) SpawnNewBox();
     }
 
     private void OnTriggerEnter(Collider other)
     {
         if (!IsServer) return;
-        if (!other.CompareTag("DeliveryBox")) return;
 
         NetworkObject boxNetObj =
             other.GetComponentInParent<NetworkObject>();
 
-        if (boxNetObj != null && !boxesInZone.Contains(boxNetObj))
-        {
-            boxesInZone.Add(boxNetObj);
+        if (boxNetObj == null || !boxNetObj.IsSpawned ||
+            (!boxNetObj.CompareTag("DeliveryBox") && !other.CompareTag("DeliveryBox"))) return;
 
-            Debug.Log("箱が納品エリアに入りました エリア内: " + boxesInZone.Count);
+        if (!collidersInZone.TryGetValue(boxNetObj, out var colliders))
+        {
+            colliders = new HashSet<Collider>();
+            collidersInZone.Add(boxNetObj, colliders);
+            boxesInZone.Add(boxNetObj);
         }
+        colliders.Add(other);
     }
 
     private void OnTriggerExit(Collider other)
     {
         if (!IsServer) return;
-        if (!other.CompareTag("DeliveryBox")) return;
 
         NetworkObject boxNetObj =
             other.GetComponentInParent<NetworkObject>();
 
-        if (boxNetObj != null && boxesInZone.Contains(boxNetObj))
+        if (boxNetObj != null && collidersInZone.TryGetValue(boxNetObj, out var colliders))
         {
-            boxesInZone.Remove(boxNetObj);
-
-            Debug.Log("箱が納品エリアから出ました エリア内: " + boxesInZone.Count);
+            colliders.Remove(other);
+            if (colliders.Count == 0)
+            {
+                collidersInZone.Remove(boxNetObj);
+                boxesInZone.Remove(boxNetObj);
+            }
         }
+    }
+
+    public override void OnNetworkDespawn()
+    {
+        boxesInZone.Clear();
+        collidersInZone.Clear();
+        spawnedBoxes.Clear();
     }
 
     public bool HasBox()
@@ -88,20 +121,23 @@ public class DeliveryZone : NetworkBehaviour
         {
             NetworkObject box = boxesInZone[0];
             boxesInZone.RemoveAt(0);
+            collidersInZone.Remove(box);
 
-            box.Despawn(true);
+            var item = box.GetComponentInChildren<DeliveryItem>();
+            if (item != null) item.ServerRemove();
+            else box.Despawn(true);
 
             Debug.Log("箱を削除 エリア内残り: " + boxesInZone.Count);
         }
 
-        SpawnNewBox();
+        ServerRefill();
     }
 
     public void RespawnBox()
     {
         if (!IsServer) return;
 
-        SpawnNewBox();
+        ServerRefill();
     }
 
     private void SpawnNewBox()
@@ -143,6 +179,7 @@ public class DeliveryZone : NetworkBehaviour
         );
 
         newBox.Spawn();
+        spawnedBoxes.Add(newBox);
 
         Rigidbody boxRb = newBox.GetComponent<Rigidbody>();
         if (boxRb != null)
@@ -158,7 +195,6 @@ public class DeliveryZone : NetworkBehaviour
         {
             deliveryItem.SetOwnerZone(this);
             deliveryItem.SetRare(isRare);
-            Debug.Log("レア判定: " + isRare);
         }
         else if (isRare)
         {
@@ -167,13 +203,22 @@ public class DeliveryZone : NetworkBehaviour
             );
         }
 
-        Debug.Log("新しい箱をスポーンしました");
     }
 
     private void PruneInvalidBoxes()
     {
-        boxesInZone.RemoveAll(box =>
-            box == null ||
-            !box.IsSpawned);
+        for (int i = boxesInZone.Count - 1; i >= 0; i--)
+        {
+            var box = boxesInZone[i];
+            bool valid = box != null && box.IsSpawned;
+            if (valid && collidersInZone.TryGetValue(box, out var colliders))
+            {
+                colliders.RemoveWhere(c => c == null || !c.enabled || !c.gameObject.activeInHierarchy);
+                valid = colliders.Count > 0;
+            }
+            if (valid) continue;
+            collidersInZone.Remove(box);
+            boxesInZone.RemoveAt(i);
+        }
     }
 }

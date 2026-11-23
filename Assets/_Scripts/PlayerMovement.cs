@@ -18,6 +18,17 @@ public class PlayerMovement : NetworkBehaviour
     [Header("持ち物による速度低下")]
     public float carrySlowAmount = 0.15f;
 
+    [Tooltip("夜イベント（寝不足など）で一時的に移動速度へ掛ける倍率。1で通常。")]
+    public float speedScale = 1f;
+
+    [Header("一時的な速度アップ（飲み物・コーヒー）")]
+    [Tooltip("効果が切れるまでの残り秒数。インスペクターで見るためのもの")]
+    public float boostSecondsLeft;
+
+    [Header("トランポリン")]
+    [Tooltip("跳ねたあと、続けて跳ねられるようになるまでの秒数")]
+    public float bounceCooldown = 0.2f;
+
     [Header("視点設定")]
     public float mouseSensitivity = 0.22f;
 
@@ -33,6 +44,8 @@ public class PlayerMovement : NetworkBehaviour
     public float crouchHeight = 1f;
     public float standHeight = 2f;
     public float crouchTransitionSpeed = 12f;
+    [Tooltip("立ち上がり時の空間チェックに含めるレイヤー")]
+    [SerializeField] private LayerMask stanceCollisionMask = ~0;
 
     [Header("コミカルなカメラ演出")]
     public bool enableCameraMotion = true;
@@ -46,6 +59,12 @@ public class PlayerMovement : NetworkBehaviour
     public float strafeTilt = 1.6f;
     [Tooltip("着地時にカメラが沈む最大量")]
     public float landingDipAmount = 0.09f;
+    [Header("足音")]
+    [Tooltip("この距離だけ水平移動するごとに足音を1回鳴らす")]
+    public float footstepDistance = 1.55f;
+
+    [Tooltip("足音の最短間隔（秒）。走っていてもこれより短い間隔では鳴らさない")]
+    public float footstepMinInterval = 0.26f;
     public float cameraMotionSmoothness = 14f;
 
     [Header("ダッシュ演出")]
@@ -66,6 +85,7 @@ public class PlayerMovement : NetworkBehaviour
     private float verticalVelocity;
     private float xRotation;
     private bool isCrouching;
+    private readonly Collider[] stanceOverlapBuffer = new Collider[16];
     private bool isSprinting;
 
     [Header("アニメーション設定")]
@@ -73,8 +93,15 @@ public class PlayerMovement : NetworkBehaviour
 
     private static readonly int SpeedHash = Animator.StringToHash("Speed");
     private static readonly int IsGroundedHash = Animator.StringToHash("IsGrounded");
-    private static readonly int IsSprintingHash = Animator.StringToHash("IsSprinting");
     private static readonly int IsCrouchingHash = Animator.StringToHash("IsCrouching");
+    private static readonly int EmoteHash = Animator.StringToHash("Emote");
+    private static readonly int EmoteIndexHash = Animator.StringToHash("EmoteIndex");
+    private static readonly int EmoteCancelHash = Animator.StringToHash("EmoteCancel");
+    private static readonly int JumpHash = Animator.StringToHash("Jump");
+
+    private bool isEmoteWheelOpen;
+    private bool isEmoting;
+    private int currentEmoteIndex;
 
     private Vector3 cameraBaseLocalPosition;
     private float baseFieldOfView = 60f;
@@ -83,6 +110,20 @@ public class PlayerMovement : NetworkBehaviour
     private float lastGroundedTime = float.NegativeInfinity;
     private float lastJumpPressedTime = float.NegativeInfinity;
     private bool wasGrounded;
+    private float footstepTravel;
+    private float nextFootstepTime;
+    private float nextBounceTime;
+    private bool isSleeping;
+    private float boostScale = 1f;
+
+    void Awake()
+    {
+        // Remote players also receive the jump/emote RPCs, before owner input starts.
+        if (animator == null)
+        {
+            animator = GetComponentInChildren<Animator>();
+        }
+    }
 
     void Start()
     {
@@ -115,11 +156,24 @@ public class PlayerMovement : NetworkBehaviour
 
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
+    }
 
-        if (animator == null)
-        {
-            animator = GetComponentInChildren<Animator>();
-        }
+    void OnDisable()
+    {
+        CancelEmoteWheel();
+    }
+
+    public override void OnNetworkDespawn()
+    {
+        CancelEmoteWheel();
+        base.OnNetworkDespawn();
+    }
+
+    void CancelEmoteWheel()
+    {
+        if (!isEmoteWheelOpen) return;
+        isEmoteWheelOpen = false;
+        EmoteWheelUI.HideIfCreated();
     }
 
     void Update()
@@ -128,6 +182,17 @@ public class PlayerMovement : NetworkBehaviour
 
         if (EscMenuUI.IsOpen || CharacterCloset.IsOpen)
         {
+            CancelEmoteWheel();
+            moveInput = Vector2.zero;
+            lookInput = Vector2.zero;
+            horizontalVelocity = Vector3.zero;
+            isSprinting = false;
+            return;
+        }
+
+        if (isSleeping)
+        {
+            CancelEmoteWheel();
             moveInput = Vector2.zero;
             lookInput = Vector2.zero;
             horizontalVelocity = Vector3.zero;
@@ -137,6 +202,7 @@ public class PlayerMovement : NetworkBehaviour
 
         if (smugglingPlayer != null && smugglingPlayer.IsControlLocked)
         {
+            CancelEmoteWheel();
             moveInput = Vector2.zero;
             lookInput = Vector2.zero;
             horizontalVelocity = Vector3.zero;
@@ -180,7 +246,96 @@ public class PlayerMovement : NetworkBehaviour
         }
 
         // しゃがみはトグルではなく、キーを押している間だけ維持する。
-        isCrouching = GameSettings.IsPressed(GameAction.Crouch);
+        // キーを離しても立ち姿勢ぶんの空間がなければ、実際の姿勢はしゃがみに保つ。
+        bool crouchHeld = GameSettings.IsPressed(GameAction.Crouch);
+        if (crouchHeld)
+        {
+            isCrouching = true;
+        }
+        else if (isCrouching || controller.height < standHeight - 0.001f)
+        {
+            isCrouching = !CanStandUp();
+        }
+        else
+        {
+            isCrouching = false;
+        }
+
+        if (GameSettings.WasPressedThisFrame(GameAction.Emote))
+        {
+            isEmoteWheelOpen = true;
+            EmoteWheelUI.Instance.Show();
+        }
+
+        if (GameSettings.IsPressed(GameAction.Emote))
+        {
+            if (isEmoteWheelOpen)
+            {
+                EmoteWheelUI.Instance.AddMouseInput(mouse.delta.ReadValue());
+                lookInput = Vector2.zero; // ホイール操作中は視点移動を固定
+            }
+        }
+        else if (isEmoteWheelOpen)
+        {
+            int selectedIndex = EmoteWheelUI.Instance.CurrentSelectedSlot;
+            CancelEmoteWheel();
+
+            if (selectedIndex > 0)
+            {
+                PlayEmoteRpc(selectedIndex);
+            }
+        }
+    }
+
+    /// <summary>
+    /// 寝ている間は動けなくする（<see cref="Bed"/> から手元の画面でだけ呼ぶ）。
+    /// </summary>
+    public void SetSleeping(bool sleeping)
+    {
+        if (!IsOwner) return;
+
+        isSleeping = sleeping;
+        if (!sleeping) return;
+
+        ResetMotion();
+        moveInput = Vector2.zero;
+        lookInput = Vector2.zero;
+    }
+
+    /// <summary>いま寝ているか。</summary>
+    public bool IsSleeping => isSleeping;
+
+    /// <summary>
+    /// その場へ移す（ベッドに入るときなど）。
+    /// CharacterController は位置を直接書き換えると戻されるので、いったん切って動かす。
+    /// </summary>
+    public void TeleportTo(Vector3 position, Quaternion rotation)
+    {
+        if (!IsOwner) return;
+
+        bool had = controller != null && controller.enabled;
+        if (had) controller.enabled = false;
+
+        transform.SetPositionAndRotation(position, rotation);
+
+        if (had) controller.enabled = true;
+        ResetMotion();
+    }
+
+    public void ResetMotion()
+    {
+        horizontalVelocity = Vector3.zero;
+        verticalVelocity = -2f;
+        lastJumpPressedTime = float.NegativeInfinity;
+        lastGroundedTime = float.NegativeInfinity;
+    }
+
+    public void ApplyMiningImpact(Vector3 impulse)
+    {
+        if (!IsOwner) return;
+        horizontalVelocity += Vector3.ProjectOnPlane(impulse, Vector3.up);
+        verticalVelocity = Mathf.Max(verticalVelocity, impulse.y);
+        landingDip = Mathf.Max(landingDip, .025f);
     }
 
     void Move()
@@ -194,6 +349,8 @@ public class PlayerMovement : NetworkBehaviour
             {
                 float landingStrength = Mathf.InverseLerp(4f, 18f, -verticalVelocity);
                 landingDip = Mathf.Max(landingDip, landingDipAmount * landingStrength * 0.8f);
+                // 着地はジャンプ1回につき1度なので、RPCでも頻度は低い
+                PlayLandRpc();
             }
 
             if (verticalVelocity < 0f)
@@ -211,6 +368,13 @@ public class PlayerMovement : NetworkBehaviour
             ? crouchSpeed
             : isSprinting ? sprintSpeed : walkSpeed;
 
+        // 夜イベント（寝不足など）の一時的な重さ。通常は1で何も変わらない。
+        currentSpeed *= Mathf.Clamp(speedScale, 0.2f, 2f);
+
+        // 飲み物・コーヒーの一時的な速度アップ
+        UpdateSpeedBoost();
+        currentSpeed *= boostScale;
+
         if (playerInteract != null)
         {
             int weightLevel = playerInteract.GetHeldWeightLevel();
@@ -220,6 +384,8 @@ public class PlayerMovement : NetworkBehaviour
                 currentSpeed *= Mathf.Clamp(slowRate, 0.35f, 1f);
             }
         }
+
+        if (MiningSite.Instance != null && MiningSite.Instance.IsGasAt(transform.position)) currentSpeed *= .6f;
 
         FurnitureEffectManager furnitureEffects = FurnitureEffectManager.InstanceOrNull;
         if (furnitureEffects != null)
@@ -240,17 +406,103 @@ public class PlayerMovement : NetworkBehaviour
 
         bool hasBufferedJump = Time.time - lastJumpPressedTime <= jumpBufferTime;
         bool canUseCoyoteJump = Time.time - lastGroundedTime <= coyoteTime;
+
+        if (isEmoting && (moveInput.sqrMagnitude > 0.01f || (hasBufferedJump && canUseCoyoteJump)))
+        {
+            StopEmoteRpc();
+        }
         if (hasBufferedJump && canUseCoyoteJump)
         {
             verticalVelocity = Mathf.Sqrt(jumpHeight * -2f * gravity);
             lastJumpPressedTime = float.NegativeInfinity;
             lastGroundedTime = float.NegativeInfinity;
             grounded = false;
+            PlayJumpRpc();
         }
 
         verticalVelocity += gravity * Time.deltaTime;
         controller.Move((horizontalVelocity + Vector3.up * verticalVelocity) * Time.deltaTime);
+        UpdateFootsteps(grounded);
         wasGrounded = grounded;
+    }
+
+    /// <summary>
+    /// 接地中の水平移動distanceを積算し、歩幅ぶん進むごとに足音を鳴らす。
+    /// 速く動くほど自然に間隔が詰まる。
+    /// 高頻度なのでRPCは使わず、自分の足音だけをローカルで鳴らす。
+    /// </summary>
+    private void UpdateFootsteps(bool grounded)
+    {
+        if (!grounded)
+        {
+            footstepTravel = 0f;
+            return;
+        }
+
+        float speed = Vector3.ProjectOnPlane(horizontalVelocity, Vector3.up).magnitude;
+        if (speed < 0.6f)
+        {
+            footstepTravel = 0f;
+            return;
+        }
+
+        footstepTravel += speed * Time.deltaTime;
+
+        // しゃがみ移動は歩幅を広く・音量を小さくして忍び足にする
+        float stride = isCrouching ? footstepDistance * 1.4f : footstepDistance;
+        if (footstepTravel < stride) return;
+
+        // 走っていても詰まりすぎないよう、最短間隔を守る
+        if (Time.time < nextFootstepTime) return;
+
+        footstepTravel = 0f;
+        nextFootstepTime = Time.time + footstepMinInterval;
+
+        // 足元の材質でピッチと音量が少し変わる
+        FootstepAudio.PlayLocal(transform.position, isCrouching ? 0.5f : 1f);
+    }
+
+    /// <summary>
+    /// 飲み物などで一定時間だけ速くする（本人の画面だけで動く）。
+    /// 寝不足（speedScale）とは別枠なので、両方かかると掛け算になる。
+    /// </summary>
+    public void ApplyTemporarySpeed(float scale, float seconds)
+    {
+        boostScale = Mathf.Clamp(scale, 0.5f, 2f);
+        boostSecondsLeft = Mathf.Max(0f, seconds);
+    }
+
+    private void UpdateSpeedBoost()
+    {
+        if (boostSecondsLeft <= 0f)
+        {
+            boostScale = 1f;
+            return;
+        }
+
+        boostSecondsLeft -= Time.deltaTime;
+        if (boostSecondsLeft <= 0f) boostScale = 1f;
+    }
+
+    /// <summary>
+    /// 足元に当たった物を見て、トランポリンなら跳ねる。
+    /// CharacterControllerは普通の衝突イベントが来ないので、ここで拾う。
+    /// </summary>
+    private void OnControllerColliderHit(ControllerColliderHit hit)
+    {
+        if (!IsOwner || Time.time < nextBounceTime) return;
+        if (hit.normal.y < 0.5f) return;                 // 上から乗ったときだけ
+
+        var furniture = hit.collider.GetComponentInParent<PlacedFurniture>();
+        if (furniture == null || !furniture.IsEffectActive) return;
+        if (furniture.effect != FurnitureEffect.Bounce) return;
+
+        float height = Mathf.Max(0.5f, furniture.effectValue);
+        nextBounceTime = Time.time + bounceCooldown;
+
+        // 指定の高さまで届く初速を与える（重力は負の値）
+        verticalVelocity = Mathf.Sqrt(2f * Mathf.Abs(gravity) * height);
+        GameAudio.PlayAt("furniture/bounce", hit.point, 1f, 0.06f);
     }
 
     void Look()
@@ -283,6 +535,70 @@ public class PlayerMovement : NetworkBehaviour
         Vector3 center = controller.center;
         center.y = bottom + nextHeight * 0.5f;
         controller.center = center;
+    }
+
+    bool CanStandUp()
+    {
+        if (controller == null)
+        {
+            return true;
+        }
+
+        float targetHeight = Mathf.Max(standHeight, controller.radius * 2f);
+        if (controller.height >= targetHeight - 0.001f)
+        {
+            return true;
+        }
+
+        Vector3 lossyScale = transform.lossyScale;
+        float radiusScale = Mathf.Max(Mathf.Abs(lossyScale.x), Mathf.Abs(lossyScale.z));
+        float heightScale = Mathf.Abs(lossyScale.y);
+        float worldRadius = controller.radius * radiusScale;
+        float worldHeight = Mathf.Max(targetHeight * heightScale, worldRadius * 2f);
+
+        // 接触している床を障害物として誤検出しないよう、skinWidthぶん内側を調べる。
+        float clearance = Mathf.Max(
+            0.01f,
+            controller.skinWidth * Mathf.Max(radiusScale, heightScale));
+        float checkRadius = Mathf.Max(0.01f, worldRadius - clearance);
+        float checkHeight = Mathf.Max(checkRadius * 2f, worldHeight - clearance * 2f);
+
+        // 現在の足元を固定したまま、立ち姿勢になった場合のカプセルを組み立てる。
+        float bottom = controller.center.y - controller.height * 0.5f;
+        Vector3 targetCenter = controller.center;
+        targetCenter.y = bottom + targetHeight * 0.5f;
+
+        Vector3 worldCenter = transform.TransformPoint(targetCenter);
+        float halfSegment = Mathf.Max(0f, checkHeight * 0.5f - checkRadius);
+        Vector3 upperPoint = worldCenter + transform.up * halfSegment;
+        Vector3 lowerPoint = worldCenter - transform.up * halfSegment;
+
+        int overlapCount = Physics.OverlapCapsuleNonAlloc(
+            upperPoint,
+            lowerPoint,
+            checkRadius,
+            stanceOverlapBuffer,
+            stanceCollisionMask,
+            QueryTriggerInteraction.Ignore);
+
+        for (int i = 0; i < overlapCount; i++)
+        {
+            Collider hit = stanceOverlapBuffer[i];
+            if (hit == null || hit == controller)
+            {
+                continue;
+            }
+
+            Transform hitTransform = hit.transform;
+            if (hitTransform == transform || hitTransform.IsChildOf(transform))
+            {
+                continue;
+            }
+
+            return false;
+        }
+
+        return true;
     }
 
     void UpdateCameraMotion()
@@ -356,8 +672,53 @@ public class PlayerMovement : NetworkBehaviour
             Time.deltaTime
         );
 
-        //animator.SetBool(IsGroundedHash, controller.isGrounded);
-        //animator.SetBool(IsSprintingHash, isSprinting);
-        //animator.SetBool(IsCrouchingHash, isCrouching);
+        animator.SetBool(IsGroundedHash, controller.isGrounded);
+        animator.SetBool(IsCrouchingHash, isCrouching);
+    }
+
+    [Rpc(SendTo.Everyone)]
+    private void PlayJumpRpc()
+    {
+        if (animator != null)
+        {
+            animator.SetTrigger(JumpHash);
+        }
+
+        GameAudio.PlayAt("player/jump", transform.position, 1f, 0.05f);
+    }
+
+    [Rpc(SendTo.Everyone)]
+    private void PlayLandRpc()
+    {
+        GameAudio.PlayAt("player/land", transform.position, 1f, 0.06f);
+    }
+
+    [Rpc(SendTo.Everyone)]
+    private void PlayEmoteRpc(int emoteIndex)
+    {
+        currentEmoteIndex = emoteIndex;
+        isEmoting = (emoteIndex > 0);
+
+        if (animator != null)
+        {
+            animator.SetInteger(EmoteIndexHash, emoteIndex);
+            animator.SetTrigger(EmoteHash);
+        }
+
+        // エモートの合図（本人の位置から鳴るので、近くの人にも聞こえる）
+        GameAudio.PlayAt("ui/emote", transform.position, 1f, 0.05f);
+    }
+
+    [Rpc(SendTo.Everyone)]
+    private void StopEmoteRpc()
+    {
+        currentEmoteIndex = 0;
+        isEmoting = false;
+
+        if (animator != null)
+        {
+            animator.SetInteger(EmoteIndexHash, 0);
+            animator.SetTrigger(EmoteCancelHash);
+        }
     }
 }
