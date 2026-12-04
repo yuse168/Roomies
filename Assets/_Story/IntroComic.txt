@@ -1,0 +1,79 @@
+# Roomies 導入コミックの台本（ゆせさん用。ここを直せばゲームの文が変わる）
+#
+# 書き方
+#   # で始まる行はメモ。ゲームでは読まない。
+#   [page 番号 見出し]          … ページ。見出しはページの上の帯に出る（空でもよい）
+#   [panel コマID 形]          … コマ。コマID は絵のファイル名と同じ（Docs/comic_art_brief.md）。
+#                                 形：wide（横長）・tall（縦長）・square（四角）・splash（1ページ全部）
+#   caption: 文                … 四角いナレーションの箱（コマの上か左上）
+#   say 話す人: 文             … 吹き出し。話す人は green / blue / pink / landlord / binbou / all
+#   think 話す人: 文           … 考えている吹き出し（もくもく）
+#   sfx: 文                    … 効果の文字（大きく、傾けて出す）
+#   文の中の「/」は改行。
+#
+# 3 人の呼び名は仮（ミドリ・アオ・モモ）。ゲームでは各プレイヤーの色と名前になるので、台本では色で呼ぶ。
+# 数字（¥1,000・¥500・3 日ごと）はゲームの今の値（GameBalance と共同口座の最初の額）に合わせてある。値を変えたらここも直す。
+
+[page 0]
+[panel C0 splash]
+caption: ROOMIES　第1話「ルームシェア、はじめました」
+
+[page 1 3人の、最悪の1日]
+[panel P1-1 wide]
+caption: 家賃の高い町。/夢を見るにも、金がかかる。
+sfx: ザアアア
+[panel P1-2 tall]
+sfx: バタン！
+say green: クビって……/今日で！？
+[panel P1-3 tall]
+sfx: ペタッ
+say blue: 家賃、来月から倍！？
+[panel P1-4 tall]
+sfx: チャリン……
+think pink: 貯金、これで全部……
+
+[page 2 1枚のはり紙]
+[panel P2-1 wide]
+caption: ルームメイト募集。3人まで。家賃は3日ごと。
+sfx: バッ！！
+[panel P2-2 wide]
+say green: ……
+say blue: ……
+say pink: ひとりじゃ、/払えないよね？
+[panel P2-3 tall]
+say landlord: 家賃は3日ごと。最初は¥500。
+say landlord: 1回でも払えなかったら……/出てってもらうからね。
+sfx: チャリ
+
+[page 3 共同口座]
+[panel P3-1 wide]
+caption: 3人のお金は、ぜんぶ1つの口座へ。
+sfx: ジャラッ
+say pink: ¥1,000……/3人ぶんで、これだけ？
+[panel P3-2 square]
+caption: 稼ぎ方は、町にいくらでもある。
+say blue: まじめに働く？
+say green: 一発当てる？
+[panel P3-3 square]
+caption: ……あぶない稼ぎ方も。
+sfx: ウゥ〜
+[panel P3-4 square]
+caption: 夜は夜で、何が起きるか分からない。
+sfx: ガタッ
+
+[page 4 目標]
+[panel P4-1 wide]
+say green: まずは家賃。
+say pink: 大きいテレビ！
+say blue: みんなで旅行！！
+[panel P4-2 square]
+sfx: ゴツン
+say all: 3人なら、なんとかなる！
+[panel P4-3 square]
+caption: ……その様子を、窓の外から/見ている者がいた。
+say binbou: ヒヒッ
+
+[page 5]
+[panel P5-1 splash]
+caption: DAY 1　朝。
+caption: 3日後の家賃、払える？
