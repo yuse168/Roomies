@@ -62,9 +62,11 @@ internal static partial class RoomiesMaterialFinishBuilder
             // 部屋の反射プローブ（箱に合わせて映す）
             var probeGo = new GameObject("Room reflection probe");
             probeGo.transform.SetParent(root.transform, false);
-            probeGo.transform.position = new Vector3(17.93f, FloorY + 1.35f, 18.68f);
+            // 天井の高さに合わせる（2026/12/04 に天井を RoomiesRoomSimple.CeilingRaise だけ上げた）
+            float probeH = 2.7f + RoomiesRoomSimple.CeilingRaise;
+            probeGo.transform.position = new Vector3(17.93f, FloorY + probeH / 2f, 18.68f);
             var probe = probeGo.AddComponent<ReflectionProbe>();
-            probe.size = new Vector3(9.4f, 2.7f, 9.4f);
+            probe.size = new Vector3(9.4f, probeH, 9.4f);
             probe.boxProjection = true; probe.resolution = 128; probe.importance = 2; probe.blendDistance = .5f;
             probe.hdr = true; probe.clearFlags = ReflectionProbeClearFlags.Skybox;
             probe.mode = ReflectionProbeMode.Custom;

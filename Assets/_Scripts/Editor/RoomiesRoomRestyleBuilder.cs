@@ -27,7 +27,9 @@ internal static partial class RoomiesRoomRestyleBuilder
     const string VolumeName = "Roomies_PostProcess";
     const string ProfilePath = "Assets/Settings/RoomiesRestyleVolume.asset";
     const float F = 3.2725f;          // 床の上面
-    const float Ceiling = 5.92f;      // 天井の下面
+    const float Ceiling = 5.92f + RoomiesRoomSimple.CeilingRaise;   // 天井の下面（2026/12/04 に 0.6m 上げた。床から 3.25m）
+    // GameRoom の部屋はシンプルに（家具を買って並べる楽しみを優先。PC の机だけ）。タイトルの部屋は前のまま（2026/12/04）
+    static bool simpleRoom;
     static readonly Vector3 RoomCenter = new Vector3(17.93f, F, 18.68f);
 
     static Material sofaY, sofaYDark, woodDark, woodMid, woodLight, metalDark, metalGrey, black, white, paper, cardboard, cardboardDark,
@@ -61,18 +63,26 @@ internal static partial class RoomiesRoomRestyleBuilder
         var root = rootGo.transform;
         rng = new System.Random(20261113);
 
+        simpleRoom = !menu;
         var house = all.FirstOrDefault(t => t != null && t.name == "Shared house - lounge and terrace");
         RestyleExistingHouse(house, root);
         Shell(root);
-        Lounge(root);
-        TvCorner(root);
-        Desk(root);
-        Shelf(root);
-        Kitchen(root);
-        SouthWall(root);
-        Corners(root);
-        Clutter(root);
-        Lights(root);
+        if (!simpleRoom)
+        {
+            Lounge(root);
+            TvCorner(root);
+        }
+        Desk(root);   // 部屋の PC の見た目（RoomComputer は見た目をこの机に頼っている）。シンプルな部屋でも残す
+        if (!simpleRoom)
+        {
+            Shelf(root);
+            Kitchen(root);
+            SouthWall(root);
+            Corners(root);
+            Clutter(root);
+            Lights(root);
+        }
+        else SimpleLights(root);
         if (menu) TitleExtras(scene, root);
         PostProcess(scene);
         End();
@@ -215,7 +225,9 @@ internal static partial class RoomiesRoomRestyleBuilder
         if (house == null) { Debug.LogWarning("[Roomies Restyle] House group not found; existing props left as they are."); return; }
         var hide = new HashSet<string> { "sofa", "coffee_table", "magazine_stack", "tissue_box", "mug", "drink_can", "Woven rug", "Rug border",
             "Ceiling diffuser", "Warm ceiling light", "Floorboard seam", "Curtain", "comfy_bed" };
-        var walls = new HashSet<string> { "Sill wall", "Top wall", "Wall pier", "Front left wall", "Front right pier" };
+        var walls = new HashSet<string> { "Sill wall", "Top wall", "Wall pier", "Front left wall", "Front right pier", "Upper door wall" };
+        // シンプルな部屋：家に残っていた飾り（買える家具と同じ物の飾りのコピーを含む）も隠す
+        if (simpleRoom) hide.UnionWith(new[] { "planter", "laundry_basket", "slippers", "welcome_mat", "wall_clock" });
         var curtains = Group(root, "Curtains");
         int hidden = 0;
         foreach (var t in house.GetComponentsInChildren<Transform>(true))
@@ -254,6 +266,7 @@ internal static partial class RoomiesRoomRestyleBuilder
     {
         var g = Group(root, "Shell");
         Box(g, "Ceiling liner", V(17.93f, Ceiling - .008f, 18.68f), V(9.5f, .012f, 9.5f), ceilingMat, default, false);
+        if (simpleRoom) return;   // ラグは飾りなので、シンプルな部屋には置かない
         var rug = Group(g, "Rug", V(16.5f, F, 19.75f));
         Box(rug, "Rug", V(0, .006f, 0), V(3.5f, .012f, 2.8f), rugMat, default, false);
         Box(rug, "Rug band", V(0, .0125f, 1.22f), V(3.3f, .003f, .07f), rugEdge, default, false);
@@ -624,6 +637,40 @@ internal static partial class RoomiesRoomRestyleBuilder
         for (int i = 0; i < 5; i++) Tube(lantern, "Rib", "lantern_rib" + i, Circle(.232f * Mathf.Sqrt(1 - Mathf.Pow((i - 2) * .36f, 2)), 18).Select(c => V(c.x, 0, c.y)).ToArray(), .004f, woodLight, true, V(0, -.78f + (i - 2) * .072f, 0), default, false);
         foreach (var r in lantern.GetComponentsInChildren<MeshRenderer>()) r.shadowCastingMode = ShadowCastingMode.Off;
         Lamp(lantern, "Lantern light", V(0, -.78f, 0), new Color(1f, .8f, .56f), 6.5f, 8f);
+    }
+
+    /// <summary>
+    /// シンプルな部屋の明かり（2026/12/04）。物が無くてもがらんと寂しく見えないよう、光と色で整える：
+    /// 真ん中の吊りランプ（主役・影）と入口のちょうちんは前と同じ。壁を照らす暖かい光を 3 つ（奥・左右の壁）、
+    /// PC のそばに淡い紫の差し色、窓の側にうすい青（夜の外の色）。名前は「朝と夜の明かり」「明かりのつり合い」の表と同じ頭にしてある。
+    /// </summary>
+    static void SimpleLights(Transform root)
+    {
+        var g = Group(root, "Lighting");
+        var pendant = Group(g, "Pendant lamp", V(17.93f, Ceiling, 18.9f));
+        Cyl(pendant, "Ceiling rose", V(0, -.02f, 0), .12f, .04f, metalDark);
+        Cyl(pendant, "Cord", V(0, -.55f, 0), .012f, 1.06f, black);
+        Lathe(pendant, "Shade", "pendant_shade_simple", new[] { new Vector2(.415f, -1.39f), new Vector2(.4f, -1.36f), new Vector2(.2f, -1.18f), new Vector2(.09f, -1.1f), new Vector2(.035f, -1.08f) }, V(0, 0, 0), lampShade, default, 20);
+        Lathe(pendant, "Shade inside", "pendant_inner_simple", new[] { new Vector2(.39f, -1.365f), new Vector2(.19f, -1.19f), new Vector2(.08f, -1.11f) }, V(0, 0, 0), Mat("lamp_inner", "F2E2C0", .2f, 0, "FFD9A0", 1.4f, null, null, true), default, 20);
+        MeshPart(pendant, "Bulb", BulbMesh(), new[] { bulb, propsMat }, V(0, -1.16f, 0), default, 3.6f);
+        foreach (var r in pendant.GetComponentsInChildren<MeshRenderer>()) if (r.name != "Shade") r.shadowCastingMode = ShadowCastingMode.Off;
+        Lamp(pendant, "Pendant light", V(0, -1.3f, 0), new Color(1f, .78f, .5f), 17f, 12f, true);
+
+        var lantern = Group(g, "Paper lantern", V(17.3f, Ceiling, 15.7f));
+        Cyl(lantern, "Cord", V(0, -.45f, 0), .01f, .9f, black);
+        Ball(lantern, "Lantern", V(0, -1.08f, 0), V(.46f, .4f, .46f), Mat("glow_lantern", "F4E6C8", .1f, 0, "FFC98A", 2.2f));
+        for (int i = 0; i < 5; i++) Tube(lantern, "Rib", "lantern_rib" + i, Circle(.232f * Mathf.Sqrt(1 - Mathf.Pow((i - 2) * .36f, 2)), 18).Select(c => V(c.x, 0, c.y)).ToArray(), .004f, woodLight, true, V(0, -1.08f + (i - 2) * .072f, 0), default, false);
+        foreach (var r in lantern.GetComponentsInChildren<MeshRenderer>()) r.shadowCastingMode = ShadowCastingMode.Off;
+        Lamp(lantern, "Lantern light", V(0, -1.08f, 0), new Color(1f, .8f, .56f), 6.5f, 8f);
+
+        // 壁を照らす暖かい光（物が無い分、壁と床の色で部屋をあたためる）
+        Lamp(g, "Fairy glow", V(17.9f, F + 2.3f, 22.6f), new Color(1f, .74f, .48f), 2.6f, 6f);      // 奥の壁
+        Lamp(g, "Fairy glow", V(14.0f, F + 2.2f, 18.7f), new Color(1f, .72f, .45f), 2.2f, 5.5f);    // 左の壁（ベッドの側）
+        Lamp(g, "Entry fill", V(20.9f, F + 2.2f, 15.2f), new Color(1f, .78f, .55f), 1.6f, 5.5f);
+        // 色の差し色：PC のそばに淡い紫（ネコのネオンの代わりの部屋の色）、窓の側にうすい青
+        Lamp(g, "Neon glow", V(21.9f, F + 2.0f, 19.5f), new Color(.72f, .42f, 1f), 1.8f, 5f);
+        Lamp(g, "Monitor glow", V(21.95f, F + 1.1f, 16.8f), new Color(1f, .78f, .62f), 1.6f, 2.6f);
+        Lamp(g, "Window cool", V(17.9f, F + 1.6f, 23.1f), new Color(.55f, .68f, 1f), .9f, 4f);
     }
 
     // ================================================================ 画面の仕上げ
