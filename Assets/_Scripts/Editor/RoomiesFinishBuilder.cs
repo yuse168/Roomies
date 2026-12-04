@@ -36,7 +36,7 @@ internal static class RoomiesFinishBuilder
     }
 
     [MenuItem("Roomies/Finish/All")]
-    static void All()
+    internal static void All()
     {
         Closet();
         PaperBag();
@@ -78,7 +78,7 @@ internal static class RoomiesFinishBuilder
     // ================================================================ 1. クローゼット
     // ルートは箱の真ん中（高さ 2.1 の真ん中）、正面は -Z（前からのまま。シーンの置き方を変えないため）。当たり判定はルートの箱（1.8×2.1×0.72）
     [MenuItem("Roomies/Finish/1 Closet Look")]
-    static void Closet() => EditPrefab(ClosetPath, root =>
+    internal static void Closet() => EditPrefab(ClosetPath, root =>
     {
         var visual = ClearChild(root.transform, "Visual");
         Material body = T("Wood/ClosetBody.mat"), door = T("Wood/ClosetDoor.mat"), handle = T("Metal/ClosetHandle.mat"),
@@ -125,7 +125,7 @@ internal static class RoomiesFinishBuilder
     // ================================================================ 2. 紙袋（闇バイトの荷物）
     // ルートは袋の真ん中。持つときに SmugglingPlayer が 0.32 倍で手元に出す（前の仮の箱 0.75×1.0×0.36 と同じ大きさ）
     [MenuItem("Roomies/Finish/2 Paper Bag Look")]
-    static void PaperBag() => EditPrefab(BagPath, root =>
+    internal static void PaperBag() => EditPrefab(BagPath, root =>
     {
         var visual = root.transform.Find("Visual");
         if (visual == null) { visual = new GameObject("Visual").transform; visual.SetParent(root.transform, false); }
@@ -169,7 +169,7 @@ internal static class RoomiesFinishBuilder
     // ================================================================ 3. ブレーカー（分電盤）
     // ルートは箱の真ん中、正面は -Z（壁は +Z 側）。主レバーは Pivot_Lever（ルート直下、y .04・z -.02）の下の Visual で倒れる
     [MenuItem("Roomies/Finish/3 Breaker Look")]
-    static void Breaker() => EditPrefab(BreakerPath, root =>
+    internal static void Breaker() => EditPrefab(BreakerPath, root =>
     {
         var visual = ClearChild(root.transform, "Visual");
         Material shell = T("PaintedMetal/Town/cream.mat"), face = T("Plastic/plastic_white.mat"), black = T("Plastic/plastic_black.mat"),
@@ -212,7 +212,7 @@ internal static class RoomiesFinishBuilder
 
     // ================================================================ 4. 配達所
     [MenuItem("Roomies/Finish/4 Delivery Yard")]
-    static void DeliveryYard()
+    internal static void DeliveryYard()
     {
         Scene scene = SceneManager.GetSceneByName("GameRoom");
         if (!scene.IsValid() || !scene.isLoaded) { Debug.LogWarning("[Finish] GameRoom を開いて実行する"); return; }

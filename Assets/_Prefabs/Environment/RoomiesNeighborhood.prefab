@@ -4516,7 +4516,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 2147483647
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &3411356189039816585
 Transform:
   m_ObjectHideFlags: 0
@@ -26224,7 +26224,7 @@ GameObject:
   - component: {fileID: 5734423545930616026}
   - component: {fileID: 3438139481002052212}
   m_Layer: 0
-  m_Name: Sign - DELIVERY BAY
+  m_Name: "Sign - \u914D\u9054\u30BB\u30F3\u30BF\u30FC"
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -26246,7 +26246,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -3.8100004, y: 2.4}
+  m_AnchoredPosition: {x: -3.8100004, y: 3.85}
   m_SizeDelta: {x: 3.6, y: 0.55}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!23 &5734423545930616026
@@ -26274,7 +26274,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  - {fileID: 852905015789925615, guid: 54e769282aa7ab34884f937e9e55f6f3, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -26318,10 +26318,10 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: DELIVERY BAY
+  m_text: "\u914D\u9054\u30BB\u30F3\u30BF\u30FC"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 54e769282aa7ab34884f937e9e55f6f3, type: 2}
+  m_sharedMaterial: {fileID: 852905015789925615, guid: 54e769282aa7ab34884f937e9e55f6f3, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -31791,7 +31791,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 2147483647
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &3691790414343619965
 Transform:
   m_ObjectHideFlags: 0
@@ -36611,8 +36611,8 @@ Transform:
   m_GameObject: {fileID: 4340451211024308320}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -5.61, y: 1.1, z: 23.04}
-  m_LocalScale: {x: 0.1, y: 2.2, z: 0.1}
+  m_LocalPosition: {x: -5.61, y: 1.9, z: 23.04}
+  m_LocalScale: {x: 0.1, y: 3.8, z: 0.1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 8956940576921413006}
@@ -43196,7 +43196,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 289deb238ae6aba43be20ac5e24ec2cc, type: 2}
+  - {fileID: 2100000, guid: 59cf0cb60b7eab64bae7e339d68e11a5, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -45594,7 +45594,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 2147483647
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &1755921852116625127
 Transform:
   m_ObjectHideFlags: 0
@@ -52069,8 +52069,8 @@ Transform:
   m_GameObject: {fileID: 5979543208270402069}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -2.0100002, y: 1.1, z: 23.04}
-  m_LocalScale: {x: 0.1, y: 2.2, z: 0.1}
+  m_LocalPosition: {x: -2.0100002, y: 1.9, z: 23.04}
+  m_LocalScale: {x: 0.1, y: 3.8, z: 0.1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 8956940576921413006}
@@ -60342,7 +60342,7 @@ Transform:
   m_GameObject: {fileID: 6844528725902988262}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -3.8100004, y: 2.4, z: 23.04}
+  m_LocalPosition: {x: -3.8100004, y: 3.85, z: 23.04}
   m_LocalScale: {x: 4, y: 0.8, z: 0.12}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -60381,7 +60381,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 289deb238ae6aba43be20ac5e24ec2cc, type: 2}
+  - {fileID: 2100000, guid: 59cf0cb60b7eab64bae7e339d68e11a5, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -60417,7 +60417,7 @@ GameObject:
   - component: {fileID: 1219497279549464758}
   - component: {fileID: 5143003982952882432}
   m_Layer: 0
-  m_Name: Sign - BOXES HERE  /  E TO DELIVER
+  m_Name: "Sign - \u8377\u7269\u306F\u30C8\u30E9\u30C3\u30AF\u3078"
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -60467,7 +60467,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  - {fileID: 852905015789925615, guid: 54e769282aa7ab34884f937e9e55f6f3, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -60511,10 +60511,10 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: BOXES HERE  /  E TO DELIVER
+  m_text: "\u8377\u7269\u306F\u30C8\u30E9\u30C3\u30AF\u306E\u8377\u53F0\u3078\n\u671D\u306E\u7D42\u308F\u308A\u306B\u767A\u8ECA"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 54e769282aa7ab34884f937e9e55f6f3, type: 2}
+  m_sharedMaterial: {fileID: 852905015789925615, guid: 54e769282aa7ab34884f937e9e55f6f3, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -69901,7 +69901,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 2147483647
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &5151044556759140144
 Transform:
   m_ObjectHideFlags: 0
@@ -77518,7 +77518,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 2147483647
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &5608185267832257515
 Transform:
   m_ObjectHideFlags: 0
