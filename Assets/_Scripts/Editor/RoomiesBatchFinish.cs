@@ -14,7 +14,7 @@ using Object = UnityEngine.Object;
 /// 12/4 の配置ツールをまとめて実行する・確認の写真を撮る（エディタが開いていないときに batchmode で使う。2026/12/04）。
 ///   Unity.exe -batchmode -projectPath . -executeMethod RoomiesBatchFinish.Build -logFile Temp/RoomiesFinish/build.log -quit
 ///   Unity.exe -batchmode -projectPath . -executeMethod RoomiesBatchFinish.Shots -logFile Temp/RoomiesFinish/shots.log -quit
-/// Build はシーンとプレハブを書きかえて保存する。Shots は撮るだけ（シーンは保存しない）。写真は Temp/RoomiesFinish/shots/。
+/// Build はシーンとプレハブを書きかえて保存する。Shots は撮るだけ（シーンは保存しない）。写真は Logs/RoomiesFinish/shots/。
 /// エディタの中からも同じメニュー（Roomies/Finish/Batch …）で実行できる。
 /// </summary>
 internal static class RoomiesBatchFinish
@@ -22,7 +22,8 @@ internal static class RoomiesBatchFinish
     const string GameRoom = "Assets/_Scenes/GameRoom.unity";
     const string GameRoomUI = "Assets/_Scenes/GameRoomUI.unity";
     const string Menu = "Assets/_Scenes/MainMenuSteam.unity";
-    const string ShotDir = "Temp/RoomiesFinish/shots";
+    // Temp は Unity が終わるときに消すので、残る Logs に書く（Git の対象外）
+    const string ShotDir = "Logs/RoomiesFinish/shots";
 
     static void Log(string m) => Debug.Log("[BatchFinish] " + m);
 
@@ -55,6 +56,8 @@ internal static class RoomiesBatchFinish
             Do("Finish 1 Closet", RoomiesFinishBuilder.Closet);
             Do("Finish 2 Paper Bag", RoomiesFinishBuilder.PaperBag);
             Do("Finish 3 Breaker", RoomiesFinishBuilder.Breaker);
+            OpenRooms();
+            Do("Finish 5 Breaker Faces Room", RoomiesFinishBuilder.BreakerFacesRoom);
             AssetDatabase.SaveAssets();
             Log("BUILD OK");
         }
@@ -85,6 +88,8 @@ internal static class RoomiesBatchFinish
             SumoShots(room, ui);
             BagShot();
             Log("SHOTS OK");
+            // 開いているエディタで撮ったときは、撮るために変えた物（土俵を出す・UI を出す）を残さないよう、シーンをディスクから開き直す
+            if (!Application.isBatchMode) OpenRooms();
         }
         catch (Exception e)
         {

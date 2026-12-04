@@ -52,6 +52,7 @@ internal static class RoomiesIntroComicBuilder
         if (old != null) Object.DestroyImmediate(old);
 
         var root = new GameObject("IntroComicUI", typeof(RectTransform));
+        measureParent = root.transform;
         SceneManager.MoveGameObjectToScene(root, ui);
         var canvas = root.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
@@ -68,7 +69,7 @@ internal static class RoomiesIntroComicBuilder
         // 後ろ（部屋）を暗く。クリックを部屋へ通さない
         var dim = Stretch(root.transform, "Dim");
         var dimImg = dim.gameObject.AddComponent<Image>();
-        dimImg.color = new Color(.05f, .04f, .07f, .94f);
+        dimImg.color = new Color(.05f, .04f, .07f, .985f);   // HUD の紙（目標）が透けて案内の字と重ならない濃さ
         dimImg.raycastTarget = true;
         // 網点をうすく重ねる（印刷物の感じ）
         var dots = Stretch(root.transform, "Dim dots");
@@ -113,7 +114,7 @@ internal static class RoomiesIntroComicBuilder
                 var tagImg = tag.gameObject.AddComponent<Image>();
                 tagImg.sprite = RoomiesComicArt.Caption; tagImg.type = Image.Type.Sliced; tagImg.color = RoomiesComicArt.Ink; tagImg.raycastTarget = false;
                 var t = Text(tag, "Label", page.Title, 28, RoomiesComicArt.CaptionYellow, TextAlignmentOptions.Left);
-                float w = t.GetPreferredValues(page.Title, 2000, 52).x;
+                float w = Measure(page.Title, 28, 2000, false).x;
                 tag.sizeDelta = new Vector2(w + 40, 52);
                 Fit(t.rectTransform, new Vector2(20, 0), new Vector2(-20, 0));
                 tag.localRotation = Quaternion.Euler(0, 0, 1.2f);
@@ -131,7 +132,7 @@ internal static class RoomiesIntroComicBuilder
         skipImg.color = new Color(1f, .96f, .86f);
         var skip = skipRect.gameObject.AddComponent<Button>();
         skip.targetGraphic = skipImg;
-        var skipText = Text(skipRect, "Label", "スキップ ▶▶", 26, RoomiesComicArt.Ink, TextAlignmentOptions.Center);
+        var skipText = Text(skipRect, "Label", "スキップ  >>", 26, RoomiesComicArt.Ink, TextAlignmentOptions.Center);
         Fit(skipText.rectTransform, Vector2.zero, Vector2.zero);
 
         comic.EditorAssign(group, pageRoots.ToArray(), panelRefs.ToArray(), hint, skip, pageLabel);
@@ -274,6 +275,7 @@ internal static class RoomiesIntroComicBuilder
         int balloons = panel.Lines.Count(l => l.Kind == IntroComicScript.LineKind.Say || l.Kind == IntroComicScript.LineKind.Think);
         int balloonIndex = 0, sfxIndex = 0;
         bool splash = panel.Shape == "splash";
+        bool small = r.width < 420f;   // 細いコマ（1 ページに 3 つ並ぶ四角など）は字を小さく
         foreach (var line in panel.Lines)
         {
             seed = seed * 1103515245 + 12345;
@@ -282,7 +284,7 @@ internal static class RoomiesIntroComicBuilder
             {
                 case IntroComicScript.LineKind.Caption:
                 {
-                    var cap = CaptionBox(root, line.Text, splash ? 40 : 26, r.width * (splash ? .7f : .86f));
+                    var cap = CaptionBox(root, line.Text, splash ? 40 : small ? 22 : 26, r.width * (splash ? .7f : .86f));
                     cap.anchorMin = cap.anchorMax = new Vector2(0, 1); cap.pivot = new Vector2(0, 1);
                     cap.anchoredPosition = new Vector2(16, captionTop);
                     if (splash && panel.Lines.IndexOf(line) == panel.Lines.Count - 1 && panel.Lines.Count > 1)
@@ -300,7 +302,7 @@ internal static class RoomiesIntroComicBuilder
                 case IntroComicScript.LineKind.Think:
                 {
                     bool think = line.Kind == IntroComicScript.LineKind.Think;
-                    var b = BalloonBox(root, line.Text, line.Speaker, think, splash ? 36 : 30, Mathf.Min(r.width * .8f, 520));
+                    var b = BalloonBox(root, line.Text, line.Speaker, think, splash ? 36 : small ? 24 : 30, Mathf.Min(r.width * (small ? .92f : .8f), 520));
                     // 横に並べる（話す順に左から）。ナレーションの下から。前の吹き出しと重なるなら、その下へずらす（細いコマでは縦に並ぶ）
                     float slot = (balloonIndex + .5f) / Mathf.Max(1, balloons);
                     float x = Mathf.Lerp(b.sizeDelta.x * .5f + 20, r.width - b.sizeDelta.x * .5f - 20, balloons == 1 ? .55f : slot);
@@ -375,7 +377,7 @@ internal static class RoomiesIntroComicBuilder
         img.sprite = RoomiesComicArt.Caption; img.type = Image.Type.Sliced; img.color = RoomiesComicArt.CaptionYellow; img.raycastTarget = false;
         var t = Text(box, "Text", text, size, RoomiesComicArt.Ink, TextAlignmentOptions.Left);
         t.textWrappingMode = TextWrappingModes.Normal;
-        Vector2 pref = t.GetPreferredValues(text, maxWidth - 36, 2000);
+        Vector2 pref = Measure(text, size, maxWidth - 36, true);
         box.sizeDelta = new Vector2(Mathf.Min(maxWidth, pref.x + 36), pref.y + 22);
         Fit(t.rectTransform, new Vector2(18, 10), new Vector2(-18, -12));
         return box;
@@ -384,10 +386,7 @@ internal static class RoomiesIntroComicBuilder
     static RectTransform BalloonBox(RectTransform parent, string text, string speaker, bool think, float size, float maxWidth)
     {
         var box = Rect(parent, (think ? "Think " : "Say ") + speaker, new Vector2(0, 1), Vector2.zero, new Vector2(100, 60), new Vector2(.5f, 1));
-        var t0 = Text(box, "measure", text, size, RoomiesComicArt.Ink, TextAlignmentOptions.Center);
-        t0.textWrappingMode = TextWrappingModes.Normal;
-        Vector2 pref = t0.GetPreferredValues(text, maxWidth - 70, 2000);
-        Object.DestroyImmediate(t0.gameObject);
+        Vector2 pref = Measure(text, size, maxWidth - 70, true);
         box.sizeDelta = new Vector2(Mathf.Max(120, pref.x + 70), pref.y + 50);
 
         // しっぽ（下へ）。考えているときは小さな丸 2 つ
@@ -426,13 +425,31 @@ internal static class RoomiesIntroComicBuilder
         if (RoomiesComicArt.SfxMaterial != null) t.fontSharedMaterial = RoomiesComicArt.SfxMaterial;
         t.characterSpacing = -6;
         var rt = t.rectTransform;
-        Vector2 pref = t.GetPreferredValues(text, 3000, 3000);
+        Vector2 pref = Measure(text, size, 3000, false, RoomiesComicArt.SfxMaterial, -6);
         rt.sizeDelta = pref + new Vector2(30, 20);
         rt.pivot = new Vector2(.5f, .5f);
         return rt;
     }
 
     // ================================================================ 小さな道具
+    static Transform measureParent;
+
+    /// <summary>
+    /// 文の大きさを測る。コマやページは作るとすぐ非表示にするので、その下の TMP では折り返しのある文の幅が 0 になる
+    /// （2026/12/04 の batchmode の写真で、字が縦に 1 文字ずつ並んだ）。表示している親（キャンバスのルート）の下に一時的な文を作って測る。
+    /// </summary>
+    static Vector2 Measure(string text, float size, float maxWidth, bool wrap, Material mat = null, float spacing = 0f)
+    {
+        var t = Text(measureParent, "measure", text, size, Color.white, TextAlignmentOptions.TopLeft);
+        if (mat != null) t.fontSharedMaterial = mat;
+        t.characterSpacing = spacing;
+        t.textWrappingMode = wrap ? TextWrappingModes.Normal : TextWrappingModes.NoWrap;
+        t.rectTransform.sizeDelta = new Vector2(maxWidth, 2000);
+        t.ForceMeshUpdate(true, true);
+        Vector2 pref = t.GetPreferredValues(text, maxWidth, 2000);
+        Object.DestroyImmediate(t.gameObject);
+        return new Vector2(Mathf.Min(pref.x, maxWidth), pref.y);
+    }
     internal static RectTransform Rect(Transform parent, string name, Vector2 anchor, Vector2 pos, Vector2 size, Vector2? pivot = null)
     {
         var go = new GameObject(name, typeof(RectTransform));

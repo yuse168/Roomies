@@ -112,7 +112,14 @@ public sealed class TutorialGuide : MonoBehaviour
 
         var player = LocalPlayer();
         if (player == null || DayManager.Instance == null) return;
-        if (IntroComicUI.IsOpen) { HideCard(); return; }
+        // コミックの間・ゲームオーバー（貧乏神ずもう）の間は出さない（いまのカードは覚えておき、やり直したら続きから）
+        if (IntroComicUI.IsOpen || DayManager.Instance.IsGameOver)
+        {
+            HideCard();
+            Objective = null;
+            if (running && index >= 0) nextAt = Time.time + gapSeconds;
+            return;
+        }
 
         if (Keyboard.current != null && Keyboard.current.hKey.wasPressedThisFrame && running && !EscMenuUI.IsOpen && !RoomComputerUI.IsOpen)
         {

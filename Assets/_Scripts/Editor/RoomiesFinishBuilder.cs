@@ -210,6 +210,35 @@ internal static class RoomiesFinishBuilder
         }
     });
 
+    /// <summary>
+    /// GameRoom に置いてあるブレーカーの向きを直す（2026/12/04）。前の仮の箱では裏表が分からず、正面（レバーのある -Z）が家の外を向いて置かれていた。
+    /// 正面が部屋の中（いちばん近い SpawnPoint）の方を向いていなければ、箱が同じ所を占めたまま 180° 回す。向いていれば何もしない。
+    /// </summary>
+    [MenuItem("Roomies/Finish/5 Breaker Faces Room (Open Scene)")]
+    internal static void BreakerFacesRoom()
+    {
+        Scene scene = SceneManager.GetSceneByName("GameRoom");
+        if (!scene.IsValid() || !scene.isLoaded) { Debug.LogWarning("[Finish] GameRoom を開いて実行する"); return; }
+        Physics.SyncTransforms();
+        foreach (var hb in scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<HouseBreaker>(true)))
+        {
+            var t = hb.transform;
+            Vector3 front = -t.forward;
+            var room = scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<SpawnPoint>(true))
+                .OrderBy(s => (s.transform.position - t.position).sqrMagnitude).FirstOrDefault();
+            if (room == null) { Debug.LogWarning("[Finish] SpawnPoint が無いので、ブレーカーの向きは直さない"); continue; }
+            Vector3 toRoom = Vector3.ProjectOnPlane(room.transform.position - t.position, Vector3.up);
+            if (Vector3.Dot(front, toRoom) >= 0f) { Debug.Log("[Finish] ブレーカーは部屋の方を向いている（そのまま）：" + t.position); continue; }
+            Undo.RecordObject(t, "Breaker faces room");
+            Vector3 newPos = t.TransformPoint(new Vector3(0, 0, .12f));   // 箱（ローカル z 0〜0.12）が同じ所を占める位置
+            t.SetPositionAndRotation(newPos, t.rotation * Quaternion.Euler(0, 180f, 0));
+            EditorUtility.SetDirty(t);
+            Debug.Log($"[Finish] ブレーカーの正面が部屋の外を向いていたので 180° 回した → {newPos}");
+        }
+        EditorSceneManager.MarkSceneDirty(scene);
+        EditorSceneManager.SaveScene(scene);
+    }
+
     // ================================================================ 4. 配達所
     [MenuItem("Roomies/Finish/4 Delivery Yard")]
     internal static void DeliveryYard()
@@ -317,27 +346,28 @@ internal static class RoomiesFinishBuilder
                         t.gameObject.SetActive(false);
                         break;
                     case "Bay sign":
-                        t.localPosition = new Vector3(t.localPosition.x, 3.85f, t.localPosition.z);
+                        // トラックの屋根の札（3.0〜3.45m）より上に出す
+                        t.localPosition = new Vector3(t.localPosition.x, 4.5f, t.localPosition.z);
                         if (plate != null) t.GetComponent<Renderer>().sharedMaterial = plate;
                         break;
                     case "Delivery instruction plate":
                         if (plate != null) t.GetComponent<Renderer>().sharedMaterial = plate;
                         break;
                     case "Bay signpost":
-                        t.localPosition = new Vector3(t.localPosition.x, 1.9f, t.localPosition.z);
-                        t.localScale = new Vector3(t.localScale.x, 3.8f, t.localScale.z);
+                        t.localPosition = new Vector3(t.localPosition.x, 2.2f, t.localPosition.z);
+                        t.localScale = new Vector3(t.localScale.x, 4.4f, t.localScale.z);
                         break;
                 }
                 var tmp = t.GetComponent<TextMeshPro>();
                 if (tmp == null) continue;
-                if (t.name.StartsWith("Sign - DELIVERY BAY"))
+                if (t.name.StartsWith("Sign - DELIVERY BAY") || t.name == "Sign - 配達センター")
                 {
                     tmp.text = "配達センター";
                     tmp.font = font; tmp.fontSharedMaterial = font != null ? font.material : null;
-                    t.localPosition = new Vector3(t.localPosition.x, 3.85f, t.localPosition.z);
+                    t.localPosition = new Vector3(t.localPosition.x, 4.5f, t.localPosition.z);
                     t.name = "Sign - 配達センター";
                 }
-                else if (t.name.StartsWith("Sign - BOXES HERE"))
+                else if (t.name.StartsWith("Sign - BOXES HERE") || t.name == "Sign - 荷物はトラックへ")
                 {
                     tmp.text = "荷物はトラックの荷台へ\n朝の終わりに発車";
                     tmp.font = font; tmp.fontSharedMaterial = font != null ? font.material : null;

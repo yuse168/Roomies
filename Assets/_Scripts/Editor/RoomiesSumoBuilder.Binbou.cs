@@ -79,9 +79,7 @@ internal static partial class RoomiesSumoBuilder
         Kit.RBox(fanRoot, "Fan paper", new Vector3(0, .16f, 0), new Vector3(.16f, .15f, .006f), .03f, fan);
         Kit.Box(fanRoot, "Fan tear", new Vector3(.04f, .2f, 0), new Vector3(.03f, .06f, .008f), ink, new Vector3(0, 0, 20), false);
 
-        // うすい紫のもや（光る、透ける。影は落とさない）
-        var mist = Kit.Ball(visual, "Aura", new Vector3(0, .36f, 0), new Vector3(.75f, .85f, .75f), aura);
-        mist.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+        // 紫のもやの球は、写真で体ごと紫の玉に見えたので置かない（光だけ残す）。aura の材質は使わない
         var glow = Kit.Lamp(root, "Binbou glow", new Vector3(0, .4f, 0), new Color(.62f, .42f, 1f), 1.2f, 3.5f);
         glow.renderMode = LightRenderMode.ForceVertex;
         return root;
