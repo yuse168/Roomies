@@ -1,5 +1,22 @@
 # PROGRESS.md
 
+## 2026/12/05｜ショップの家具 12 品の見た目を作り直し（Blender。当たり判定・向き・効果はそのまま）
+
+- 依頼（ゆせさん 05:23「家具ローポリじゃない？貯金箱とか自販機とか」）。調べると 12 品すべて Unity の箱・球・円柱を並べた物で、絵も無かった
+- 形：`ArtSource/Furniture/blender/`（`furniture_common.py` が道具、`build_furniture.py` が貯金箱・自販機、`build_furniture_more.py` が残りの 10 品）。
+  Blender 5.3 をコマンドで動かして `Assets/_Art/Furniture/Models/<id>.fbx` に書き出す。寸法と部品はコードの数字（直すときはコードを直して実行し直す）
+  `blender.exe -b --factory-startup --python ArtSource/Furniture/blender/build_furniture.py -- <id …>`（id を省くと全部）。形の確認の絵は `preview.py`
+- 絵：`ArtSource/Furniture/make_furniture_textures.py`（缶のラベル・自販機の看板と横の絵・値段・エナドリ缶・冷蔵庫の帯・アーケードの画面と看板・時計の文字盤・配達端末の画面・マット）。
+  実在の商品名・ロゴ・ゲームのキャラは入れない（アーケードは架空の「STAR RUSH」、敵はオリジナルのくらげ）。外部の素材は使っていない
+- Unity：`Roomies/Furniture/1 Rebuild Looks`（`RoomiesFurnitureArtBuilder`）が `Resources/RoomiesArt/Furniture/<id>.prefab` の見た目の子を入れ替える。
+  大きさは前の見た目の箱（初回にプレハブの「Fit box (editor)」に覚える）に収める。材質は材質の枠の名前（fx_〇〇）→ 表（`MatFor`）で、
+  部屋と同じテンプレの子（`Templates/Variants/<型>/Furniture/`）か、絵を貼った URP Lit（`Assets/_Materials/Furniture/`）。新しい枠の名前を使うときは表に足す
+- 当たり判定・置いたときの向き・家具の効果（NetworkFurniture・カタログ）は変えていない。プレハブのルートと当たり判定には触れていない
+- 時計：まとめた部品の回転がメッシュに残って寝てしまう不具合 → まとめたあとに変形を確定（`finish`）。文字盤は正面から貼る UV
+- 頂点（Unity）：自販機 15,688・ベッド 11,488・貯金箱 11,414・ミラーボール 9,061・配達端末 8,154・冷蔵庫 6,756・まねきねこ 5,502・アーケード 5,140・トランポリン 4,880・コーヒー 4,646・時計 1,762・マット 772
+- 確認：開いているエディタで作り直し → 同じ角度の前と後の写真（`2 Shots`、`Logs/RoomiesFinish/furniture/`）→ 部屋の確認（夜に 6 品を買う→配達所→運んで置く 6/6→「部屋の上」5 個）OK。確認ページに前と後を足した
+- 未確認：家具をたくさん置いたときのフレームレート・2 人での確認。自販機・ベッド・貯金箱は目安の 1 万頂点を少し超える。材質の数が多い（自販機 23）ので、重ければ 1 枚の絵にまとめる
+
 ## 2026/12/04｜メインの部屋：天井を高く・最初の部屋をシンプルに（家具を買って並べる楽しみを優先）
 
 - 依頼（ゆせさん 22:21「天井が少し低い」「PC は最初からあるけどそれ以外はシンプルなのにして」）

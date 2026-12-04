@@ -77,6 +77,9 @@ internal static class RoomiesPlayCheck
             if (c == "build") RoomiesBatchFinish.Build();
             else if (c == "shots") RoomiesBatchFinish.Shots();
             else if (c == "roomall") RoomiesRoomSimple.All();
+            else if (c == "furnbefore") RoomiesFurnitureArtBuilder.Shots("before");
+            else if (c == "furnbuild") RoomiesFurnitureArtBuilder.RebuildLooks();
+            else if (c == "furnafter") RoomiesFurnitureArtBuilder.Shots("after");
             else if (c == "diag")
             {
                 // 部屋の床の調べ：Room の札の付いた物と当たり判定、部屋の何か所かで真下に当たる物
