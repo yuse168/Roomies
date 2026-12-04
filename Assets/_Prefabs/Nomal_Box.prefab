@@ -294,6 +294,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 2c57ba22afe73604194d9c49a1ea043a, type: 3}
       insertIndex: -1
       addedObject: {fileID: 8214036037075281001}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 2c57ba22afe73604194d9c49a1ea043a, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7629671158261130141}
   m_SourcePrefab: {fileID: 100100000, guid: 2c57ba22afe73604194d9c49a1ea043a, type: 3}
 --- !u!4 &1653916592011656089 stripped
 Transform:
@@ -475,3 +478,17 @@ MonoBehaviour:
   SwitchTransformSpaceWhenParented: 0
   Interpolate: 1
   SlerpPosition: 0
+--- !u!114 &7629671158261130141
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2141519674402857251}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ff5f036afdca8ee4cbfb9a31b6cb849d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ObjectPlaceEffect
+  effectPrefab: {fileID: 9037279998104017985, guid: ceee241d8acb6f3419eba61845055011, type: 3}
+  effectPoint: {fileID: 0}
