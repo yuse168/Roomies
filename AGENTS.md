@@ -212,6 +212,13 @@
   株トレードは `StockMarket`（GameRoom に 1 つ。値段はホストが決めて配る。調整値と銘柄は `GameBalance` の stock〇〇。町の出来事との連動は `ServerNudge`）。
   確認は `Roomies/PC/Check (Play Mode)`
 
+- 導入コミック・遊び方の説明・仕上げ・貧乏神ずもう（2026/12/04。**Unity 未起動のまま書いたので、配置ツールはまだ実行していない**）
+  … 導入コミック `Roomies/Story/Build Intro Comic`（GameRoomUI の `IntroComicUI`。台本は `Assets/_Story/IntroComic.txt`、絵は `Assets/_Art/Comic/<コマID>.png`、
+  依頼書は `Docs/comic_art_brief.md`）・`Place Intro Comic Sync`（GameRoom の `IntroComicSync`。ホストが進める）。
+  遊び方 `Roomies/Tutorial/Build Tutorial UI`（GameRoomUI の `TutorialGuide`）。仕上げ `Roomies/Finish/1〜4`（クローゼット・紙袋・ブレーカー・配達所。`RoomiesFinishBuilder`）。
+  貧乏神ずもう `Roomies/Sumo/Build Stage In Open Scene`（GameRoom の `Roomies_BinbouSumo`）・`Build Sumo UI`（GameRoomUI の `BinbouSumoUI`）。ルールの数字は `GameBalance` の sumo〇〇。
+  演出の間に操作を止めるのは `GameInputBlock`（PlayerMovement・PlayerInteract が見る）
+
 組み立てのコードは各クラスの `EditorBuildUI()` に `#if UNITY_EDITOR` で残してある。
 実行中は動かないので、置き直したいときだけ配置ツールから呼ぶ。
 参照は `[SerializeField]` でシーンに保存される。

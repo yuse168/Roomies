@@ -25,8 +25,8 @@ internal static class RoomiesIntroComicBuilder
     const string ScriptPath = "Assets/_Story/IntroComic.txt";
     const int SortingOrder = 9500;          // PC の画面（9200）より上、日の切り替え（10000）より下
 
-    static readonly Vector2 PageSize = new Vector2(1760, 930);
-    const float PageY = 34f;                // 下の帯のぶん少し上へ
+    static readonly Vector2 PageSize = new Vector2(1760, 860);
+    const float PageY = 0f;                 // 上にページの見出し、下に案内の帯が入るよう、真ん中に置く
     const float Gutter = 18f;
     const float Margin = 26f;
 
@@ -255,6 +255,7 @@ internal static class RoomiesIntroComicBuilder
 
         // 吹き出し・ナレーション・効果の文字
         var pops = new List<RectTransform>();
+        var placed = new List<Rect>();          // 置いた吹き出しの四角（コマの左上が 0,0、下が負）
         float captionTop = -16f;
         int balloons = panel.Lines.Count(l => l.Kind == IntroComicScript.LineKind.Say || l.Kind == IntroComicScript.LineKind.Think);
         int balloonIndex = 0, sfxIndex = 0;
@@ -276,7 +277,7 @@ internal static class RoomiesIntroComicBuilder
                         cap.anchorMin = cap.anchorMax = new Vector2(.5f, 0); cap.pivot = new Vector2(.5f, 0);
                         cap.anchoredPosition = new Vector2(0, 40);
                     }
-                    else captionTop -= cap.sizeDelta.y + 10;
+                    else { placed.Add(new Rect(16, captionTop - cap.sizeDelta.y, cap.sizeDelta.x, cap.sizeDelta.y)); captionTop -= cap.sizeDelta.y + 10; }
                     cap.localRotation = Quaternion.Euler(0, 0, jitter * 1.5f);
                     pops.Add(cap);
                     break;
@@ -286,13 +287,22 @@ internal static class RoomiesIntroComicBuilder
                 {
                     bool think = line.Kind == IntroComicScript.LineKind.Think;
                     var b = BalloonBox(root, line.Text, line.Speaker, think, splash ? 36 : 30, Mathf.Min(r.width * .8f, 520));
-                    // 横に並べる（話す順に左から）。ナレーションの下から
+                    // 横に並べる（話す順に左から）。ナレーションの下から。前の吹き出しと重なるなら、その下へずらす（細いコマでは縦に並ぶ）
                     float slot = (balloonIndex + .5f) / Mathf.Max(1, balloons);
                     float x = Mathf.Lerp(b.sizeDelta.x * .5f + 20, r.width - b.sizeDelta.x * .5f - 20, balloons == 1 ? .55f : slot);
                     float y = captionTop - 14 - (balloonIndex % 2) * 26;
+                    var box = new Rect(x - b.sizeDelta.x * .5f, y - b.sizeDelta.y, b.sizeDelta.x, b.sizeDelta.y + 40);   // 下のしっぽの分も
+                    for (int guard = 0; guard < 8; guard++)
+                    {
+                        var hit = placed.Where(o => o.Overlaps(box)).ToList();
+                        if (hit.Count == 0) break;
+                        y = hit.Min(o => o.yMin) - 10;
+                        box.y = y - b.sizeDelta.y;
+                    }
+                    placed.Add(box);
                     b.anchorMin = b.anchorMax = new Vector2(0, 1); b.pivot = new Vector2(.5f, 1);
                     b.anchoredPosition = new Vector2(x, y);
-                    if (r.height - (-y) - b.sizeDelta.y < 60) b.anchoredPosition = new Vector2(x, -12);
+                    if (r.height + y - b.sizeDelta.y < 40) Debug.LogWarning($"[IntroComic] {panel.Id} の吹き出しがコマに入りきらない（台本の文を短くするか、コマの形を変える）");
                     balloonIndex++;
                     pops.Add(b);
                     break;
