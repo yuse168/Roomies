@@ -64,13 +64,7 @@ internal static partial class RoomiesSumoBuilder
             for (int i = 0; i < Ring1Pieces; i++) Piece(ring1, $"Stone {i}", CoreR, Ring1R, i * 360f / Ring1Pieces, (i + 1) * 360f / Ring1Pieces, clay, rock, false);
             var ring2 = Kit.Group(stage, "Crumble ring 1 (outer)");
             for (int i = 0; i < Ring2Pieces; i++) Piece(ring2, $"Stone {i}", Ring1R, Ring2R, i * 360f / Ring2Pieces, (i + 1) * 360f / Ring2Pieces, clay, rock, true);
-            // 土俵の白い仕切り線（2 本）。真ん中の石に乗せる
-            var white = Kit.Mat("sumo_line", "EEE8DA", .1f);
-            foreach (float x in new[] { -.55f, .55f })
-            {
-                var line = Kit.Box(core, "Shikiri line", V(x, .006f, 0), V(.07f, .012f, .9f), white);
-                line.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
-            }
+            // 白い仕切り線は置かない（一人称で近くから見ると、影の無い白い板が浮いて見えたため。2026/12/04）
 
             // ---- 下の岩（真ん中の下だけ。輪の下の岩は石ごとに付いていて、一緒に落ちる）
             Kit.MeshPart(stage, "Rock core", RockMesh("sumo_rock_core", CoreR + .05f, 7.5f, 11), new[] { rock }, V(0, -Thick, 0));

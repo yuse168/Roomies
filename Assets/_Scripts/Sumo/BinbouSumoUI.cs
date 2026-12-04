@@ -47,6 +47,8 @@ public sealed class BinbouSumoUI : MonoBehaviour
     [SerializeField] private TMP_Text resultName;
     [SerializeField] private Row[] resultRows = new Row[0];
     [SerializeField] private TMP_Text skipHint;
+    [Tooltip("ずもうの間だけ隠す、ふだんの HUD のキャンバス（日・時計、共同口座・家賃、いまの目標）")]
+    [SerializeField] private Canvas[] hideDuringSumo = new Canvas[0];
 
     [Header("文言")]
     [SerializeField] private string hauntedText = "貧乏神がとり憑いている！\n体当たりで、だれかにうつせ";
@@ -100,6 +102,9 @@ public sealed class BinbouSumoUI : MonoBehaviour
         }
         float dt = Time.unscaledDeltaTime * 6f;
         Fade(group, phase != BinbouSumoManager.Phase.Idle ? 1f : 0f, dt);
+        bool showHud = phase == BinbouSumoManager.Phase.Idle;
+        foreach (var c in hideDuringSumo)
+            if (c != null && c.enabled != showHud) c.enabled = showHud;
         if (phase == BinbouSumoManager.Phase.Idle) return;
 
         bool isHost = NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer;
@@ -186,6 +191,12 @@ public sealed class BinbouSumoUI : MonoBehaviour
     public void EditorAssignIntroArt(CanvasGroup first)
     {
         introArtFirst = first;
+        UnityEditor.EditorUtility.SetDirty(this);
+    }
+
+    public void EditorAssignHudToHide(Canvas[] canvases)
+    {
+        hideDuringSumo = canvases;
         UnityEditor.EditorUtility.SetDirty(this);
     }
 

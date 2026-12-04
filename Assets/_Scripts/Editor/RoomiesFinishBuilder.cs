@@ -139,21 +139,26 @@ internal static class RoomiesFinishBuilder
         // 胴は Codex の S3（紙袋の前の面。make_story_art.py が切り出す）。しわの入ったクラフト紙を、箱の各面に 1 枚ずつ
         var s3 = RoomiesArtImport.Surface("Assets/_Art/Delivery/paperbag_S3.jpg", 1024, false);
         Material bagFace = s3 != null ? Kit.Mat("paperbag_kraft", "FFFFFF", .08f, map: s3) : kraft;
+        // 横・上・底は無地のクラフト色（紙の絵を箱の 1 面ずつに縮めて貼ると、細い横の面が木目のように見えたため）
+        Material plain = Kit.Mat("paperbag_plain", "B98A5C", .08f), plainDark = Kit.Mat("paperbag_plain_dark", "9C7046", .08f);
 
-        Kit.RBox(bag, "Body", V(0, -.07f, 0), V(.72f, .86f, .34f), .03f, bagFace);
-        Kit.RBox(bag, "Bottom", V(0, -.49f, 0), V(.70f, .03f, .32f), .01f, kraftDark);
+        Kit.RBox(bag, "Body", V(0, -.07f, 0), V(.72f, .86f, .34f), .03f, plain);
+        // 前と後ろの面にだけ、しわの入った紙の絵（薄い板）
+        foreach (float z in new[] { -.1715f, .1715f })
+            NoShadow(Kit.Box(bag, z < 0 ? "Front paper" : "Back paper", V(0, -.07f, z), V(.68f, .82f, .003f), bagFace, V(0, z < 0 ? 0 : 180, 0)));
+        Kit.RBox(bag, "Bottom", V(0, -.49f, 0), V(.70f, .03f, .32f), .01f, plainDark);
         // 口：2 回折り返した帯と、上の丸まったふち
-        Kit.RBox(bag, "Fold 1", V(0, .38f, -.01f), V(.73f, .12f, .30f), .02f, kraft, V(-6, 0, 0));
-        Kit.RBox(bag, "Fold 2", V(0, .45f, -.035f), V(.72f, .08f, .22f), .02f, kraftDark, V(-14, 0, 0));
-        Kit.Cyl(bag, "Rolled lip", V(0, .49f, -.05f), .07f, .72f, kraft, V(0, 0, 90));
+        Kit.RBox(bag, "Fold 1", V(0, .38f, -.01f), V(.73f, .12f, .30f), .02f, plain, V(-6, 0, 0));
+        Kit.RBox(bag, "Fold 2", V(0, .45f, -.035f), V(.72f, .08f, .22f), .02f, plainDark, V(-14, 0, 0));
+        Kit.Cyl(bag, "Rolled lip", V(0, .49f, -.05f), .07f, .72f, plain, V(0, 0, 90));
         // 横のまち（縦の折り目）と、前の折り目
         foreach (float s in new[] { -1f, 1f })
-            NoShadow(Kit.Box(bag, "Gusset crease", V(s * .362f, -.07f, 0), V(.006f, .82f, .02f), kraftDark));
-        NoShadow(Kit.Box(bag, "Front crease", V(0, -.40f, -.172f), V(.68f, .008f, .006f), kraftDark));
+            NoShadow(Kit.Box(bag, "Gusset crease", V(s * .362f, -.07f, 0), V(.006f, .82f, .02f), plainDark));
+        NoShadow(Kit.Box(bag, "Front crease", V(0, -.40f, -.174f), V(.66f, .008f, .004f), plainDark));
         // 口を止めたテープと、黒いマジックの印（中身は分からない）
         Kit.RBox(bag, "Tape", V(0, .44f, -.12f), V(.16f, .20f, .012f), .004f, tape, V(-14, 0, 0));
-        NoShadow(Kit.Box(bag, "Marker X1", V(-.05f, .02f, -.173f), V(.22f, .022f, .004f), ink, V(0, 0, 35)));
-        NoShadow(Kit.Box(bag, "Marker X2", V(-.05f, .02f, -.173f), V(.22f, .022f, .004f), ink, V(0, 0, -35)));
+        NoShadow(Kit.Box(bag, "Marker X1", V(-.05f, .02f, -.175f), V(.22f, .022f, .003f), ink, V(0, 0, 35)));
+        NoShadow(Kit.Box(bag, "Marker X2", V(-.05f, .02f, -.175f), V(.22f, .022f, .003f), ink, V(0, 0, -35)));
 
         // SmugglingAppearance：仮の見た目は無くなった（ModelRoot に本物がある＝夜の仮の材質の切り替えもしない）
         var appearance = root.GetComponent<SmugglingAppearance>();

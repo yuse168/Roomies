@@ -330,6 +330,8 @@ internal static class RoomiesPlayCheck
             if (move != null && me != null) yield return LookFrom(move, me.transform.position, sumo.transform.position + me.transform.forward * 4f);
             Expect(sumo.LocalIsHolder, "（1 人なので）自分に貧乏神がとり憑いている");
             Expect(guide == null || TutorialGuide.Objective == null, "押し相撲の間は遊び方のカードと目標を出さない");
+            var hudCanvases = FindAnyObjectByType<HudThemer>()?.GetComponentsInChildren<Canvas>(true).Where(c => c.isRootCanvas).ToArray() ?? new Canvas[0];
+            Expect(hudCanvases.Length > 0 && hudCanvases.All(c => !c.enabled), "押し相撲の間はふだんの HUD（日・口座・目標）を隠す");
             Expect(me != null && Vector3.Distance(me.transform.position, sumo.transform.position) < 8f, "土俵の上にいる");
             yield return Shot("10_sumo_fight");
             // 落ちる → 戻る
@@ -354,6 +356,7 @@ internal static class RoomiesPlayCheck
             yield return Wait(() => GameOverScreen.Instance != null && ((GameObject)Field(GameOverScreen.Instance, "root")).activeSelf, 12f);
             Expect(GameOverScreen.Instance != null && ((GameObject)Field(GameOverScreen.Instance, "root")).activeSelf, "結果のあと、前からのゲームオーバーの画面になる");
             Expect(sumo.CurrentPhase == BinbouSumoManager.Phase.Idle && !GameInputBlock.Interact, "押し相撲が終わると操作の止めが外れる");
+            Expect(hudCanvases.All(c => c.enabled), "押し相撲が終わると HUD が戻る");
             yield return Sec(1f);
             yield return Shot("13_gameover");
         }

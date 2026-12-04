@@ -139,6 +139,11 @@ internal static partial class RoomiesSumoBuilder
         ui.EditorAssign(all, intro, count, hud, timer, holder, holderDot.GetComponent<Image>(), haunted, hauntedLabel, fill.GetComponent<Image>(), hint, toast, rows,
             result, resultName, resultRows, skip);
         ui.EditorAssignIntroArt(firstGroup);
+        // ずもうの間に隠す、ふだんの HUD（HudThemer の下のキャンバス。日・時計・共同口座・家賃・いまの目標）
+        var hudThemer = scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<HudThemer>(true)).FirstOrDefault();
+        var hudCanvases = hudThemer != null ? hudThemer.GetComponentsInChildren<Canvas>(true).Where(c => c.isRootCanvas).ToArray() : new Canvas[0];
+        if (hudCanvases.Length == 0) Debug.LogWarning("[Sumo] HUD のキャンバスが見つからない（ずもうの間も HUD が出る）");
+        ui.EditorAssignHudToHide(hudCanvases);
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
         Debug.Log("[Sumo] UI built");
