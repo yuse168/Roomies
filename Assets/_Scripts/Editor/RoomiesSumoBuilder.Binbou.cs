@@ -6,7 +6,7 @@ using Kit = RoomiesRestyleKit;
 /// <summary>
 /// 貧乏神の見た目（Roomies のキャラと同じ「つるっとした豆の体＋点の目」を、和風のおばけにした物）。
 /// 高さは 0.75m くらい。ルートは足元（宙に浮くので、ルートの下に何も無い）、正面は +Z。
-/// Codex の設定画（B1）が届いたら、形と色をここで合わせ直す。
+/// 形と色は Codex の設定画 B1（ArtSource/Story/README.md）に合わせた：灰紫の豆の体・点の目・にやっとした口・ひたいのこぶ・白い毛・継ぎはぎの着物・縄の帯・破れたうちわ。
 /// </summary>
 internal static partial class RoomiesSumoBuilder
 {
@@ -42,7 +42,18 @@ internal static partial class RoomiesSumoBuilder
         Kit.Tube(visual, "Grin", "binbou_grin", mouth, .009f, ink, false, default, default, false);
         foreach (float x in new[] { -.02f, .015f }) Kit.Box(visual, "Tooth", new Vector3(x, .427f, .215f), new Vector3(.018f, .02f, .01f), teeth, default, false);
         // 頭のてっぺんの白い毛（ひょろっと）
-        Kit.Tube(visual, "Hair", "binbou_hair", new[] { new Vector3(0, .73f, 0), new Vector3(.02f, .8f, -.01f), new Vector3(-.01f, .86f, -.03f), new Vector3(.03f, .9f, -.05f) }, .012f, hair);
+        // 設定画 B1：頭のてっぺんから、白い毛がふわっと何本か
+        for (int i = 0; i < 6; i++)
+        {
+            float a = (i * 60f + 15f) * Mathf.Deg2Rad, lean = .05f + (i % 2) * .03f;
+            Kit.Tube(visual, "Hair", "binbou_hair_" + i, new[]
+            {
+                new Vector3(0, .72f, 0),
+                new Vector3(Mathf.Cos(a) * lean * .6f, .8f, Mathf.Sin(a) * lean * .6f),
+                new Vector3(Mathf.Cos(a) * lean * 1.4f, .86f - (i % 3) * .02f, Mathf.Sin(a) * lean * 1.4f),
+                new Vector3(Mathf.Cos(a) * lean * 2.2f, .84f - (i % 3) * .04f, Mathf.Sin(a) * lean * 2.2f),
+            }, .009f, hair);
+        }
 
         // ぼろの着物：肩から下を包む、すそが広がった筒。継ぎはぎ 2 つ
         Kit.Lathe(visual, "Robe", "binbou_robe", new[]
@@ -51,6 +62,12 @@ internal static partial class RoomiesSumoBuilder
         }, Vector3.zero, robe, default, 20);
         Kit.RBox(visual, "Patch", new Vector3(.12f, .2f, .22f), new Vector3(.09f, .08f, .02f), .01f, patch, new Vector3(0, 28, 8));
         Kit.RBox(visual, "Patch", new Vector3(-.17f, .12f, .17f), new Vector3(.07f, .07f, .02f), .01f, patch, new Vector3(0, -40, -12));
+        // 縄の帯（設定画 B1：腰に縄を巻いて、前で結ぶ）
+        var belt = new Vector3[17];
+        for (int i = 0; i < belt.Length; i++) { float t = i * Mathf.PI * 2f / (belt.Length - 1); belt[i] = new Vector3(Mathf.Cos(t) * .255f, .2f, Mathf.Sin(t) * .255f); }
+        var beltMat = Kit.Mat("binbou_belt", "C9B07A", .05f);
+        Kit.Tube(visual, "Rope belt", "binbou_belt", belt, .016f, beltMat, true);
+        Kit.Tube(visual, "Belt knot", "binbou_knot", new[] { new Vector3(-.03f, .2f, .26f), new Vector3(-.04f, .12f, .27f), new Vector3(-.02f, .06f, .265f) }, .014f, beltMat);
         // 襟（前で合わせる V の線）
         Kit.Tube(visual, "Collar", "binbou_collar", new[] { new Vector3(-.15f, .4f, .17f), new Vector3(0, .26f, .245f), new Vector3(.13f, .4f, .18f) }, .012f, patch);
         // 短い腕と、破れたうちわ

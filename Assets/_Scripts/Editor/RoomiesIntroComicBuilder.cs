@@ -15,9 +15,9 @@ using UnityEngine.UI;
 ///   Roomies/Story/Place Intro Comic Sync … GameRoom に IntroComicSync（何コマ目かを全員に配る係。NetworkObject）を置く
 /// 両方のシーンを開いて実行する。Build は開いていれば GameRoom の IntroComicSync のコマ数もそろえる。
 ///
-/// コマの割り付け（ページの中）：splash はページ全部。wide は横 1 列を使う。tall・square は同じ列に並べる。
+/// コマの割り付け（ページの中）：ページは本のような縦長で、コマの縦横は絵の縦横（wide 2:1・tall 2:3・square 1:1）。splash は横長のページ全部。
 /// 「wide が何枚か＋最後に tall が 1 枚」のページだけ、tall を右の縦の列にする（2 ページ目）。
-/// 絵が届いていれば Assets/_Art/Comic/&lt;コマID&gt;.png を貼る。無ければ仮の絵（色の板・網点・コマID・場面の説明）。
+/// 絵が届いていれば Assets/_Art/Comic/&lt;コマID&gt;.jpg（ArtSource/Story/make_story_art.py が入れる）を貼る。無ければ仮の絵（色の板・網点・コマID・場面の説明）。
 /// 吹き出しなどの位置は台本の行の順に自動で決まる。シーンで動かしても、実行し直すと戻る。
 /// </summary>
 internal static class RoomiesIntroComicBuilder
@@ -25,8 +25,12 @@ internal static class RoomiesIntroComicBuilder
     const string ScriptPath = "Assets/_Story/IntroComic.txt";
     const int SortingOrder = 9500;          // PC の画面（9200）より上、日の切り替え（10000）より下
 
-    static readonly Vector2 PageSize = new Vector2(1760, 860);
-    const float PageY = 0f;                 // 上にページの見出し、下に案内の帯が入るよう、真ん中に置く
+    // ページの形：ふつうのページは本のような縦長（幅 BaseW。コマの形＝絵の形になるよう高さが決まる）、splash（表紙・最後）は横長。
+    // どれも高さ MaxPageH まで（上にページの見出し、下に案内の帯が入る）。高すぎるページは、形を保ったまま縮める
+    static readonly Vector2 SplashSize = new Vector2(1680, 945);
+    static readonly Vector2 BookSize = new Vector2(1760, 990);
+    const float BaseW = 920f, MaxPageH = 940f, MaxPageW = 1760f;
+    const float PageY = 0f;
     const float Gutter = 18f;
     const float Margin = 26f;
 
@@ -72,7 +76,7 @@ internal static class RoomiesIntroComicBuilder
         dotsImg.sprite = RoomiesComicArt.Halftone; dotsImg.type = Image.Type.Tiled; dotsImg.pixelsPerUnitMultiplier = 1.4f;
         dotsImg.color = new Color(.35f, .25f, .5f, .18f); dotsImg.raycastTarget = false;
 
-        var book = Rect(root.transform, "Book", new Vector2(.5f, .5f), new Vector2(0, PageY), PageSize);
+        var book = Rect(root.transform, "Book", new Vector2(.5f, .5f), new Vector2(0, PageY), BookSize);
         var pageRoots = new List<RectTransform>();
         var panelRefs = new List<IntroComicUI.PanelRef>();
         int seed = 7;
@@ -80,10 +84,11 @@ internal static class RoomiesIntroComicBuilder
         for (int pi = 0; pi < pages.Count; pi++)
         {
             var page = pages[pi];
-            // ページ：左の真ん中を軸に（めくるとき左へたたむ）
-            var pr = Rect(book, $"Page {pi}", new Vector2(0f, .5f), Vector2.zero, PageSize, new Vector2(0f, .5f));
+            var (rects, pageSize) = Layout(page.Panels.Select(p => p.Shape).ToList());
+            // ページ：真ん中に置き、左の真ん中を軸に（めくるとき左へたたむ）
+            var pr = Rect(book, $"Page {pi}", new Vector2(.5f, .5f), new Vector2(-pageSize.x / 2f, 0f), pageSize, new Vector2(0f, .5f));
             pr.gameObject.AddComponent<CanvasGroup>();
-            var shadow = Rect(pr, "Shadow", new Vector2(.5f, .5f), new Vector2(10, -12), PageSize);
+            var shadow = Rect(pr, "Shadow", new Vector2(.5f, .5f), new Vector2(10, -12), pageSize);
             var shImg = shadow.gameObject.AddComponent<Image>(); shImg.color = new Color(0, 0, 0, .45f); shImg.raycastTarget = false;
             var paper = Stretch(pr, "Paper");
             var paperImg = paper.gameObject.AddComponent<Image>();
@@ -92,7 +97,6 @@ internal static class RoomiesIntroComicBuilder
             pr.gameObject.SetActive(false);
             pageRoots.Add(pr);
 
-            var rects = Layout(page.Panels.Select(p => p.Shape).ToList());
             for (int k = 0; k < page.Panels.Count; k++)
             {
                 var panel = page.Panels[k];
@@ -170,55 +174,65 @@ internal static class RoomiesIntroComicBuilder
     }
 
     // ================================================================ コマの割り付け
-    /// <summary>ページの中のコマの四角（ページの左下が 0,0、大きさは PageSize）。</summary>
-    internal static List<Rect> Layout(List<string> shapes)
+    /// <summary>
+    /// ページの中のコマの四角（ページの左下が 0,0）と、ページの大きさ。コマの縦横は絵の縦横に合わせる
+    /// （wide 2:1・tall 2:3・square 1:1。絵を切らずに枠いっぱいに貼れるように）。
+    ///  ・splash（か 1 コマだけ）：横長のページ全部
+    ///  ・「wide が何枚か＋最後に tall 1 枚」：wide を左に縦に積み、tall を右の列に（2 ページ目）
+    ///  ・ほか：wide は 1 行を使い、続く tall・square は同じ行に並べる
+    /// </summary>
+    internal static (List<Rect> rects, Vector2 size) Layout(List<string> shapes)
     {
         var result = new List<Rect>();
-        Rect area = new Rect(Margin, Margin, PageSize.x - Margin * 2, PageSize.y - Margin * 2);
-        if (shapes.Count == 0) return result;
+        if (shapes.Count == 0) return (result, new Vector2(BaseW, BaseW));
         if (shapes.Contains("splash") || shapes.Count == 1)
         {
+            var area = new Rect(Margin, Margin, SplashSize.x - Margin * 2, SplashSize.y - Margin * 2);
             foreach (var _ in shapes) result.Add(area);
-            return result;
+            return (result, SplashSize);
         }
 
-        // wide ＋ 最後に tall 1 枚 → tall を右の縦の列に
+        float W = BaseW - Margin * 2;
+        // 上から測った四角（x, 上からの y, 幅, 高さ）
+        var cells = new Rect[shapes.Count];
+        float height;
         int tallCount = shapes.Count(s => s == "tall");
         if (tallCount == 1 && shapes[shapes.Count - 1] == "tall" && shapes.Take(shapes.Count - 1).All(s => s == "wide"))
         {
-            float rightW = area.width * .34f;
-            float leftW = area.width - rightW - Gutter;
+            // 左の wide n 枚の高さの合計 = 右の tall の高さ になる幅を解く
             int n = shapes.Count - 1;
-            float h = (area.height - Gutter * (n - 1)) / n;
-            for (int i = 0; i < n; i++)
-                result.Add(new Rect(area.x, area.yMax - h * (i + 1) - Gutter * i, leftW, h));
-            result.Add(new Rect(area.x + leftW + Gutter, area.y, rightW, area.height));
-            return result;
+            float wl = (W - Gutter - (2f / 3f) * (n - 1) * Gutter) / (1f + n / 3f);
+            float hw = wl / 2f;
+            height = n * hw + (n - 1) * Gutter;
+            for (int i = 0; i < n; i++) cells[i] = new Rect(0, (hw + Gutter) * i, wl, hw);
+            cells[n] = new Rect(wl + Gutter, 0, W - wl - Gutter, height);
+        }
+        else
+        {
+            var rows = new List<List<int>>();
+            for (int i = 0; i < shapes.Count; i++)
+            {
+                if (shapes[i] == "wide" || rows.Count == 0 || shapes[rows[rows.Count - 1][0]] == "wide") rows.Add(new List<int>());
+                rows[rows.Count - 1].Add(i);
+            }
+            float top = 0f;
+            foreach (var row in rows)
+            {
+                int n = row.Count;
+                float w = (W - Gutter * (n - 1)) / n;
+                float h = shapes[row[0]] == "wide" ? W / 2f : w * (row.Any(i => shapes[i] == "tall") ? 1.5f : 1f);
+                for (int k = 0; k < n; k++) cells[row[k]] = new Rect((w + Gutter) * k, top, w, h);
+                top += h + Gutter;
+            }
+            height = top - Gutter;
         }
 
-        // 行に分ける：wide は 1 行を使う。続く tall・square は同じ行
-        var rows = new List<List<int>>();
-        for (int i = 0; i < shapes.Count; i++)
-        {
-            if (shapes[i] == "wide" || rows.Count == 0 || shapes[rows[rows.Count - 1][0]] == "wide") rows.Add(new List<int>());
-            rows[rows.Count - 1].Add(i);
-        }
-        float[] weight = rows.Select(r => shapes[r[0]] == "wide" ? 1f : r.Any(i => shapes[i] == "tall") ? 1.7f : 1.25f).ToArray();
-        float total = weight.Sum();
-        float avail = area.height - Gutter * (rows.Count - 1);
-        float top = area.yMax;
-        var tmp = new Rect[shapes.Count];
-        for (int r = 0; r < rows.Count; r++)
-        {
-            float h = avail * weight[r] / total;
-            int n = rows[r].Count;
-            float w = (area.width - Gutter * (n - 1)) / n;
-            for (int k = 0; k < n; k++)
-                tmp[rows[r][k]] = new Rect(area.x + (w + Gutter) * k, top - h, w, h);
-            top -= h + Gutter;
-        }
-        result.AddRange(tmp);
-        return result;
+        // 形を保ったまま、画面に入るいちばん大きな大きさにする（高さ MaxPageH・幅 MaxPageW まで）
+        float scale = Mathf.Min((MaxPageH - Margin * 2) / height, (MaxPageW - Margin * 2) / W);
+        var size = new Vector2(W * scale + Margin * 2, height * scale + Margin * 2);
+        foreach (var c in cells)
+            result.Add(new Rect(Margin + c.x * scale, size.y - Margin - (c.y + c.height) * scale, c.width * scale, c.height * scale));
+        return (result, size);
     }
 
     // ================================================================ コマ

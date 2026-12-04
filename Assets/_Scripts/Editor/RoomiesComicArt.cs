@@ -95,10 +95,11 @@ internal static class RoomiesComicArt
         return mat;
     }
 
-    /// <summary>絵が届いていれば（Assets/_Art/Comic/&lt;ID&gt;.png）Sprite で返す。無ければ null。</summary>
+    /// <summary>絵が届いていれば（Assets/_Art/Comic/&lt;ID&gt;.jpg か .png。ArtSource/Story/make_story_art.py が入れる）Sprite で返す。無ければ null。</summary>
     public static Sprite PanelArt(string id)
     {
-        string path = $"{ArtDir}/{id}.png";
+        string path = $"{ArtDir}/{id}.jpg";
+        if (AssetImporter.GetAtPath(path) == null) path = $"{ArtDir}/{id}.png";
         var imp = AssetImporter.GetAtPath(path) as TextureImporter;
         if (imp == null) return null;
         if (imp.textureType != TextureImporterType.Sprite || imp.maxTextureSize != 2048)

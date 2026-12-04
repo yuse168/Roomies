@@ -136,8 +136,11 @@ internal static class RoomiesFinishBuilder
         if (modelRoot == null) { modelRoot = new GameObject("ModelRoot").transform; modelRoot.SetParent(visual, false); }
         var bag = ClearChild(modelRoot, "Bag");
         Material kraft = T("Cardboard/cardboard.mat"), kraftDark = T("Cardboard/cardboard_dark.mat"), tape = T("Plastic/tape.mat"), ink = T("Paper/page_ink.mat");
+        // 胴は Codex の S3（紙袋の前の面。make_story_art.py が切り出す）。しわの入ったクラフト紙を、箱の各面に 1 枚ずつ
+        var s3 = RoomiesArtImport.Surface("Assets/_Art/Delivery/paperbag_S3.jpg", 1024, false);
+        Material bagFace = s3 != null ? Kit.Mat("paperbag_kraft", "FFFFFF", .08f, map: s3) : kraft;
 
-        Kit.RBox(bag, "Body", V(0, -.07f, 0), V(.72f, .86f, .34f), .03f, kraft);
+        Kit.RBox(bag, "Body", V(0, -.07f, 0), V(.72f, .86f, .34f), .03f, bagFace);
         Kit.RBox(bag, "Bottom", V(0, -.49f, 0), V(.70f, .03f, .32f), .01f, kraftDark);
         // 口：2 回折り返した帯と、上の丸まったふち
         Kit.RBox(bag, "Fold 1", V(0, .38f, -.01f), V(.73f, .12f, .30f), .02f, kraft, V(-6, 0, 0));
@@ -238,7 +241,11 @@ internal static class RoomiesFinishBuilder
             var y = yard.transform;
 
             float w = size.x + .4f, d = size.z + .4f;
-            var concrete = Kit.Mat("yard_concrete", "B9B5AD", .08f, 0, map: ConcreteTexture(), tiling: new Vector2(w / 2f, d / 2f));
+            // 床：Codex の S2（タイヤの跡・油じみ・角の黄色い線）を床 1 枚に 1 回だけ（くり返すと黄色い線の継ぎ目が出るため）。無ければ計算の絵を 2m ごと
+            var s2 = RoomiesArtImport.Surface("Assets/_Art/Delivery/yard_floor_S2.jpg", 2048, false);
+            var concrete = s2 != null
+                ? Kit.Mat("yard_concrete", "FFFFFF", .08f, 0, map: s2, tiling: Vector2.one)
+                : Kit.Mat("yard_concrete", "B9B5AD", .08f, 0, map: ConcreteTexture(), tiling: new Vector2(w / 2f, d / 2f));
             Material paintY = T("Asphalt/Town/mustard.mat"), paintW = Kit.Mat("yard_paint_white", "E9E6DC", .1f);
             Material wood = T("Wood/Town/town_deck_wood.mat"), box = T("Cardboard/cardboard.mat"), cone = T("Plastic/orange.mat"),
                 coneWhite = T("Plastic/plastic_white.mat"), kerb = T("Concrete/Town/town_curb_granite.mat");
@@ -293,6 +300,14 @@ internal static class RoomiesFinishBuilder
         try
         {
             var font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontPath);
+            // 看板の板：Codex の S1（赤茶の鉄板・ボルト）。字はゲームの側（TextMeshPro）
+            var s1 = RoomiesArtImport.Surface("Assets/_Art/Delivery/yard_sign_S1.jpg", 1024, false);
+            Material plate = null;
+            if (s1 != null)
+            {
+                Kit.Begin();
+                plate = Kit.Mat("yard_sign_plate", "FFFFFF", .25f, .1f, map: s1);
+            }
             foreach (var t in town.GetComponentsInChildren<Transform>(true))
             {
                 switch (t.name)
@@ -303,6 +318,10 @@ internal static class RoomiesFinishBuilder
                         break;
                     case "Bay sign":
                         t.localPosition = new Vector3(t.localPosition.x, 3.85f, t.localPosition.z);
+                        if (plate != null) t.GetComponent<Renderer>().sharedMaterial = plate;
+                        break;
+                    case "Delivery instruction plate":
+                        if (plate != null) t.GetComponent<Renderer>().sharedMaterial = plate;
                         break;
                     case "Bay signpost":
                         t.localPosition = new Vector3(t.localPosition.x, 1.9f, t.localPosition.z);

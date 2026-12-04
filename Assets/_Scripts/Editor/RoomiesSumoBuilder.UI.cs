@@ -77,10 +77,26 @@ internal static partial class RoomiesSumoBuilder
         var intro = Group(root.transform, "Intro");
         var introCard = Paper(intro.transform, "Intro card", new Vector2(1180, 640));
         var artFrame = Panel(introCard, "Art", RoomiesComicArt.Frame, RoomiesComicArt.Ink, new Vector2(0f, .5f), new Vector2(40, 0), new Vector2(520, 560), new Vector2(0f, .5f));
+        // 絵：G2（土俵）の上に G1（床がぬけて落ちる）を重ね、G1 を先に見せてから消す（BinbouSumoUI.introArtFirst）。
+        // 枠は縦長なので、横長の絵は枠いっぱいに広げて左右を切る（G1 の大家のめがね・G2 の歩く姿勢は、切り抜きで目立たない位置になる）
         var artSprite = RoomiesComicArt.PanelArt("G2");
-        var artImg = R.Stretch(artFrame, "Picture", 6).gameObject.AddComponent<Image>();
+        var artRect = R.Stretch(artFrame, "Picture", 6);
+        artRect.gameObject.AddComponent<RectMask2D>();
+        var artImg = artRect.gameObject.AddComponent<Image>();
         artImg.raycastTarget = false;
-        if (artSprite != null) { artImg.sprite = artSprite; artImg.preserveAspect = true; }
+        CanvasGroup firstGroup = null;
+        if (artSprite != null)
+        {
+            artImg.color = new Color(.1f, .06f, .14f);
+            Envelope(artRect, "G2", artSprite, new Vector2(.12f, 0f));
+            var g1 = RoomiesComicArt.PanelArt("G1");
+            if (g1 != null)
+            {
+                var firstRect = R.Stretch(artRect, "G1 layer");
+                firstGroup = firstRect.gameObject.AddComponent<CanvasGroup>();
+                Envelope(firstRect, "G1", g1, new Vector2(-.18f, 0f));
+            }
+        }
         else
         {
             artImg.sprite = RoomiesComicArt.Shade; artImg.color = new Color(.42f, .3f, .62f);
@@ -122,9 +138,22 @@ internal static partial class RoomiesSumoBuilder
 
         ui.EditorAssign(all, intro, count, hud, timer, holder, holderDot.GetComponent<Image>(), haunted, hauntedLabel, fill.GetComponent<Image>(), hint, toast, rows,
             result, resultName, resultRows, skip);
+        ui.EditorAssignIntroArt(firstGroup);
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
         Debug.Log("[Sumo] UI built");
+    }
+
+    /// <summary>絵を枠いっぱいに広げて置く（はみ出た所は枠で切る）。shift は枠の幅に対する横のずらし（-.5〜.5）。</summary>
+    static void Envelope(RectTransform frame, string name, Sprite sprite, Vector2 shift)
+    {
+        var rt = R.Stretch(frame, name);
+        var img = rt.gameObject.AddComponent<Image>();
+        img.sprite = sprite; img.raycastTarget = false;
+        var fit = rt.gameObject.AddComponent<AspectRatioFitter>();
+        fit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+        fit.aspectRatio = sprite.rect.width / sprite.rect.height;
+        rt.anchoredPosition = new Vector2(shift.x * 520f, shift.y);
     }
 
     static CanvasGroup Group(Transform parent, string name)

@@ -30,6 +30,9 @@ public sealed class BinbouSumoUI : MonoBehaviour
     [SerializeField] private CanvasGroup group;
     [SerializeField] private CanvasGroup intro;
     [SerializeField] private TMP_Text countdown;
+    [Tooltip("説明の絵の 1 枚目（G1：床がぬけて落ちる）。introArtSeconds 秒たったら消えて、下の 2 枚目（G2：土俵）が見える")]
+    [SerializeField] private CanvasGroup introArtFirst;
+    [SerializeField, Min(0f)] private float introArtSeconds = 2.4f;
     [SerializeField] private CanvasGroup hud;
     [SerializeField] private TMP_Text timer;
     [SerializeField] private TMP_Text holderLabel;
@@ -107,6 +110,8 @@ public sealed class BinbouSumoUI : MonoBehaviour
         Fade(hud, phase == BinbouSumoManager.Phase.Fight ? 1f : 0f, dt);
         Fade(result, phase == BinbouSumoManager.Phase.Result ? 1f : 0f, dt);
 
+        if (introArtFirst != null)
+            introArtFirst.alpha = phase == BinbouSumoManager.Phase.Intro ? Mathf.Clamp01(1f - (Time.time - introStartedAt - introArtSeconds) / .5f) : 1f;
         if (phase == BinbouSumoManager.Phase.Intro && countdown != null)
         {
             float left = GameBalance.Current.sumoIntroSeconds - (Time.time - introStartedAt);
@@ -178,6 +183,12 @@ public sealed class BinbouSumoUI : MonoBehaviour
     }
 
 #if UNITY_EDITOR
+    public void EditorAssignIntroArt(CanvasGroup first)
+    {
+        introArtFirst = first;
+        UnityEditor.EditorUtility.SetDirty(this);
+    }
+
     public void EditorAssign(CanvasGroup all, CanvasGroup introGroup, TMP_Text count, CanvasGroup hudGroup, TMP_Text timerText, TMP_Text holderText,
         Image holderColor, CanvasGroup hauntedGroup, TMP_Text hauntedText_, Image fill, TMP_Text hint, TMP_Text toastText, Row[] scoreRows,
         CanvasGroup resultGroup, TMP_Text resultNameText, Row[] finalRows, TMP_Text skip)

@@ -114,9 +114,9 @@ internal static partial class RoomiesSumoBuilder
     // ================================================================ 床の石（扇形の板。上は土、横と下は岩。石ごとに当たり判定）
     static void Piece(Transform parent, string name, float r0, float r1, float a0, float a1, Material top, Material side, bool rope)
     {
-        string key = $"sumo_piece_{Mathf.RoundToInt(r0 * 10)}_{Mathf.RoundToInt(r1 * 10)}_{Mathf.RoundToInt(a1 - a0)}";
-        var mesh = Kit.CustomMesh(key, m => FillSector(m, r0, r1, 0f, (a1 - a0) * Mathf.Deg2Rad, Thick, r0 > 0f));
-        float mid = (a0 + a1) * .5f;
+        // 石ごとに別のメッシュ（上の土の模様を土俵全体でつなげるため、UV は回したあとの位置で付ける）
+        string key = $"sumo_piece_{Mathf.RoundToInt(r0 * 10)}_{Mathf.RoundToInt(r1 * 10)}_{Mathf.RoundToInt(a0)}";
+        var mesh = Kit.CustomMesh(key, m => FillSector(m, r0, r1, 0f, (a1 - a0) * Mathf.Deg2Rad, Thick, r0 > 0f, a0 * Mathf.Deg2Rad));
         var go = Kit.MeshPart(parent, name, mesh, new[] { top, side }, Vector3.zero, V(0, -a0, 0));
         var col = go.AddComponent<MeshCollider>();
         col.sharedMesh = mesh;
@@ -133,7 +133,11 @@ internal static partial class RoomiesSumoBuilder
         // 外の輪：ふちの俵（太い縄）
         if (rope)
         {
-            if (strawMat == null) strawMat = Kit.Mat("sumo_straw", "CDB57A", .05f, map: StrawTexture(), tiling: new Vector2(1, 1));
+            if (strawMat == null)
+            {
+                var rope2 = RoomiesArtImport.Surface("Assets/_Art/Sumo/sumo_rope_T2.jpg", 1024);
+                strawMat = Kit.Mat("sumo_straw", rope2 != null ? "FFFFFF" : "CDB57A", .05f, map: rope2 != null ? rope2 : StrawTexture(), tiling: new Vector2(1, 1));
+            }
             var straw = strawMat;
             int n = 7;
             var path = new Vector3[n];
@@ -143,12 +147,12 @@ internal static partial class RoomiesSumoBuilder
                 float a = span * i / (n - 1);
                 path[i] = V(Mathf.Cos(a) * (r1 - .3f), .1f, Mathf.Sin(a) * (r1 - .3f));
             }
-            Kit.Tube(go.transform, "Tawara", $"sumo_tawara_{Mathf.RoundToInt(r1 * 10)}_{Mathf.RoundToInt(a1 - a0)}", path, .13f, straw);
+            Kit.MeshPart(go.transform, "Tawara", RopeMesh($"sumo_tawara_{Mathf.RoundToInt(r1 * 10)}_{Mathf.RoundToInt(a1 - a0)}", path, .13f), new[] { straw }, Vector3.zero);
         }
     }
 
     /// <summary>扇形の板：上の面（サブメッシュ 0）と、外・内・両端・下の面（サブメッシュ 1）。角度は 0〜span（Y 軸まわり、+X から +Z へ）。</summary>
-    static void FillSector(Mesh m, float r0, float r1, float y0, float span, float thick, bool inner)
+    static void FillSector(Mesh m, float r0, float r1, float y0, float span, float thick, bool inner, float uvAngle)
     {
         int seg = Mathf.Max(3, Mathf.CeilToInt(span / (6f * Mathf.Deg2Rad)));
         var v = new List<Vector3>(); var uv = new List<Vector2>(); var t0 = new List<int>(); var t1 = new List<int>();
@@ -159,7 +163,9 @@ internal static partial class RoomiesSumoBuilder
             int i = v.Count; v.Add(a); v.Add(b); v.Add(c); v.Add(d); uv.Add(ua); uv.Add(ub); uv.Add(uc); uv.Add(ud);
             t.Add(i); t.Add(i + 1); t.Add(i + 2); t.Add(i); t.Add(i + 2); t.Add(i + 3);
         }
-        Vector2 Top(Vector3 p) => new Vector2(p.x / 4f, p.z / 4f);
+        // 上の面の UV：土俵の上で回したあとの位置（石の向き uvAngle だけ回す）。4m で 1 枚
+        float ca = Mathf.Cos(uvAngle), sa = Mathf.Sin(uvAngle);
+        Vector2 Top(Vector3 p) => new Vector2((p.x * ca - p.z * sa) / 4f, (p.x * sa + p.z * ca) / 4f);
         float yt = y0, yb = y0 - thick;
         for (int s = 0; s < seg; s++)
         {
@@ -184,6 +190,33 @@ internal static partial class RoomiesSumoBuilder
         m.subMeshCount = 2; m.SetTriangles(t0, 0); m.SetTriangles(t1, 1);
         m.RecalculateNormals(); m.RecalculateTangents();
     }
+
+    /// <summary>縄（線に沿った管。UV：u は長さ、v は周り。縄の絵 1 枚＝周りの長さの 4 倍）。</summary>
+    static Mesh RopeMesh(string key, Vector3[] path, float radius, int sides = 10) => Kit.CustomMesh(key, m =>
+    {
+        var v = new List<Vector3>(); var uv = new List<Vector2>(); var tris = new List<int>();
+        float circ = Mathf.PI * 2f * radius, dist = 0f;
+        for (int i = 0; i < path.Length; i++)
+        {
+            if (i > 0) dist += Vector3.Distance(path[i], path[i - 1]);
+            Vector3 tangent = (path[Mathf.Min(i + 1, path.Length - 1)] - path[Mathf.Max(i - 1, 0)]).normalized;
+            Vector3 side = Vector3.Cross(tangent, Vector3.up).normalized;
+            Vector3 up = Vector3.Cross(side, tangent);
+            for (int s = 0; s <= sides; s++)
+            {
+                float a = s * Mathf.PI * 2f / sides;
+                v.Add(path[i] + (side * Mathf.Cos(a) + up * Mathf.Sin(a)) * radius);
+                uv.Add(new Vector2(dist / (circ * 4f), (float)s / sides));
+            }
+        }
+        for (int i = 0; i < path.Length - 1; i++)
+            for (int s = 0; s < sides; s++)
+            {
+                int a = i * (sides + 1) + s, b = a + 1, c = a + sides + 1, d = c + 1;
+                tris.Add(a); tris.Add(c); tris.Add(b); tris.Add(b); tris.Add(c); tris.Add(d);
+            }
+        m.SetVertices(v); m.SetUVs(0, uv); m.SetTriangles(tris, 0); m.RecalculateNormals();
+    });
 
     /// <summary>下へとがった岩（上が広い。半径にむらを付けた回転体）。</summary>
     static Mesh RockMesh(string key, float radius, float depth, int seed) => Kit.CustomMesh(key, m =>
@@ -297,7 +330,9 @@ internal static partial class RoomiesSumoBuilder
     // ================================================================ 奈落：中から見る大きな球（上は紫、下は黒）と、下の光る雲
     static void Abyss(Transform stage)
     {
-        var sky = Kit.Ball(stage, "Abyss sky", V(0, 0, 0), Vector3.one * 300f, UnlitMaterial("sumo_abyss_sky", SkyTexture(), false));
+        // 空の球：Codex の T4（正距円筒）があればそれを。球の UV は正距円筒と同じ並び（u = 経度、v = 緯度）
+        var t4 = RoomiesArtImport.Panorama("Assets/_Art/Sumo/sumo_abyss_T4.jpg");
+        var sky = Kit.Ball(stage, "Abyss sky", V(0, 0, 0), Vector3.one * 300f, UnlitMaterial("sumo_abyss_sky", t4 != null ? t4 : SkyTexture(), false));
         sky.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
         var cloudMesh = Kit.LatheMesh("sumo_cloud_sea", new[] { new Vector2(0, 0), new Vector2(30, 0), new Vector2(70, 0), new Vector2(140, 0) }, 32);
         var clouds = Kit.MeshPart(stage, "Cloud sea", cloudMesh, new[] { UnlitMaterial("sumo_cloud_sea", CloudTexture(), true) }, V(0, -38f, 0), default, 1f, false);
@@ -327,7 +362,22 @@ internal static partial class RoomiesSumoBuilder
 
     // ================================================================ テクスチャ（計算で作る。Assets/_Art/Restyle/Textures/sumo_*.png）
     static Material clayMat, rockMat, strawMat;
-    static Material ClayMaterial() => clayMat != null ? clayMat : clayMat = Kit.Mat("sumo_clay", "C9A27A", .06f, map: Kit.Texture("sumo_clay", 512, (u, v) =>
+    // Codex の絵（T1 土・T3 岩）があればそれを、無ければ計算で作った絵を使う
+    static Material ClayMaterial()
+    {
+        if (clayMat != null) return clayMat;
+        var t1 = RoomiesArtImport.Surface("Assets/_Art/Sumo/sumo_clay_T1.jpg", 2048);
+        return clayMat = t1 != null ? Kit.Mat("sumo_clay", "E6D2BE", .06f, map: t1) : ClayFallback();
+    }
+
+    static Material RockMaterial()
+    {
+        if (rockMat != null) return rockMat;
+        var t3 = RoomiesArtImport.Surface("Assets/_Art/Sumo/sumo_rock_T3.jpg", 2048);
+        return rockMat = t3 != null ? Kit.Mat("sumo_rock", "C8C2CE", .12f, map: t3, tiling: new Vector2(1.5f, 1.5f)) : RockFallback();
+    }
+
+    static Material ClayFallback() => Kit.Mat("sumo_clay", "C9A27A", .06f, map: Kit.Texture("sumo_clay", 512, (u, v) =>
     {
         float n = Kit.Noise(u, v, 8f) * .5f + Kit.Noise(u, v, 30f, 5f) * .3f + Kit.Noise(u, v, 90f, 9f) * .2f;
         float broom = Mathf.Sin((u * 40f + Kit.Noise(u, v, 4f, 2f) * 6f) * Mathf.PI) * .03f;   // ほうきの跡
@@ -335,7 +385,7 @@ internal static partial class RoomiesSumoBuilder
         return new Color(s, s * .97f, s * .92f, 1f);
     }));
 
-    static Material RockMaterial() => rockMat != null ? rockMat : rockMat = Kit.Mat("sumo_rock", "5A4F63", .12f, map: Kit.Texture("sumo_rock", 512, (u, v) =>
+    static Material RockFallback() => Kit.Mat("sumo_rock", "5A4F63", .12f, map: Kit.Texture("sumo_rock", 512, (u, v) =>
     {
         float n = Kit.Noise(u, v, 5f) * .45f + Kit.Noise(u, v, 18f, 3f) * .35f + Kit.Noise(u, v, 60f, 8f) * .2f;
         float crack = Mathf.Abs(Kit.Noise(u, v, 9f, 13f) - .5f) < .02f ? .6f : 1f;
