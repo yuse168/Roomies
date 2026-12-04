@@ -1,5 +1,24 @@
 # PROGRESS.md
 
+## 2026/12/04｜貧乏神ずもう（ゲームオーバーのあとの押し相撲。依頼の (d)）
+
+- ルール（Leica 経由で決定：押し付け合う・持っていた合計時間が長い人の負け）：ゲームオーバー → 2 人以上なら全員を奈落の上の土俵へ。
+  説明と 3・2・1 → 60 秒の試合。左クリックで体当たり（相手が飛ぶ）。貧乏神を持っている人が当てると相手へうつる（うつした相手へは 1.5 秒戻せない）。
+  落ちたら 3 秒で土俵へ戻る（貧乏神は付いたまま）。残り 20 秒・8 秒で土俵のふちが外から崩れる。終わったら持っていた秒数がいちばん長い人が「今回の貧乏神」
+  （同じなら最後に持っていた人）。結果を 7 秒見せて、全員を部屋へ戻し、前からのゲームオーバーの画面（もう一度／メインメニュー）。
+  罰は見た目だけ：負けた人の頭に、次の回の 1 日目だけ小さな貧乏神が乗る。1 人のときは押し相撲をせず、前のとおりゲームオーバーの画面。ホストは Backspace でとばせる
+- ルールの数字は 1 か所：`GameBalance` の「貧乏神ずもう」（sumoMinPlayers・sumoIntroSeconds・sumoMatchSeconds・sumoCrumbleAtSecondsLeft・sumoCrumble2AtSecondsLeft・
+  sumoRespawnSeconds・sumoShoveCooldown・sumoShoveRange・sumoShoveAngle・sumoShoveSpeed・sumoShoveLift・sumoPassImmunity・sumoResultSeconds・sumoFallDepth）。
+  GameBalance.asset にはまだ項目が無く、コードの既定値で動く（Unity で asset を開いて保存すると項目が出る）
+- コード：`BinbouSumoRules`（決め方だけ。EditMode テスト 4 件、同じ確かめを dotnet で 11 項目 OK）、`BinbouSumoManager`（GameRoom・NetworkObject。サーバーが進める。
+  体当たりは押した瞬間に 1 回だけ RPC、当たりの確かめもその 1 回だけ。落ちたかは参加している数人の高さだけ見る）、`BinbouSumoUI`（GameRoomUI。残り時間・いまの貧乏神・持っていた秒数の表・
+  自分が持っているときの紫のふち・体当たりのたまり・説明・結果）。押されたときの勢いは `PlayerMovement.ApplyKnockback`（(b) で足した）
+- 配置ツール：`Roomies/Sumo/Build Stage In Open Scene`（GameRoom の町のはるか上 (0, 320, -380) に、真ん中と崩れる 2 つの輪の土俵・俵・吊り屋根と四房・ちょうちん・下の岩・
+  浮かぶがれき（ソファ・冷蔵庫・箱・椅子・岩）・奈落の空の球と光る雲、貧乏神の見た目（`RoomiesSumoBuilder.Binbou.cs`））、`Roomies/Sumo/Build Sumo UI`（GameRoomUI）
+- DayManager：ゲームオーバーで `BinbouSumoManager.ServerTryStart` を呼び、始まったらゲームオーバーの画面はあとで（`ServerShowGameOver`）
+- 「ニメシス」は何か分からないまま（参考にしていない）
+- 確認：dotnet でコンパイル エラー 0。未確認：Unity での配置・見た目・Play・2 人での確認・音
+
 ## 2026/12/04｜仮の見た目の仕上げ：クローゼット・紙袋・ブレーカー・配達所（依頼の (c)）
 
 - 配置ツール `RoomiesFinishBuilder`（`Roomies/Finish/1〜4`・`All`）。Unity が起動していないので**まだ実行していない**（プレハブ・シーンはまだ前のまま）

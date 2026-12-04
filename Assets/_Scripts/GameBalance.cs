@@ -167,6 +167,36 @@ public class GameBalance : ScriptableObject
         new StockDefinition { code = "HKB", name = "ハコビ急便",           startPrice = 90,  volatility = 2.5f, drift = 0.02f },
     };
 
+    [Header("貧乏神ずもう（ゲームオーバーのあとの押し相撲。ルールの数字はここだけ）")]
+    [Tooltip("これより少ない人数（つないでいる人）なら、押し相撲をせずにゲームオーバーの画面へ")]
+    [Min(1)] public int sumoMinPlayers = 2;
+    [Tooltip("始まる前のルールの説明と 3・2・1 の秒数")]
+    [Min(0f)] public float sumoIntroSeconds = 6f;
+    [Tooltip("試合の長さ（秒）")]
+    [Min(5f)] public float sumoMatchSeconds = 60f;
+    [Tooltip("土俵のふちが崩れはじめる、試合の残り秒数（2 回に分けて崩れる）")]
+    [Min(0f)] public float sumoCrumbleAtSecondsLeft = 20f;
+    [Tooltip("2 回目に崩れる、試合の残り秒数")]
+    [Min(0f)] public float sumoCrumble2AtSecondsLeft = 8f;
+    [Tooltip("奈落へ落ちてから土俵に戻るまでの秒数")]
+    [Min(0f)] public float sumoRespawnSeconds = 3f;
+    [Tooltip("体当たりのあと、次に体当たりできるまでの秒数")]
+    [Min(0.1f)] public float sumoShoveCooldown = 0.8f;
+    [Tooltip("体当たりが届く距離（m。相手の体の中心まで）")]
+    [Min(0.5f)] public float sumoShoveRange = 1.9f;
+    [Tooltip("体当たりが届く角度（正面から左右に何度まで）")]
+    [Range(10f, 90f)] public float sumoShoveAngle = 50f;
+    [Tooltip("押された人が飛ぶ横の速さ（m/s）")]
+    [Min(0f)] public float sumoShoveSpeed = 11f;
+    [Tooltip("押された人が跳ねる上の速さ（m/s）")]
+    [Min(0f)] public float sumoShoveLift = 3.5f;
+    [Tooltip("貧乏神がうつったあと、うつした相手へ戻せない秒数")]
+    [Min(0f)] public float sumoPassImmunity = 1.5f;
+    [Tooltip("結果を見せる秒数（このあとゲームオーバーの画面）")]
+    [Min(1f)] public float sumoResultSeconds = 7f;
+    [Tooltip("土俵の上面からこれだけ下へ落ちたら「落ちた」とする（m）")]
+    [Min(1f)] public float sumoFallDepth = 6f;
+
     /// <summary>その階（2 か 3）へ上がる鍵の値段。</summary>
     public int CasinoKeyPrice(int floor) => floor <= 2 ? casinoKeyPrice2F : casinoKeyPrice3F;
 

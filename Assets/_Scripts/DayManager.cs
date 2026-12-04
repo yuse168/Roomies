@@ -688,9 +688,25 @@ public class DayManager : NetworkBehaviour
         if (!IsServer) return;
 
         isGameOver.Value = true;
+
+        // 2 人以上なら、ゲームオーバーの画面の前に貧乏神ずもう。終わったら BinbouSumoManager が ServerShowGameOver を呼ぶ
+        var sumo = BinbouSumoManager.Instance;
+        if (sumo != null && sumo.ServerTryStart(CurrentRentTotal))
+        {
+            Debug.Log("GAME OVER → 貧乏神ずもう");
+            return;
+        }
+
         ShowGameOverClientRpc(CurrentRentTotal);
 
         Debug.Log("GAME OVER");
+    }
+
+    /// <summary>貧乏神ずもうが終わったあと、ゲームオーバーの画面を全員に出す（サーバーのみ）。</summary>
+    public void ServerShowGameOver(int rent)
+    {
+        if (!IsServer || !isGameOver.Value) return;
+        ShowGameOverClientRpc(rent);
     }
 
     [Rpc(SendTo.ClientsAndHost)]
