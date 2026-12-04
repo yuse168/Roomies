@@ -379,6 +379,9 @@ public class HudThemer : MonoBehaviour
     /// </summary>
     private static string DefaultObjective(DayManager dm)
     {
+        // 遊び方の説明（TutorialGuide）が出ている間は、そのカードの目標を出す
+        if (TutorialGuide.Objective != null) return TutorialGuide.Objective;
+
         var request = DailyRequestManager.Instance;
         if (request != null && request.Kind != DailyRequestManager.RequestKind.None && !request.IsDone)
             return request.StatusText;

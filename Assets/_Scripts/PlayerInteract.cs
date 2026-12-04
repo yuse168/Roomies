@@ -99,7 +99,7 @@ public class PlayerInteract : NetworkBehaviour
     {
         if (!IsOwner) return;
 
-        if (EscMenuUI.IsOpen || CharacterCloset.IsOpen || RoomComputerUI.IsOpen)
+        if (EscMenuUI.IsOpen || CharacterCloset.IsOpen || RoomComputerUI.IsOpen || GameInputBlock.Interact)
         {
             SetInteractVisible(false);
             return;

@@ -1,5 +1,26 @@
 # PROGRESS.md
 
+## 2026/12/04｜導入コミック（仮の絵で流れ）と遊び方の説明（依頼の (b)）
+
+- **Unity エディタが起動していなかった**（Unity のプロセスなし。最後のコンパイルは 11/26、ログは 11/30）。決まりどおり batchmode は使わず、
+  エディタも勝手に起動していない。今回はコードと配置ツールまで。コンパイルは、Unity が作った csproj を写して新しいファイルを足し、dotnet build で確かめた（エラー 0、警告は前からある 16 件だけ）。
+  シーンへの配置（配置ツールの実行）・Play での確認・.meta はまだ
+- 導入コミック：
+  - `IntroComicSync`（GameRoom に 1 つ、NetworkObject）：何コマ目かをホストが配る。進める・とばすのはホストだけ。途中から入った人も今のコマから。
+    コミックの間は DayManager の時間を止める（`IntroComicSync.HoldsClock`）。タイトルの「あそぶ」（はじめから）で入ったときだけ出す
+    （`IntroComicSync.RequestOnNextGame`。続きから・やり直し・確かめる道具で直接入ったときは出さない）
+  - `IntroComicUI`（GameRoomUI）：コマがパッと出る→吹き出し・効果の文字がはじける→ページを左へたたんでめくる。クリック・スペース・Enter・E で次へ（出きっていなければ先に出しきる）。右下にスキップ（ホストだけ）
+  - 配置ツール `Roomies/Story/Build Intro Comic`（台本からページ・コマ・吹き出しを組んで GameRoomUI に置く。絵が `Assets/_Art/Comic/<コマID>.png` にあれば貼り、無ければ仮の絵）・
+    `Roomies/Story/Place Intro Comic Sync`（GameRoom）。コミック用の小さな絵（紙・網点・枠・吹き出し）と文字の材質は `RoomiesComicArt` が計算で作る
+  - 台本に仮の絵の説明（`art:`）を足した。台本を読む `IntroComicScript`（EditMode テスト 2 件。dotnet で同じ読み込みを走らせて 6 ページ・16 コマ・警告 0 を確かめた。Unity のテストは未実行）
+- 遊び方の説明：`TutorialGuide`（GameRoomUI。自分の画面だけ）。はじめて遊ぶ人に 7 枚のカードを順に（歩く → 共同口座 → 家賃 → 朝と夜 → 見て E → 稼ぐ → 夜になったら PC と寝ること）。
+  言うことをすると次へ・読むだけのカードは数秒で次へ。説明している HUD（時計・口座・家賃の行）を光る枠で囲む。左下の「いまの目標」にもカードの目標を出す（`HudThemer` が `TutorialGuide.Objective` を見る）。
+  H でとじる。終えたら PlayerPrefs（Roomies.TutorialDone）に覚える。`Roomies/Tutorial/Reset Done Flag` でもう一度出せる。配置ツール `Roomies/Tutorial/Build Tutorial UI`。文中のキーはキー設定に合わせて置きかえる
+- 効果音：`comic/page`・`panel`・`pop`、貧乏神ずもう用の `sumo/*` 7 つ（`ArtSource/Story/Audio/make_story_sfx.py`。耳では聞いていない）
+- ほかの人のファイルに足した所：`PlayerMovement`（演出の間は止める `GameInputBlock.Movement`・押されたときの勢い `ApplyKnockback`・`knockbackDecay`）、
+  `PlayerInteract`（`GameInputBlock.Interact`）、`DayManager`（コミックの間は時間を止める 1 行）、`MainMenuManager`（はじめからで `RequestOnNextGame`）、`HudThemer`（目標の 2 行）
+- 未確認：Unity でのコンパイル・配置ツールの実行・Play・2 人での確認・音
+
 ## 2026/12/04｜導入コミックの台本・絵の依頼書・貧乏神ずもうのルール案（依頼の (a)）
 
 - 依頼（ゆせさん 12/4 18:53）：仮の見た目の仕上げ・遊び方の説明・スタート後のアメコミ風の導入・ゲームオーバー後の押し相撲。順に (a)〜(e) で進める。今回は (a) だけ

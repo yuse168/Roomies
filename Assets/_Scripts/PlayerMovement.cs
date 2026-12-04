@@ -96,7 +96,12 @@ public class PlayerMovement : NetworkBehaviour
     private Vector2 moveInput;
     private Vector2 lookInput;
     private Vector3 horizontalVelocity;
+    private Vector3 knockbackVelocity;    // 押されたときの勢い（貧乏神ずもう）
     private float verticalVelocity;
+
+    [Header("押されたとき（貧乏神ずもう）")]
+    [Tooltip("押されたときの横の勢いが、1 秒にどれだけ弱まるか（m/s）")]
+    [SerializeField, Min(1f)] private float knockbackDecay = 14f;
     private float xRotation;
     private bool isCrouching;
     private readonly Collider[] stanceOverlapBuffer = new Collider[16];
@@ -205,7 +210,7 @@ public class PlayerMovement : NetworkBehaviour
     {
         if (!IsOwner || controller == null) return;
 
-        if (EscMenuUI.IsOpen || CharacterCloset.IsOpen || RoomComputerUI.IsOpen)
+        if (EscMenuUI.IsOpen || CharacterCloset.IsOpen || RoomComputerUI.IsOpen || GameInputBlock.Movement)
         {
             CancelEmoteWheel();
             moveInput = Vector2.zero;
@@ -351,9 +356,23 @@ public class PlayerMovement : NetworkBehaviour
     public void ResetMotion()
     {
         horizontalVelocity = Vector3.zero;
+        knockbackVelocity = Vector3.zero;
         verticalVelocity = -2f;
         lastJumpPressedTime = float.NegativeInfinity;
         lastGroundedTime = float.NegativeInfinity;
+    }
+
+    /// <summary>
+    /// 押されて飛ばされる（貧乏神ずもう。自分のキャラだけで動かす）。
+    /// 横の勢いは歩きと別に持ち、<see cref="knockbackDecay"/> の速さで弱まる。上向きは小さく跳ねる。
+    /// </summary>
+    public void ApplyKnockback(Vector3 velocity)
+    {
+        if (!IsOwner) return;
+        if (isEmoting) StopEmoteRpc();
+        knockbackVelocity = Vector3.ProjectOnPlane(velocity, Vector3.up);
+        verticalVelocity = Mathf.Max(verticalVelocity, velocity.y);
+        landingDip = Mathf.Max(landingDip, .03f);
     }
 
     public void ApplyMiningImpact(Vector3 impulse)
@@ -447,7 +466,9 @@ public class PlayerMovement : NetworkBehaviour
         }
 
         verticalVelocity += gravity * Time.deltaTime;
-        controller.Move((horizontalVelocity + Vector3.up * verticalVelocity) * Time.deltaTime);
+        controller.Move((horizontalVelocity + knockbackVelocity + Vector3.up * verticalVelocity) * Time.deltaTime);
+        // 押されたときの勢い（貧乏神ずもう）。歩く速さとは別に持ち、だんだん弱める
+        knockbackVelocity = Vector3.MoveTowards(knockbackVelocity, Vector3.zero, knockbackDecay * Time.deltaTime);
         UpdateFootsteps(grounded);
         wasGrounded = grounded;
     }
