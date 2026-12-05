@@ -165,12 +165,59 @@
   新しいゲームは `CasinoGame` を継ぐ（`PlayerInteract` は、見ている物の親にこの型があれば、案内・E・R・ホイールを渡すだけ）。
   鍵は `CasinoAccess`（GameRoom に 1 つ。値段は `GameBalance`、買った数と挿した数はセーブに残る）。
   建物の箱のうち、模様のいらない物（腰の板・足元の石・壁の布・光る板）は `Swatch("色")` でアトラスの色見本を使う（町の素材を増やさない。建物のマテリアルは 10 個）。
-  ブラックジャックの画面は、プレハブの `Anchor_Display`（`BlackjackTable.EditorBuildUI()` が置く。実行時には作らない）。
+  ブラックジャック：カード・チップ・点数の札は台の上の実物（`BlackjackTableView` が動かす。`Pivot_Card_〇`・`Pivot_Chips_〇`・`Anchor_Score_〇`。置くのは `RoomiesCasinoBuilder.BlackjackCards.cs`）。
+  カードの並びは `BlackjackTable` が NetworkVariable で全員に配る。上のモニター `Anchor_Display` は賭け金と結果だけの補助（`BlackjackTable.EditorBuildUI()` が置く。実行時には作らない）。
+  ハイ＆ロー：カードとチップも台の上の実物（`HiLoTableView` が動かす。`Pivot_Card_〇`・`Pivot_Chips_〇`・`Anchor_Deck`・`Anchor_Row`・`Anchor_Tray`。置くのは `RoomiesCasinoBuilder.HiLoCards.cs`。
+  トランプの絵とマテリアルはブラックジャックと同じ物）。カードの並びは `HiLoTable` が全員に配る。立て札 `Anchor_Odds` は上と下の倍率だけの補助。コマ送りの確認は `Roomies/Casino/Demo/Capture HiLo Frames`。
+  スロット：画面の部品は `Anchor_Screen` の Canvas の中、筐体のランプは `Anchor_Lamps`（置くのは `RoomiesCasinoBuilder.SlotScreen.cs`）。演出は `SlotScreen`（見た目と音だけ）、
+  当たり外れと配当は `SlotMachine`。演出の長さ（リーチ・当たり）は `SlotMachine`・`SlotScreen` のインスペクターにあり、サーバーも同じ長さだけ次の回を待つ。
+  スロットの画面の絵とトランプの絵は `ArtSource/Casino/Screen/make_casino_screen_art.py` が作る（`codex/` に絵を置くと差し替わる。説明は同じフォルダの README.md）。
+  トランプの絵は 4096×2048 に 11 列 × 5 段（番号 = スート × 13 + 数字 − 1、52 が裏面、53 がチップの模様）。札の角は、絵ではなく板の形で丸く切る（`RoomiesCasinoArt.Cards.cs` の `CardCorner`）。
+  飾りのチップは `lp.ChipStack`（1 枚ずつ積む）、動くチップの上の面は `Art.ChipTop`（トランプと同じマテリアル）。大きい円（台・受け皿・盤）は、辺の数を多めに指定する（16 以上は自動では増えない）。
+  動きの確認は Play Mode で `Roomies/Casino/Demo/Capture Slot Frames`・`Capture Blackjack Frames`（コマ送りの写真を `Temp/RoomiesCasino/frames/` に書く）。
   音は `Assets/Resources/Audio/casino/`（計算で作る。`ArtSource/Casino/Audio/make_casino_sfx.py`）。
+  形の決まり（2026/11/24）：カジノの小物・ギミックは、角ばった箱のままにしない。丸みは形を作る道具（`RoomiesCasinoArt.Lp`）がまとめて付ける
+  （箱の角は短い辺の 22%・上限 2.5cm、丸い物は辺の数を倍、天板や座面は上の角を丸める）。椅子やソファのようなやわらかい物は `lp.Loft`・`lp.Cushion` でふくらみと絞りを付ける。
+  伸ばして使う箱や、角のままにしたい物だけ `lp.Sharp = true`。
+  外観の飾り（丸い塔・ひさし・アーチ・段々の冠・電球の列）は `RoomiesCasinoArt.Facade.cs`。レンガや塗り壁にしたい形は、置いたあとで町の素材に替える（`PropMat`）。
+  NPC の会話：吹き出しは `NpcSpeechBubble`（プレハブの `Anchor_Bubble`。サーバーがせりふを決めて全員に出す）。店の人は `CasinoClerk`（せりふはインスペクターの `smallTalk`）、
+  警察は `PoliceTalk` と `SmugglingPolicePatrol` の「声かけ」（配置ツール `Roomies/NPC/Build Police Talk`）。確認は Play Mode で `Roomies/Casino/Demo/NPC Talk Check`。
   `2 Build Gimmick Prefabs` を実行したら、続けて `3 Place In Open Scene` も実行する（階ごとの出し入れの参照をつなぎ直すため）。
   通し確認は Play Mode で `Town/Walk - Enter GameRoom As Host` → `Roomies/Casino/Check (Play Mode)`。
   2 人での確認は `RoomiesCasinoNetTest.cs`（Multiplayer Play Mode の Player 2 を `Roomies/Casino/Net Test/Activate Player 2` で起こし、
   `Temp/RoomiesCasino/net/run.flag` を置いて Play Mode に入る。その間だけ同じ PC の中でつなぐ。結果は同じフォルダの `host.txt`・`client.txt`。ふだんは何もしない）
+
+- コンビニ（2026/11/24。CORNER STORE。平屋の、中に入れる店） … `Roomies/Store/1 Build Building`（建物。町のプレハブの「Town store」。`RoomiesTownRebuild.Store.cs`）・
+  `2 Build Gimmick Prefabs`（`Assets/_Prefabs/Store/` の `StoreShop`・`StoreDoor`・`StoreClerk`。`RoomiesCasinoBuilder.Store.cs`）・`3 Place In Open Scene`（2 のあとに実行）。
+  形と色は `RoomiesCasinoArt.Store.cs`（カジノと同じ道具・アトラス・マテリアル。店の色はさんご色・クリーム・墨色。実在の店の色・ロゴはまねしない）。
+  絵は `ArtSource/Store/`（Codex の 24 枚。説明は同じフォルダの README.md）。ポスター 2 枚だけは専用のテクスチャとマテリアル（`Assets/_Art/Store/store_posters.png`・`Assets/_Materials/Store/store_posters.mat`）。
+  前の店（2 階建ての箱）は、町の作り直しの表から外した（`RoomiesTownRebuild.StoreBuiltSeparately`）。シーンの Demo/pCube1 は表示だけ切っている。
+  買える物は「食材 1 回分」だけ（`StoreShop`）。値段と決まりは冷蔵庫の前で補充するときと同じ（`NightFridge.StockCost`・`CurrentStockBlock`・`ServerStockBought`）。
+  店の側には値段を持たない。棚を見て E でカゴへ（R で戻す）→ レジで E（お会計・支払う・袋を受け取る）。カゴと段階はサーバーが決めて全員に配り、動きは RPC。
+  自動ドアは `StoreAutoDoor`（サーバーが人の位置だけを見て開け閉めを決める。とびらに当たり判定はない）。店の人は `CasinoClerk`（鍵を売らない設定）と、
+  レジの `StoreShop.clerkBubble` が同じ吹き出しで話す。棚にたくさん並ぶ商品は、形を作る道具の軽い形（`lp.Lite`）で作る。店の中の物は影を落とさない。
+  音は `Assets/Resources/Audio/store/`（`ArtSource/Store/Audio/make_store_sfx.py`）。通し確認は Play Mode で `Town/Walk - Enter GameRoom As Host` → `Roomies/Store/Check (Play Mode)`
+  レジ打ちのバイト（2026/11/24）：朝だけ。`StoreShop.Job.cs`（StoreShop を partial にして、同じレジを店員の側から使う）。タイムカード `Pick_TimeCard` で始め、R で終える。
+  お客さんは NPC だけ（`Pivot_Customer`）。バイト代の数字は `GameBalance` の storeJob〇〇、理由は `SharedMoneyReason.StoreWage`。お客さん用の値段は `StoreShop.kindPrices`（プレイヤーの買い物には使わない）。
+  確認は `Roomies/Store/Job Check (Play Mode)`
+
+- 部屋の PC（2026/11/25） … `Roomies/PC/1 Build Prefab`・`2 Place In Open Scene`・`3 Build Desktop UI`（`RoomiesPcBuilder.cs`）。
+  机の見た目は部屋の背景（Build Room の PC desk）。触る所はプレハブ `Assets/_Prefabs/Room/RoomComputer.prefab`（`RoomComputer`、HomeAppliance）。
+  画面は GameRoomUI の `RoomComputerUI`（`GameUIRefs.ComputerUI`）。開いている間は `RoomComputerUI.IsOpen` で、その人の移動・操作・Esc メニュー・P キーが止まる。
+  家具ショップのアプリは前からの注文（`DayManager.BuyFurnitureServerRpc`）を使い、結果は `DayManager.FurniturePurchaseResult` で受け取る。
+  P キーのショップと O キーの効果の一覧は 11/25 に消した（`FurnitureEditController` はカタログを持つだけ）。効果の一覧は「家具の効果」アプリ。
+  机のモニターの待ち受け・壁紙・アイコン・起動のしるしは Codex の絵（`ArtSource/Room/pc/make_pc_art.py` で取り込む）。
+  家具ショップのカードと家具の効果の行の絵（家具 12 種）は `ArtSource/Room/pc/make_furniture_art.py` で取り込む（家具の id で引く。絵が無い家具は色の板と頭の字）。
+  株のニュースは `GameBalance.stockNewsShowSteps` 回の値動きまで出す。
+  株トレードは `StockMarket`（GameRoom に 1 つ。値段はホストが決めて配る。調整値と銘柄は `GameBalance` の stock〇〇。町の出来事との連動は `ServerNudge`）。
+  確認は `Roomies/PC/Check (Play Mode)`
+
+- 導入コミック・遊び方の説明・仕上げ・貧乏神ずもう（2026/12/04。**Unity 未起動のまま書いたので、配置ツールはまだ実行していない**）
+  … 導入コミック `Roomies/Story/Build Intro Comic`（GameRoomUI の `IntroComicUI`。台本は `Assets/_Story/IntroComic.txt`、絵は `Assets/_Art/Comic/<コマID>.png`、
+  依頼書は `Docs/comic_art_brief.md`）・`Place Intro Comic Sync`（GameRoom の `IntroComicSync`。ホストが進める）。
+  遊び方 `Roomies/Tutorial/Build Tutorial UI`（GameRoomUI の `TutorialGuide`）。仕上げ `Roomies/Finish/1〜4`（クローゼット・紙袋・ブレーカー・配達所。`RoomiesFinishBuilder`）。
+  貧乏神ずもう `Roomies/Sumo/Build Stage In Open Scene`（GameRoom の `Roomies_BinbouSumo`）・`Build Sumo UI`（GameRoomUI の `BinbouSumoUI`）。ルールの数字は `GameBalance` の sumo〇〇。
+  演出の間に操作を止めるのは `GameInputBlock`（PlayerMovement・PlayerInteract が見る）
 
 組み立てのコードは各クラスの `EditorBuildUI()` に `#if UNITY_EDITOR` で残してある。
 実行中は動かないので、置き直したいときだけ配置ツールから呼ぶ。

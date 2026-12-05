@@ -379,11 +379,14 @@ public class HudThemer : MonoBehaviour
     /// </summary>
     private static string DefaultObjective(DayManager dm)
     {
+        // 遊び方の説明（TutorialGuide）が出ている間は、そのカードの目標を出す
+        if (TutorialGuide.Objective != null) return TutorialGuide.Objective;
+
         var request = DailyRequestManager.Instance;
         if (request != null && request.Kind != DailyRequestManager.RequestKind.None && !request.IsDone)
             return request.StatusText;
 
-        return dm.IsNight ? "家具を買って、夜の街を楽しもう" : "荷物をトラックに積もう（朝の終わりに発車）";
+        return dm.IsNight ? "部屋の PC で家具を買って、夜の街を楽しもう" : "荷物をトラックに積もう（朝の終わりに発車）";
     }
 
     private void UpdateMoney(DayManager dm)

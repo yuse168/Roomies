@@ -63,7 +63,7 @@ internal static partial class RoomiesCasinoArt
         var p = new List<Vector2>();
         float hw = BjWidth / 2 - inset, back = BjBackZ + inset, arcZ = -.3f, rz = BjFrontZ - inset - arcZ;
         p.Add(new Vector2(hw, back));
-        const int n = 10;
+        const int n = 24;
         for (int i = 0; i <= n; i++) { float a = Mathf.PI * i / n; p.Add(new Vector2(Mathf.Cos(a) * hw, arcZ + Mathf.Sin(a) * rz)); }
         p.Add(new Vector2(-hw, back));
         return p.ToArray();
@@ -93,7 +93,7 @@ internal static partial class RoomiesCasinoArt
         lp.Box(new Vector3(.74f, BjTop + .01f, -.5f), new Vector3(.96f, BjTop + .1f, -.48f), "card");
         lp.Box(new Vector3(-.98f, BjTop + .008f, -.8f), new Vector3(-.76f, BjTop + .1f, -.56f), "red_dark");
         foreach (var (x, z, n, c) in new[] { (-.55f, .42f, 5, "chip_red"), (.3f, .56f, 7, "chip_blue"), (.78f, .3f, 4, "chip_green") })
-            lp.Cyl(new Vector3(x, BjTop + .009f, z), .045f, n * .012f, 8, c, false, "chip_white");
+            lp.ChipStack(new Vector3(x, BjTop + .009f, z), .045f, n, c);
     });
 
     // ================================================================ ルーレットの台（遊ぶ人の側が +Z。遊ぶ人から見て左が +X）
@@ -125,7 +125,7 @@ internal static partial class RoomiesCasinoArt
                  new Vector3(RlLayoutX0 - RlLayoutW, y, RlLayoutZ0), new Vector3(RlLayoutX0, y, RlLayoutZ0), r, Vector3.up);
         // 盤の受け皿（回らない外側）
         lp.Push(new Vector3(RlWheelCenter.x, RlTop, RlWheelCenter.z));
-        lp.Lathe(new[] { (.5f, 0f), (.5f, .07f), (.45f, .07f), (.43f, .02f) }, 16, b => b == 2 ? "wood_dark" : "wood", 0, false);
+        lp.Lathe(new[] { (.5f, 0f), (.5f, .07f), (.45f, .07f), (.43f, .02f) }, 40, b => b == 2 ? "wood_dark" : "wood", 0, false);
         lp.Pop();
         // 立て札（盤の奥）
         lp.Box(new Vector3(RlWheelCenter.x - .04f, RlTop, -.72f), new Vector3(RlWheelCenter.x + .04f, 1.42f, -.64f), "gold_dark");
@@ -135,13 +135,13 @@ internal static partial class RoomiesCasinoArt
     /// <summary>回る盤（真上から見た絵を貼った円盤と、真ん中のつまみ）。原点は盤の中心。</summary>
     internal static Mesh RouletteWheel() => Build("roulette_wheel", lp =>
     {
-        var disc = Ellipse(RlWheelRadius, RlWheelRadius, 24);
+        var disc = Ellipse(RlWheelRadius, RlWheelRadius, 48);     // 大きい円は、辺の数を多く（角が見えないように）
         lp.Prism(disc, -.02f, 0, "wood_dark");
         // 絵は「上が +Z（0 のマス）、右が +X」。TopImage は「絵の上が -Z、左が +X」なので、半回転して貼る
         lp.Push(Vector3.zero, new Vector3(0, 180, 0));
         lp.TopImage(disc, .001f, ImageRect(Img.Wheel), new Rect(-RlWheelRadius, -RlWheelRadius, RlWheelRadius * 2, RlWheelRadius * 2));
         lp.Pop();
-        lp.Lathe(new[] { (.09f, 0f), (.07f, .05f), (.025f, .07f), (.025f, .13f), (.045f, .15f), (0f, .17f) }, 8, "gold", 0, false);
+        lp.Lathe(new[] { (.09f, 0f), (.07f, .05f), (.025f, .07f), (.025f, .13f), (.045f, .15f), (0f, .17f) }, 16, "gold", 0, false);
         for (int i = 0; i < 4; i++)
         {
             lp.Push(Vector3.zero, new Vector3(0, i * 90, 0));
@@ -239,11 +239,14 @@ internal static partial class RoomiesCasinoArt
     });
 
     // ================================================================ 店の人（Bob とは別のキャラ。丸い体・短い手・単純な目）
-    internal static Mesh Clerk() => Build("clerk", lp =>
+    internal static Mesh Clerk() => Clerk("clerk", "purple_dark", "felt", "felt_dark");
+
+    /// <summary>店の人（制服の色と、ひさしの色を変えられる。key は形の名前）。カジノは Clerk()、コンビニは制服をさんご色にした物。</summary>
+    internal static Mesh Clerk(string key, string vest, string visor, string visorDark) => Build(key, lp =>
     {
         // 体：下からズボン・ベスト・顔
         lp.Lathe(new[] { (.22f, 0f), (.36f, .08f), (.44f, .38f), (.45f, .72f), (.42f, 1.0f), (.34f, 1.24f), (.2f, 1.4f), (0f, 1.46f) }, 10,
-            b => b == 0 ? "ink" : b <= 2 ? "purple_dark" : "teal_pale", Mathf.PI / 10, false, true);
+            b => b == 0 ? "ink" : b <= 2 ? vest : "teal_pale", Mathf.PI / 10, false, true);
         // シャツの前とボタン、蝶ネクタイ
         lp.Box(new Vector3(-.1f, .42f, .4f), new Vector3(.1f, .78f, .455f), "white");
         foreach (float y in new[] { .5f, .62f }) lp.Box(new Vector3(-.02f, y, .455f), new Vector3(.02f, y + .04f, .47f), "gold");
@@ -261,9 +264,9 @@ internal static partial class RoomiesCasinoArt
             lp.Box(new Vector3(x * 1.75f - .035f, 1.0f, .37f), new Vector3(x * 1.75f + .035f, 1.04f, .4f), "pink_pale");
         }
         // 緑のひさし（サンバイザー）
-        lp.Lathe(new[] { (.37f, 1.3f), (.37f, 1.36f), (.3f, 1.4f) }, 10, "felt", Mathf.PI / 10, true);
+        lp.Lathe(new[] { (.37f, 1.3f), (.37f, 1.36f), (.3f, 1.4f) }, 10, visor, Mathf.PI / 10, true);
         lp.Push(new Vector3(0, 1.3f, .2f), new Vector3(12, 0, 0));
-        lp.Prism(Offset(Ellipse(.36f, .26f, 8), new Vector2(0, .16f)), 0, .03f, "felt_dark", "felt", true);
+        lp.Prism(Offset(Ellipse(.36f, .26f, 8), new Vector2(0, .16f)), 0, .03f, visorDark, visor, true);
         lp.Pop();
         // 短い手
         foreach (float s in new[] { -1f, 1f })

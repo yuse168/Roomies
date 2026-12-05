@@ -82,7 +82,7 @@ internal static partial class RoomiesCasinoBuilder
         var access = CasinoAccess.Instance;
         var ev = Object.FindAnyObjectByType<CasinoElevator>();
         var vis = Object.FindAnyObjectByType<CasinoFloorVisibility>();
-        var clerks = Object.FindObjectsByType<CasinoClerk>().OrderBy(c => c.SellsFloor).ToArray();
+        var clerks = Object.FindObjectsByType<CasinoClerk>().Where(c => c.SellsFloor >= 2).OrderBy(c => c.SellsFloor).ToArray();
         Expect(money != null && access != null && ev != null && vis != null && clerks.Length == 2,
             $"scene has money {money != null}, access {access != null}, elevator {ev != null}, visibility {vis != null}, clerks {clerks.Length}");
         if (money == null || access == null || ev == null || clerks.Length < 2) { Finish(cc, home, runner); yield break; }
@@ -217,6 +217,7 @@ internal static partial class RoomiesCasinoBuilder
         yield return CheckRates(cc, money, vis);
         yield return CheckRoulette(cc, money);
         yield return CheckHiLoAndChinchiro(cc, money);
+        yield return CheckTableLooks(cc, money);
         CheckDailyRequestCountsOnlyWinnings(money);
 
         Finish(cc, home, runner);
@@ -375,6 +376,103 @@ internal static partial class RoomiesCasinoBuilder
         return hit.collider.GetComponentInParent<RouletteSpot>() == table.SpotAt(spot) && hit.collider.GetComponentInParent<CasinoGame>() == table;
     }
 
+    /// <summary>台の上の実物（ブラックジャックのカード・チップ・点数の札）と、スロットの画面の演出が、決まりどおりに出るか。</summary>
+    static IEnumerator CheckTableLooks(CharacterController cc, SharedMoneyManager money)
+    {
+        var earning = cc.GetComponentInParent<PlayerEarning>();
+        ulong me = cc.GetComponentInParent<Unity.Netcode.NetworkObject>().OwnerClientId;
+        var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+
+        // ---- ブラックジャック（1 階）：配ると、台の上にカードが 2 枚ずつ並ぶ。親の 2 枚目は伏せ札
+        var bj = Object.FindObjectsByType<BlackjackTable>().OrderBy(b => b.transform.position.y).First();
+        var view = bj.GetComponent<BlackjackTableView>();
+        Expect(view != null, "blackjack: the table has its card view");
+        if (view != null)
+        {
+            yield return WaitIdle(bj);
+            yield return new WaitForSeconds(.6f);
+            Vector3 stand = bj.transform.position + bj.transform.forward * 1.5f; stand.y = RoomiesTownRebuild.KFloorY(1);
+            Teleport(cc, stand);
+            yield return new WaitForSeconds(.4f);
+            int Cards(string prefix) => bj.transform.Cast<Transform>().Count(t => t.name.StartsWith("Pivot_Card_" + prefix) && t.gameObject.activeSelf);
+            Expect(Cards("P") == 0 && Cards("D") == 0, "blackjack: no cards on the table while idle");
+            int before = money.CurrentMoney;
+            bj.Interact(earning);
+            float t = 0; while (t < 4f && (view.IsBusy || view.LandedPlayer.Length < 2)) { yield return new WaitForSeconds(.1f); t += .1f; }
+            yield return new WaitForSeconds(.2f);
+            bool natural = bj.IsIdle || !bj.CanLocalPlayerStand(me);
+            Expect(Cards("P") >= 2 && Cards("D") >= 2, $"blackjack: cards are on the table after the deal (player {Cards("P")}, dealer {Cards("D")})");
+            Expect(view.LandedPlayer.Length >= 2 && !view.LandedPlayer.Contains(BlackjackTableView.Hidden), $"blackjack: the player's cards are face up ('{view.LandedPlayer}')");
+            if (!natural)
+                Expect(view.LandedDealer.Length == 2 && view.LandedDealer[1] == BlackjackTableView.Hidden && view.LandedDealer[0] != BlackjackTableView.Hidden,
+                    $"blackjack: the dealer's second card is face down ('{view.LandedDealer}')");
+            var betStack = bj.transform.Find("Pivot_Chips_Bet");
+            // 配った時点で 21（その場で結果が出る回）は、チップがもう動いたあとなので見ない
+            if (!natural) Expect(betStack != null && betStack.gameObject.activeSelf, "blackjack: the bet chips are on the table");
+            var score = bj.transform.Find("Anchor_Score_Player");
+            var scoreText = score != null ? score.GetComponentInChildren<TMPro.TMP_Text>(true) : null;
+            int total = BlackjackTableView.HandValue(view.LandedPlayer, out _);
+            Expect(score != null && score.gameObject.activeSelf && scoreText != null && (scoreText.text == total.ToString() || scoreText.text == "BJ"),
+                $"blackjack: the score plate shows the player's total ({(scoreText != null ? scoreText.text : "?")} for {total})");
+            if (bj.CanLocalPlayerStand(me)) bj.Stand();
+            // 親の番：伏せ札がめくられ、結果が出るまで操作できない
+            // めくっている間、毎フレーム見る：伏せ札の表が上を向いているのに、点数の札がまだ「?」のままのフレームが無いこと
+            var hole = bj.transform.Find("Pivot_Card_D2");
+            int mismatched = 0, frames = 0;
+            t = 0;
+            while (t < 6f && view.LandedDealer.Contains(BlackjackTableView.Hidden))
+            {
+                yield return null;
+                t += Time.deltaTime; frames++;
+                bool faceUp = hole != null && Vector3.Dot(hole.up, Vector3.up) > .1f;
+                if (faceUp && view.LandedDealer.Contains(BlackjackTableView.Hidden)) mismatched++;
+            }
+            if (!natural) Expect(mismatched == 0, $"blackjack: the score plate changes as soon as the hidden card shows its face ({mismatched} of {frames} frames out of step)");
+            Expect(!view.LandedDealer.Contains(BlackjackTableView.Hidden) && view.LandedDealer.Length >= 2, $"blackjack: the dealer's hidden card is turned over ('{view.LandedDealer}')");
+            // 親が引き終わったあとの点で比べる（めくった直後は、まだ引く前のことがある）。片付く前の、最後の並びを覚えておく
+            string dealerFinal = view.LandedDealer;
+            t = 0;
+            while (t < 12f && !bj.IsIdle)
+            {
+                if (view.LandedDealer.Length >= dealerFinal.Length && !view.IsBusy) dealerFinal = view.LandedDealer;
+                yield return new WaitForSeconds(.05f); t += .05f;
+            }
+            int dealerTotal = BlackjackTableView.HandValue(dealerFinal, out _);
+            yield return new WaitForSeconds(.8f);
+            int diff = money.CurrentMoney - before;
+            int bet = bj.BetAmounts[0];
+            bool consistent = total > 21 ? diff == -bet
+                : dealerTotal > 21 || total > dealerTotal ? diff > 0
+                : total == dealerTotal ? diff == 0 : diff == -bet;
+            Expect(consistent, $"blackjack: the money matches the cards on the table (player {total}, dealer {dealerTotal}, money {diff:+0;-0;0})");
+            Expect(bj.IsIdle && Cards("P") == 0 && Cards("D") == 0, "blackjack: the cards are cleared after the round");
+        }
+
+        // ---- スロット（1 階）：画面の部品がそろっていて、回している間はリールの絵が動く
+        var slot = Object.FindObjectsByType<SlotMachine>().OrderBy(s => s.GetComponentInChildren<Canvas>(true).transform.position.y).First();
+        var screen = slot.GetComponent<SlotScreen>();
+        Expect(screen != null, "slot: the cabinet has its screen component");
+        if (screen != null)
+        {
+            Vector3 front = slot.transform.position + slot.transform.forward * 1.3f; front.y = RoomiesTownRebuild.KFloorY(1);
+            Teleport(cc, front);
+            var spinning = (Unity.Netcode.NetworkVariable<bool>)typeof(SlotMachine).GetField("isSpinning", flags).GetValue(slot);
+            float t = 0; while (t < 8f && spinning.Value) { yield return new WaitForSeconds(.1f); t += .1f; }
+            var cell = slot.GetComponentsInChildren<UnityEngine.UI.Image>(true).First(i => i.name == "Cell_2" && i.transform.parent.name == "Reel_1");
+            float y0 = cell.rectTransform.anchoredPosition.y;
+            int m0 = money.CurrentMoney;
+            slot.Interact(earning);
+            yield return new WaitForSeconds(.35f);
+            Expect(spinning.Value && Mathf.Abs(cell.rectTransform.anchoredPosition.y - y0) > .5f || !Mathf.Approximately(cell.rectTransform.anchoredPosition.y, y0),
+                "slot: the reels move while spinning");
+            t = 0; while (t < 10f && spinning.Value) { yield return new WaitForSeconds(.1f); t += .1f; }
+            Expect(!spinning.Value && Mathf.Abs(cell.rectTransform.anchoredPosition.y) < .5f, $"slot: the reels stop on the line (offset {cell.rectTransform.anchoredPosition.y:F1})");
+            var lamps = slot.transform.Find("Anchor_Lamps");
+            Expect(lamps != null && lamps.GetComponentsInChildren<Light>(true).Length == 1, "slot: the cabinet has its lamps");
+            Expect(money.CurrentMoney >= m0 - 10, $"slot: one spin costs the bet at most (money {m0} -> {money.CurrentMoney})");
+        }
+    }
+
     static IEnumerator CheckRoulette(CharacterController cc, SharedMoneyManager money)
     {
         var earning = cc.GetComponentInParent<PlayerEarning>();
@@ -477,7 +575,9 @@ internal static partial class RoomiesCasinoBuilder
             yield return new WaitForSeconds(.4f);
             Expect(LooksAtGame(cc, hilo, hilo.transform.position + Vector3.up * .9f, out var col), "hi-lo table can be looked at from the player side");
             Expect(hilo.IsIdle && hilo.GetLabel(col, me).Contains("100"), "hi-lo: idle label shows the 100 bet");
-            bool wonOnce = false, lostOnce = false;
+            var hview = hilo.View;
+            Expect(hview != null && hview.VisibleCards == 0 && !hview.BetShown, "hi-lo: the table top is empty while idle (no cards, no chips)");
+            bool wonOnce = false, lostOnce = false, cardsChecked = false, payoutChecked = false, lossChipsChecked = false;
             for (int round = 0; round < 12 && !(wonOnce && lostOnce); round++)
             {
                 float t0 = 0; while (!hilo.IsIdle && t0 < 6f) { yield return new WaitForSeconds(.1f); t0 += .1f; }
@@ -485,12 +585,31 @@ internal static partial class RoomiesCasinoBuilder
                 hilo.Interact(col, earning);
                 yield return new WaitForSeconds(.4f);
                 if (round == 0) Expect(money.CurrentMoney == start - 100 && hilo.IsGuessing(me) && hilo.Pot == 100, $"hi-lo: start costs 100 (money {start} -> {money.CurrentMoney}), card {hilo.Card}");
+                if (hview != null && !cardsChecked)
+                {
+                    // 1 枚目が、山から滑ってきて表向きに置かれる。賭け金のチップも置かれる
+                    float tw = 0; while (hview.IsBusy && tw < 3f) { yield return null; tw += Time.deltaTime; }
+                    string first = BlackjackTableView.Encode(hilo.Card, 0).ToString();
+                    Expect(hview.VisibleCards == 1 && hview.Landed.Length == 1 && (hview.Landed[0] - 'A') / 4 + 1 == hilo.Card && hilo.CardsOnTable == hview.Landed,
+                        $"hi-lo: the first card lies face up on the table and matches the server (card {hilo.Card}, on table '{hview.Landed}', server '{hilo.CardsOnTable}')");
+                    Expect(hview.BetShown, "hi-lo: bet chips are on the table");
+                }
                 // 1 回目は当たりやすい向き、外れを見るまでは当たりにくい向きも試す
                 int card = hilo.Card;
                 bool high = wonOnce ? card > 7 : card <= 7;
                 float mult = HiLoRules.Multiplier(card, high, hilo.StepReturnRate);
                 if (high) hilo.Interact(col, earning); else hilo.Secondary(col, earning);
-                yield return new WaitForSeconds(1.9f);
+                if (hview != null && !cardsChecked)
+                {
+                    // 次のカードは、裏のまま滑ってきて、ひと呼吸おいてめくれる。めくれるまで、台の上の表の札は 1 枚のまま
+                    yield return new WaitForSeconds(.25f);
+                    Expect(hview.VisibleCards == 2 && hview.Landed.Length == 1, $"hi-lo: the next card slides in face down first (cards on table {hview.VisibleCards}, face up {hview.Landed.Length})");
+                    float tw = 0; while (hview.Landed.Length < 2 && tw < 3f) { yield return null; tw += Time.deltaTime; }
+                    Expect(hview.Landed.Length == 2 && (hview.Landed[1] - 'A') / 4 + 1 == hilo.Card, $"hi-lo: the next card is turned face up and matches the server (card {hilo.Card}, on table '{hview.Landed}')");
+                    cardsChecked = true;
+                    yield return new WaitForSeconds(1.2f);
+                }
+                else yield return new WaitForSeconds(1.9f);
                 int next = hilo.Card;
                 bool won = high ? next > card : next < card;
                 if (won)
@@ -501,11 +620,27 @@ internal static partial class RoomiesCasinoBuilder
                     hilo.Tertiary(col, earning);
                     yield return new WaitForSeconds(.4f);
                     if (!wonOnce) Expect(hilo.IsIdle && money.CurrentMoney == start - 100 + expectPot, $"hi-lo: collected, money {start} -> {money.CurrentMoney}");
+                    if (hview != null && !payoutChecked)
+                    {
+                        // 払い戻しのチップが滑ってきて、そのあと台の上が片付く
+                        float tw = 0; while (!hview.PayoutShown && tw < 2f) { yield return null; tw += Time.deltaTime; }
+                        Expect(hview.PayoutShown, "hi-lo: payout chips slide in after collecting");
+                        tw = 0; while ((hview.IsBusy || hview.VisibleCards > 0) && tw < 4f) { yield return null; tw += Time.deltaTime; }
+                        Expect(hview.VisibleCards == 0 && !hview.BetShown && !hview.PayoutShown, "hi-lo: cards and chips are cleared after the round");
+                        payoutChecked = true;
+                    }
                     wonOnce = true;
                 }
                 else
                 {
                     if (!lostOnce) Expect(hilo.IsIdle && money.CurrentMoney == start - 100, $"hi-lo: {card} -> {next} lost, money {start} -> {money.CurrentMoney}, table idle again");
+                    if (hview != null && !lossChipsChecked)
+                    {
+                        // 外れ：賭け金のチップは親のほうへ下がり、台の上が片付く
+                        float tw = 0; while ((hview.IsBusy || hview.VisibleCards > 0) && tw < 4f) { yield return null; tw += Time.deltaTime; }
+                        Expect(hview.VisibleCards == 0 && !hview.BetShown && !hview.PayoutShown, "hi-lo: after a loss the bet chips are taken and the table is cleared");
+                        lossChipsChecked = true;
+                    }
                     lostOnce = true;
                 }
             }

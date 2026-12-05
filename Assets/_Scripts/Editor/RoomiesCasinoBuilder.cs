@@ -75,7 +75,40 @@ internal static partial class RoomiesCasinoBuilder
         sb.AppendLine($"{"building total",-28} renderers {totalRenderers,4}  tris {totalTris,7}  materials {allMats.Count,2}");
         sb.AppendLine("materials: " + string.Join(", ", allMats.Select(m => m.name).OrderBy(n => n)));
         sb.AppendLine();
-        foreach (string path in new[] { SlotBasePath, BlackjackBasePath, RoulettePath, ElevatorPath, ClerkPath })
+        // 描く範囲（bounds）の確認：メッシュに書いてある範囲が、頂点から計算し直した範囲と同じか。
+        // ずれていると、カメラが近いときに「画面の外」と判定されて、描かれなくなる。距離で消す仕組み（LODGroup）が付いていないかも数える
+        int boundsBad = 0, boundsChecked = 0, lodGroups = 0, shadowTris = 0;
+        foreach (string g in new[] { RoomiesTownRebuild.CasinoGroup, RoomiesTownRebuild.CasinoGroup2F, RoomiesTownRebuild.CasinoGroup3F, RoomiesTownRebuild.CasinoWindows2F, RoomiesTownRebuild.CasinoWindows3F })
+        {
+            var t = town.transform.Find(g);
+            if (t == null) continue;
+            lodGroups += t.GetComponentsInChildren<LODGroup>(true).Length;
+            foreach (var mf in t.GetComponentsInChildren<MeshFilter>(true))
+            {
+                var r = mf.GetComponent<MeshRenderer>();
+                if (r == null || mf.sharedMesh == null || mf.GetComponent<TMPro.TMP_Text>() != null) continue;
+                var verts = mf.sharedMesh.vertices;
+                if (verts.Length == 0) continue;
+                var real = new Bounds(verts[0], Vector3.zero);
+                foreach (var v in verts) real.Encapsulate(v);
+                var stored = mf.sharedMesh.bounds;
+                boundsChecked++;
+                bool bad = (stored.min - real.min).magnitude > .001f || (stored.max - real.max).magnitude > .001f;
+                if (bad) { boundsBad++; sb.AppendLine($"BOUNDS NG  {g}/{mf.name}: stored {stored.min}..{stored.max}, real {real.min}..{real.max}"); }
+                if (r.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.Off) shadowTris += mf.sharedMesh.triangles.Length / 3;
+                if (mf.transform.parent != null && mf.transform.parent.name == "Combined")
+                {
+                    var wb = r.bounds;
+                    sb.AppendLine($"  {g}/{mf.name,-44} tris {mf.sharedMesh.triangles.Length / 3,6}  shadow {(r.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.Off ? "on " : "off")}  x {wb.min.x:F1}..{wb.max.x:F1}  y {wb.min.y:F1}..{wb.max.y:F1}  z {wb.min.z:F1}..{wb.max.z:F1}");
+                }
+            }
+        }
+        sb.AppendLine($"bounds: checked {boundsChecked}, wrong {boundsBad}.  LODGroups in the building: {lodGroups}.  shadow-casting tris: {shadowTris}");
+        sb.AppendLine();
+        // コンビニ（建物のグループと、売り場・自動ドア・店の人のプレハブ）
+        var storeGroup = town.transform.Find(RoomiesTownRebuild.StoreGroup);
+        if (storeGroup != null) Count(RoomiesTownRebuild.StoreGroup, storeGroup.gameObject);
+        foreach (string path in new[] { SlotBasePath, BlackjackBasePath, RoulettePath, ElevatorPath, ClerkPath, StoreShopPath, StoreDoorPath, StoreClerkPath })
         {
             var p = AssetDatabase.LoadAssetAtPath<GameObject>(path);
             if (p != null) Count(System.IO.Path.GetFileNameWithoutExtension(path) + ".prefab", p);
@@ -129,14 +162,36 @@ internal static partial class RoomiesCasinoBuilder
 
         PlacePrefab(scene, ElevatorPath, "CasinoElevator", ElevatorPosition, 0f);
 
-        foreach (var (name, floor, sells) in new[] { ("CasinoClerk_1F", 1, 2), ("CasinoClerk_2F", 2, 3) })
+        // 1 階は 2 階の鍵、2 階は 3 階の鍵を売る。3 階の店の人は、鍵を売らずに話すだけ（sells = 0）
+        foreach (var (name, floor, sells) in new[] { ("CasinoClerk_1F", 1, 2), ("CasinoClerk_2F", 2, 3), ("CasinoClerk_3F", 3, 0) })
         {
             var p = ClerkXZ; p.y = RoomiesTownRebuild.KFloorY(floor) + RoomiesTownRebuild.KClerkStep;   // カウンターの中の踏み台の上
             var go = PlacePrefab(scene, ClerkPath, name, p, 0f);
             var so = new SerializedObject(go.GetComponent<CasinoClerk>());
             so.FindProperty("sellsFloor").intValue = sells;
+            if (floor == 3)
+            {
+                so.FindProperty("clerkName").stringValue = "VIP ルームの店員";
+                SetStrings(so.FindProperty("smallTalk"), new[]
+                {
+                    "VIP ルームへようこそ。ここまで来る方は、そう多くありません。",
+                    "この階の台は、お客さまに少しだけ有利ですよ。",
+                    "チンチロは、ピンゾロが出ると 10 倍です。",
+                    "ルーレットで 0 が出ても、赤と黒の賭け金はお返しします。",
+                    "夜景がきれいでしょう。負けたときは、窓の外をどうぞ。",
+                    "ブラックジャックで 21 がそろうと、3 倍でお返しします。",
+                    "勝ちすぎて、下の階の店員ににらまれませんように。",
+                    "お飲み物は、気持ちだけお出ししています。",
+                });
+            }
             so.ApplyModifiedPropertiesWithoutUndo();
         }
+    }
+
+    static void SetStrings(SerializedProperty array, string[] values)
+    {
+        array.arraySize = values.Length;
+        for (int i = 0; i < values.Length; i++) array.GetArrayElementAtIndex(i).stringValue = values[i];
     }
 
     /// <summary>プレハブをシーンの直下に置く（もうあれば位置と向きだけ戻す）。</summary>

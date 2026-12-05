@@ -63,11 +63,50 @@
 | `casino/elevator_ding` | 到着の「チン」 | 着いて扉が開きはじめるとき |
 | `casino/roulette_spin` | 玉が転がる | 盤が回っている間（約 6 秒。`RouletteTable.spinSeconds` に合わせた長さ） |
 | `casino/roulette_stop` | 玉が止まる | 結果が出た瞬間 |
+| `casino/elevator_button` | 階のボタンを押す | エレベーターのボタン・鍵穴を押したとき（前は `ui/confirm` を仮に使っていた） |
+| `casino/key_sold` | 鍵を受け取る | 店の人から鍵を買えたとき（前は `ui/confirm`） |
+| `casino/talk` | NPC が話しはじめる | 店の人・警察の吹き出しが出るとき（前は `ui/emote`） |
 | `casino/chip` | チップを置く | ルーレットに賭けたとき（賭けた場所から） |
 | `casino/card` | カードをめくる | ハイ＆ローで次のカードが出たとき |
 | `casino/dice` | サイコロがどんぶりで転がる | チンチロでふるたび |
 | `casino/win` `casino/lose` | 当たり・外れ | ルーレット（自分の結果だけ）・ハイ＆ロー・チンチロ |
 | `casino/cash` | 手持ちを受け取る | ハイ＆ローで F を押したとき |
+| `casino/chips_slide` | チップの山が台の上を滑ってくる | ブラックジャック・ハイ＆ローで、賭け金を置く・払い戻し・負けて下がるとき |
+| `casino/slot_start` | レバーを引く | スロットを回しはじめたとき（筐体の位置から） |
+| `casino/slot_reel` | リールが回っている間 | 回っている間、0.9 秒ごとに頭から鳴らし直す（長さ 0.9 秒。最後が頭へつながる音） |
+| `casino/slot_stopa` `casino/slot_stopb` `casino/slot_stopc` | リールが止まる | 左・中・右のリールが止まるとき（右ほど高い） |
+| `casino/slot_reach` | リーチ | 2 つそろって、最後のリールがゆっくり止まりはじめたとき |
+| `casino/slot_reach_miss` | リーチが外れる | リーチのあとで、そろわなかったとき |
+| `casino/slot_lose` | 外れ | そろわなかったとき（毎回鳴るので控えめ） |
+| `casino/slot_win_small` `casino/slot_win_mid` | 小当たり・中当たり | 当たりの大きさに合わせて |
+| `casino/slot_win_big` | 大当たり | BAR・王冠など大きい当たり（約 2.1 秒のファンファーレ） |
+| `casino/slot_jackpot` | 7 ぞろい | ジャックポット（約 3.4 秒） |
+| `casino/slot_coin` | コイン 1 枚 | 当たりでコインが噴き出すたび |
+| `casino/slot_tick` | 数字が回る | 払い出しの数字が 1 目盛り進むたび |
+
+## コンビニ（`store/`）
+
+計算で作った音（録音や外部の素材は使っていない）。作り直すときは、プロジェクト直下で
+`python ArtSource/Store/Audio/make_store_sfx.py`。入店のチャイムはオリジナルの 2 音（実在の店のメロディーはまねしない）。
+
+| 置き場所 | 用途 | 鳴るタイミング |
+|---|---|---|
+| `store/door_chime` | 入店のチャイム | 自動ドアが開いたとき |
+| `store/door_slide` | 自動ドアが動く | 開くとき・閉まるとき |
+| `store/pick` `store/putback` | 商品を手に取る・戻す | 棚を見て E・R |
+| `store/basket_full` | カゴがいっぱい | 3 つ目を入れたとき |
+| `store/putdown` | カウンターに置く | お会計で商品が並ぶとき |
+| `store/scan` | 読み取り（ピッ） | 商品が読み取りの台を通るとき |
+| `store/tick` | 金額が回る | 1 つ読み取って、金額が止まったとき |
+| `store/register` `store/coins` `store/receipt` | 引き出し・おつり・レシート | 支払ったとき |
+| `store/bag` | レジ袋 | 袋に入れる・袋が滑ってくる・受け取るとき |
+| `store/timecard` | タイムカードの打刻（ガチャン＋小さなベル） | レジ打ちのバイトに入る・途中で終える |
+| `store/job_good` | 明るい 2 音 | バイトで、お客さんに袋を渡してバイト代が入ったとき |
+| `store/job_miss` | 低く下がる短いブブー | バイトで、お釣りをまちがえた・お客さんが帰ってしまったとき |
+| `store/job_end` | 上がる 4 音と和音 | バイトをお客さん全員ぶん終えたとき |
+| `pc/open` | やわらかく上がる 3 音 | 部屋の PC を開く |
+| `pc/close` | 下がる 2 音 | PC を閉じる |
+| `pc/click` | 小さく丸いポッ | PC のアプリを開く・ボタン（購入・売り買いは store/register・store/coins） |
 
 ## 足音の材質ごとの違い
 

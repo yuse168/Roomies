@@ -274,8 +274,8 @@ public class DayManager : NetworkBehaviour
         }
 #endif
 
-        // 朝への切り替え演出中はタイマーを止める
-        if (isTransitioning.Value) return;
+        // 朝への切り替え演出中はタイマーを止める。導入コミック（IntroComicSync）の間も止める
+        if (isTransitioning.Value || IntroComicSync.HoldsClock) return;
 
         remainingTime.Value -= Time.deltaTime;
 
@@ -395,6 +395,9 @@ public class DayManager : NetworkBehaviour
         isTransitioning.Value = false;
     }
 
+    /// <summary>家具の注文の結果（注文した本人の画面でだけ呼ばれる）：成功したか・カタログの番号・メッセージ。</summary>
+    public static event System.Action<bool, int, string> FurniturePurchaseResult;
+
     /// <summary>家具をネットワーク同期で生成する（サーバー権限・代金もここで引く）。</summary>
     [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
     public void BuyFurnitureServerRpc(
@@ -506,13 +509,8 @@ public class DayManager : NetworkBehaviour
             NetworkManager.Singleton.LocalClientId != targetClientId)
             return;
 
-        FurnitureEditController controller =
-            FindAnyObjectByType<FurnitureEditController>();
-        if (controller != null)
-            controller.OnServerPurchaseResult(
-                success,
-                catalogIndex,
-                message);
+        // 部屋の PC の家具ショップ（RoomComputerUI）に結果を知らせる（注文した本人の画面だけ）
+        FurniturePurchaseResult?.Invoke(success, catalogIndex, message);
     }
 
     /// <summary>朝に全ての同期家具の効果を有効化する（サーバー）。</summary>
@@ -690,9 +688,25 @@ public class DayManager : NetworkBehaviour
         if (!IsServer) return;
 
         isGameOver.Value = true;
+
+        // 2 人以上なら、ゲームオーバーの画面の前に貧乏神ずもう。終わったら BinbouSumoManager が ServerShowGameOver を呼ぶ
+        var sumo = BinbouSumoManager.Instance;
+        if (sumo != null && sumo.ServerTryStart(CurrentRentTotal))
+        {
+            Debug.Log("GAME OVER → 貧乏神ずもう");
+            return;
+        }
+
         ShowGameOverClientRpc(CurrentRentTotal);
 
         Debug.Log("GAME OVER");
+    }
+
+    /// <summary>貧乏神ずもうが終わったあと、ゲームオーバーの画面を全員に出す（サーバーのみ）。</summary>
+    public void ServerShowGameOver(int rent)
+    {
+        if (!IsServer || !isGameOver.Value) return;
+        ShowGameOverClientRpc(rent);
     }
 
     [Rpc(SendTo.ClientsAndHost)]
