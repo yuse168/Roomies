@@ -3,6 +3,7 @@
     python ArtSource/Coin/make_coin_textures.py
 
 模様はここで描く（ゲームらしく、太くシンプルな形。遠くからでも形が読めるように浮き彫りを深く）。
+  12/6 18 時：メリハリ版。浮き彫りは上の面を平らにし、側面を急な細い面取りにする（光の面と影の面をはっきり分ける）。
   表：王冠（3 つの山と玉、帯に 3 つの宝石）。裏：太い星と 5 つの点。両面とも内側に太い輪。
   地の色はスロットのコインの絵（ArtSource/Casino/Screen/codex/slot_fx_coin.png）の赤紫（中央値）に合わせた。
   外側の縁（半径の 75% より外）は 3D の形で作るので、テクスチャでは平らにする。
@@ -30,7 +31,8 @@ GOLD = np.array([1.00, 0.84, 0.30])      # 金の色（sRGB 0〜1。明るく黄
 GOLD_DARK = np.array([0.86, 0.62, 0.16])
 FIELD = np.array([0.44, 0.02, 0.12])      # 赤紫の地（fx_coin の赤紫の中央値）
 GEM = np.array([0.95, 0.22, 0.52])        # 王冠の宝石
-NORMAL_STRENGTH = 16.0                    # 浮き彫りの深さ
+NORMAL_STRENGTH = 14.0                    # 浮き彫りの側面の急さ（BEVEL と組で決まる）
+BEVEL = 11                                # 浮き彫りの側面の幅（描くときの px）
 SMOOTH_GOLD, SMOOTH_FIELD, SMOOTH_GEM = 0.68, 0.45, 0.78   # 光沢は残し、映り込みは控えめ
 
 
@@ -69,9 +71,9 @@ def arr(img):
     return np.asarray(img, float) / 255
 
 
-def pillow(mask, steps):
-    """ふっくらした浮き彫り（ふちは急で、上は丸く平ら）。"""
-    return np.sqrt(np.clip(soft_distance(mask > 0.5, steps), 0, 1))
+def plateau(mask, steps=BEVEL):
+    """角の立った浮き彫り：ふちから steps px だけ急な斜面、その内側は平ら。"""
+    return np.clip(soft_distance(mask > 0.5, steps), 0, 1)
 
 
 def ring(n, c, R):
@@ -111,8 +113,8 @@ def front_disc():
     # 山の上の玉
     for x, y, r in ((-0.52, -0.29, 0.085), (0, -0.40, 0.095), (0.52, -0.29, 0.085)):
         d.ellipse([*P(x - r, y - r), *P(x + r, y + r)], fill=255)
-    crown = rounded(crown, 0.02 * S)
-    band = rounded(band, 0.01 * S)
+    crown = rounded(crown, 0.008 * S)
+    band = rounded(band, 0.004 * S)
     # 帯の宝石（金の中にはめ込む）
     gems = Image.new("L", (n, n), 0)
     dg = ImageDraw.Draw(gems)
@@ -123,8 +125,8 @@ def front_disc():
     ring_m = arr(ring(n, c, R))
     gold = np.clip(body_m + band_m + ring_m, 0, 1)
 
-    height = np.maximum.reduce([pillow(body_m, 34), pillow(band_m, 30), pillow(ring_m, 20) * 0.8])
-    height = np.maximum(height, gem * (0.55 + 0.35 * pillow(gem, 14)))   # 宝石は金より少し低い丸い粒
+    height = np.maximum.reduce([plateau(body_m), plateau(band_m), plateau(ring_m)])
+    height = np.maximum(height, gem * (0.35 + 0.65 * plateau(gem, 5)))   # 宝石：金の穴の底から立ち上がる、角の立った粒
     return compose(gold, gem, height)
 
 
@@ -133,7 +135,7 @@ def back_disc():
     n = WORK; c = (n - 1) / 2; R = n / 2
     star = Image.new("L", (n, n), 0)
     ImageDraw.Draw(star).polygon(star_points(c, c, 0.56 * R, 0.29 * R), fill=255)
-    star = rounded(star, 0.025 * R)
+    star = rounded(star, 0.006 * R)
     dots = Image.new("L", (n, n), 0)
     dd = ImageDraw.Draw(dots)
     for i in range(5):
@@ -143,8 +145,7 @@ def back_disc():
         dd.ellipse([x - s, y - s, x + s, y + s], fill=255)
     star_m, dot_m, ring_m = arr(star), arr(dots), arr(ring(n, c, R))
     # 星：ふちからの距離をそのまま高さに → 稜線が立った面取りの星。てっぺんは少し丸める
-    star_h = np.clip(soft_distance(star_m > 0.5, 80) * 1.6, 0, 1) ** 0.8
-    height = np.maximum.reduce([star_h, pillow(dot_m, 20) * 0.8, pillow(ring_m, 20) * 0.8])
+    height = np.maximum.reduce([plateau(star_m), plateau(dot_m), plateau(ring_m)])
     gold = np.clip(star_m + dot_m + ring_m, 0, 1)
     return compose(gold, np.zeros_like(gold), height)
 
@@ -152,7 +153,7 @@ def back_disc():
 def compose(gold, gem, height):
     n = gold.shape[0]
     rr = radius_grid(n)
-    gold_s = blur(gold, 1.0); gem_s = blur(gem, 1.0)
+    gold_s = blur(gold, 0.6); gem_s = blur(gem, 0.6)
     # 金：高い所ほど少し明るく（デフォルメの塗りのような明暗）
     gold_col = GOLD_DARK * 0.25 + GOLD * 0.75 * (0.9 + 0.2 * np.clip(height, 0, 1))[..., None]
     col = field_color(n) * (1 - gold_s - gem_s)[..., None] + gold_col * gold_s[..., None] + GEM * gem_s[..., None]

@@ -10,8 +10,8 @@
 
 形の決まり：
   ・Blender の中では Z が上、表は -Y（Unity では +Z が表）。1 単位 = 1m。直径 5cm、厚さ 9mm。原点はコインの真ん中。
-  ・デフォルメ寄り（12/6 夕方に作り直し）：厚めで、太く丸い縁。縁の刻みは大きく丸い 18 個。
-    刻み・丸い面取り・盛り上がった縁と一段低い地は形で作る。
+  ・デフォルメ寄り（12/6 夕方）→ メリハリ版（12/6 18 時）：厚めで太い縁。縁の刻みは角ばった台形の歯 30 個（溝は深め）。
+    面取りは小さく、縁の上の面と側面・地との段差の境目は角にする（側面と面取りは平らな面の陰影）。
     地の模様（表：王冠、裏：星）はノーマルマップ（make_coin_textures.py）。
   ・UV：表の円 = u 0〜0.5・v 0.5〜1、裏の円 = u 0.5〜1・v 0.5〜1、側面の帯 = v 0〜0.25。
 """
@@ -27,16 +27,17 @@ OUT_DIR = os.path.join(ROOT, "Assets", "_Art", "Props", "Coin")
 BLEND = os.path.join(ROOT, "ArtSource", "Coin", "blender", "coin.blend")
 PREVIEW = os.path.join(ROOT, "ArtSource", "Coin", "preview")
 
-N = 72               # 周りの分割（NOTCHES の倍数）
-NOTCHES = 18         # 縁の丸い刻みの数（1 つに頂点 4 つ）
+NOTCHES = 30         # 縁の刻み（歯）の数。1 つに頂点 4 つ
+TOOTH = (0.0, 0.28, 0.42, 0.86)   # 歯 1 つの中の頂点の位置（0〜1）：谷の始め・谷の終わり・山の始め・山の終わり
+TOOTH_DEPTH = (1, 1, 0, 0)        # その頂点が谷（1）か山（0）か
+N = NOTCHES * 4      # 周りの分割
 R = 0.025            # 半径
 T = 0.0045           # 厚さの半分
-ROUND = 0.0018       # 縁の丸み（面取り）の大きさ
-NOTCH = 0.0009       # 刻みの深さ
-RIM_TOP = 0.80       # 縁の上の内側（半径に対する割合）
-RIM_ROUND = 0.77     # 縁の内側の丸み
-RIM_SLOPE = 0.75     # 縁の坂の下 = 地の外側（make_coin_textures.py の RIM_IN と同じ）
-RECESS = 0.0014      # 地が縁より低い量
+CHAMFER = 0.0004     # 縁の面取り（小さめ）
+NOTCH = 0.0011       # 刻みの深さ
+RIM_TOP = 0.765      # 縁の上の面の内側（半径に対する割合）
+RIM_SLOPE = 0.75     # 段差の下 = 地の外側（make_coin_textures.py の RIM_IN と同じ）
+RECESS = 0.0018      # 地が縁より低い量（段差）
 
 
 def build_mesh():
@@ -47,21 +48,18 @@ def build_mesh():
     def ring(r_fn, y):
         vs = []
         for i in range(N):
-            a = 2 * math.pi * i / N
+            a = 2 * math.pi * (i // 4 + TOOTH[i % 4]) / NOTCHES
             r = r_fn(i)
             vs.append(bm.verts.new((r * math.cos(a), y, r * math.sin(a))))
         return vs
 
-    per = N // NOTCHES
-    off = lambda i: NOTCH * math.cos(math.pi * (i % per) / per) ** 2   # 刻みの谷 = 各刻みの最初の頂点
+    off = lambda i: NOTCH * TOOTH_DEPTH[i % 4]
     sides = {}
     for side, s in (("front", -1), ("back", 1)):
         sides[side] = dict(
-            edge=ring(lambda i: R - off(i), s * (T - ROUND)),
-            round1=ring(lambda i: R - ROUND * 0.33 - off(i) * 0.4, s * (T - ROUND * 0.33)),
-            top=ring(lambda i: R - ROUND, s * T),
-            rim=ring(lambda i: RIM_TOP * R, s * (T - 0.0001)),
-            rim_round=ring(lambda i: RIM_ROUND * R, s * (T - RECESS * 0.45)),
+            edge=ring(lambda i: R - off(i), s * (T - CHAMFER)),
+            top=ring(lambda i: R - CHAMFER - off(i), s * T),
+            rim=ring(lambda i: RIM_TOP * R, s * T),
             slope=ring(lambda i: RIM_SLOPE * R, s * (T - RECESS)),
             center=bm.verts.new((0, s * (T - RECESS), 0)),
             s=s,
@@ -80,14 +78,17 @@ def build_mesh():
         return f
 
     sharp_rings = []
+    flat_faces = []
     for side, d in sides.items():
-        rings = [d["edge"], d["round1"], d["top"], d["rim"], d["rim_round"], d["slope"]]
-        sharp_rings.append(d["slope"])   # 角にするのは地との境だけ（縁は丸く見せる）
-        for a, b in zip(rings, rings[1:]):
+        rings = [d["edge"], d["top"], d["rim"], d["slope"]]
+        sharp_rings += rings   # 輪と輪の境は全部角にする
+        for k, (a, b) in enumerate(zip(rings, rings[1:])):
             for i in range(N):
                 j = (i + 1) % N
                 q = [a[i], a[j], b[j], b[i]]
-                add(q, [face_uv(v, side) for v in q])
+                f = add(q, [face_uv(v, side) for v in q])
+                if k == 0:
+                    flat_faces.append(f)   # 面取り：平らな面
         for i in range(N):
             j = (i + 1) % N
             t = [d["slope"][i], d["slope"][j], d["center"]]
@@ -99,17 +100,19 @@ def build_mesh():
     for i in range(N):
         j = (i + 1) % N
         u0, u1 = i / N, (i + 1) / N
-        add([fe[i], fe[j], be[j], be[i]], [(u0, v0), (u1, v0), (u1, v1), (u0, v1)])
+        flat_faces.append(add([fe[i], fe[j], be[j], be[i]], [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]))
 
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.verts.index_update()
+    bm.faces.index_update()
+    flat_ids = set(f.index for f in flat_faces)
     ring_sets = [set(v.index for v in r) for r in sharp_rings]
     bm.to_mesh(me)
     bm.free()
 
-    # なめらかに。地と縁の境だけ角にする。
+    # 輪の境は角。側面と面取りは平らな面（歯の山と谷の陰影をはっきり）。
     for p in me.polygons:
-        p.use_smooth = True
+        p.use_smooth = p.index not in flat_ids
     sharp_ids = set()
     for e in me.edges:
         a, b = e.vertices
