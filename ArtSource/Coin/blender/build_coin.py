@@ -9,8 +9,9 @@
   ArtSource/Coin/preview/coin_*.png       … 確かめる絵（Cycles）
 
 形の決まり：
-  ・Blender の中では Z が上、表は -Y（Unity では +Z が表）。1 単位 = 1m。直径 5cm、厚さ 6.4mm。原点はコインの真ん中。
-  ・縁のギザギザ（側面の 48 本の溝）、面取り、盛り上がった縁と一段低い地は形で作る。
+  ・Blender の中では Z が上、表は -Y（Unity では +Z が表）。1 単位 = 1m。直径 5cm、厚さ 9mm。原点はコインの真ん中。
+  ・デフォルメ寄り（12/6 夕方に作り直し）：厚めで、太く丸い縁。縁の刻みは大きく丸い 18 個。
+    刻み・丸い面取り・盛り上がった縁と一段低い地は形で作る。
     地の模様（表：王冠、裏：星）はノーマルマップ（make_coin_textures.py）。
   ・UV：表の円 = u 0〜0.5・v 0.5〜1、裏の円 = u 0.5〜1・v 0.5〜1、側面の帯 = v 0〜0.25。
 """
@@ -26,14 +27,16 @@ OUT_DIR = os.path.join(ROOT, "Assets", "_Art", "Props", "Coin")
 BLEND = os.path.join(ROOT, "ArtSource", "Coin", "blender", "coin.blend")
 PREVIEW = os.path.join(ROOT, "ArtSource", "Coin", "preview")
 
-N = 96               # 周りの分割（偶数。奇数番の頂点を少し内へ入れて溝にする → 溝 48 本）
+N = 72               # 周りの分割（NOTCHES の倍数）
+NOTCHES = 18         # 縁の丸い刻みの数（1 つに頂点 4 つ）
 R = 0.025            # 半径
-T = 0.0032           # 厚さの半分
-CHAMFER = 0.0006     # 面取り
-REED = 0.00035       # 溝の深さ
-RIM_TOP = 0.86       # 縁の平らな所の内側（半径に対する割合）
-RIM_SLOPE = 0.83     # 縁の坂の下 = 地の外側（make_coin_textures.py の RIM_IN と同じ）
-RECESS = 0.0008      # 地が縁より低い量
+T = 0.0045           # 厚さの半分
+ROUND = 0.0018       # 縁の丸み（面取り）の大きさ
+NOTCH = 0.0009       # 刻みの深さ
+RIM_TOP = 0.80       # 縁の上の内側（半径に対する割合）
+RIM_ROUND = 0.77     # 縁の内側の丸み
+RIM_SLOPE = 0.75     # 縁の坂の下 = 地の外側（make_coin_textures.py の RIM_IN と同じ）
+RECESS = 0.0014      # 地が縁より低い量
 
 
 def build_mesh():
@@ -49,13 +52,16 @@ def build_mesh():
             vs.append(bm.verts.new((r * math.cos(a), y, r * math.sin(a))))
         return vs
 
-    reed = lambda i: R - (REED if i % 2 else 0.0)
+    per = N // NOTCHES
+    off = lambda i: NOTCH * math.cos(math.pi * (i % per) / per) ** 2   # 刻みの谷 = 各刻みの最初の頂点
     sides = {}
     for side, s in (("front", -1), ("back", 1)):
         sides[side] = dict(
-            edge=ring(reed, s * (T - CHAMFER)),
-            chamfer=ring(lambda i: R - CHAMFER, s * T),
-            rim=ring(lambda i: RIM_TOP * R, s * T),
+            edge=ring(lambda i: R - off(i), s * (T - ROUND)),
+            round1=ring(lambda i: R - ROUND * 0.33 - off(i) * 0.4, s * (T - ROUND * 0.33)),
+            top=ring(lambda i: R - ROUND, s * T),
+            rim=ring(lambda i: RIM_TOP * R, s * (T - 0.0001)),
+            rim_round=ring(lambda i: RIM_ROUND * R, s * (T - RECESS * 0.45)),
             slope=ring(lambda i: RIM_SLOPE * R, s * (T - RECESS)),
             center=bm.verts.new((0, s * (T - RECESS), 0)),
             s=s,
@@ -75,8 +81,8 @@ def build_mesh():
 
     sharp_rings = []
     for side, d in sides.items():
-        rings = [d["edge"], d["chamfer"], d["rim"], d["slope"]]
-        sharp_rings += rings
+        rings = [d["edge"], d["round1"], d["top"], d["rim"], d["rim_round"], d["slope"]]
+        sharp_rings.append(d["slope"])   # 角にするのは地との境だけ（縁は丸く見せる）
         for a, b in zip(rings, rings[1:]):
             for i in range(N):
                 j = (i + 1) % N
@@ -87,7 +93,7 @@ def build_mesh():
             t = [d["slope"][i], d["slope"][j], d["center"]]
             add(t, [face_uv(v, side) for v in t])
 
-    # 側面の帯（溝）。u は周り、v は厚さ。
+    # 側面の帯（刻み）。u は周り、v は厚さ。
     fe, be = sides["front"]["edge"], sides["back"]["edge"]
     v0, v1 = 0.02, 0.23
     for i in range(N):
@@ -101,7 +107,7 @@ def build_mesh():
     bm.to_mesh(me)
     bm.free()
 
-    # なめらかに。縁の折れ目（輪と輪の境）だけ角にする。
+    # なめらかに。地と縁の境だけ角にする。
     for p in me.polygons:
         p.use_smooth = True
     sharp_ids = set()
@@ -173,7 +179,7 @@ def setup_render_scene(coin):
     hdr = next((os.path.join(hdr_dir, f) for f in ("interior.exr", "studio.exr", "city.exr") if os.path.exists(os.path.join(hdr_dir, f))), None)
     if hdr:
         env.image = bpy.data.images.load(hdr)
-    bg_env = nt.nodes.new("ShaderNodeBackground"); bg_env.inputs["Strength"].default_value = 1.5
+    bg_env = nt.nodes.new("ShaderNodeBackground"); bg_env.inputs["Strength"].default_value = 1.2
     nt.links.new(env.outputs["Color"], bg_env.inputs["Color"])
     bg_cam = nt.nodes.new("ShaderNodeBackground"); bg_cam.inputs["Color"].default_value = (0.035, 0.03, 0.04, 1)
     lp = nt.nodes.new("ShaderNodeLightPath")
@@ -183,7 +189,7 @@ def setup_render_scene(coin):
     nt.links.new(bg_cam.outputs[0], mix.inputs[2])
     nt.links.new(mix.outputs[0], out.inputs[0])
 
-    for name, loc, energy, size in (("key", (-0.15, -0.2, 0.2), 8, 0.2), ("fill", (0.25, -0.15, -0.05), 4, 0.3),
+    for name, loc, energy, size in (("key", (-0.15, -0.2, 0.2), 5, 0.2), ("fill", (0.25, -0.15, -0.05), 2.5, 0.3),
                                     ("top", (0.0, -0.12, 0.3), 3, 0.3)):
         l = bpy.data.objects.new(name, bpy.data.lights.new(name, 'AREA'))
         l.data.energy = energy; l.data.size = size
