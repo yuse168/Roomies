@@ -1,5 +1,20 @@
 # PROGRESS.md
 
+## 2026/12/06｜金色のコインの 3D モデル（Blender。シーン・既存のプレハブ・スクリプトは変えていない）
+
+- 依頼（ゆせさん 17:06「３Dモデル作ったらプッシュしたらりゅうしんにおくって」）。りゅうしんさんがコインのモデルとテクスチャの場所を知りたがっていた。
+  前からあるのはスロットの 2D の絵（`Assets/_Art/Casino/Slot/fx_coin.png`）と、まねきねこの円柱だけで、3D のコインは無かった
+- 形：`ArtSource/Coin/blender/build_coin.py`（Blender 5.3 をコマンドで。家具と同じ書き出し設定）→ `coin.blend` と `Assets/_Art/Props/Coin/coin.fbx`。
+  直径 5cm・厚さ 6.4mm、1,536 三角形。縁のギザギザ（溝 48 本）・面取り・盛り上がった縁と一段低い地は形で作る
+- 絵：`ArtSource/Coin/make_coin_textures.py`（Pillow と numpy）→ 1024px の BaseColor・Normal・Metallic/Smoothness（R = 金属、A = なめらかさ）。
+  表の王冠はスロットのコインの絵（codex の `slot_fx_coin.png`）の金の所を盛り上げたレリーフ、裏は星と点の輪（ここで描いた）
+- Unity：`Assets/_Art/Props/Coin/` に `Coin.mat`（URP Lit）と `Coin.prefab`（ルートは足元、表は +Z、見た目は子の `Visual`。当たり判定なし）
+- 確認：Blender で書き出した FBX を読み直して 1,536 三角形・UV あり。Cycles の絵 `ArtSource/Coin/preview/coin_front.png`・`coin_lineup.png`
+- Unity：エディタが起動していなかったので、.meta・マテリアル・プレハブは手で書き、batchmode（一時的な確認スクリプト。確認後に消した）で確かめた。
+  取り込みとコンパイルのエラーなし。プレハブのメッシュ（1,536 三角形・接線・UV あり）・マテリアル（URP Lit）・3 枚のテクスチャの参照は切れていない。
+  Unity は .meta を書き換えなかった。メッシュの参照は FBX の .meta の `internalIDToNameTable`（43: 4300000 = coin）で固定している
+- 未確認：開いたエディタでの見た目（batchmode のカメラで撮った絵だけ）・ゲームの中で使う場面（まだどこにも置いていない）
+
 ## 2026/12/05｜ショップの家具 12 品の見た目を作り直し（Blender。当たり判定・向き・効果はそのまま）
 
 - 依頼（ゆせさん 05:23「家具ローポリじゃない？貯金箱とか自販機とか」）。調べると 12 品すべて Unity の箱・球・円柱を並べた物で、絵も無かった
