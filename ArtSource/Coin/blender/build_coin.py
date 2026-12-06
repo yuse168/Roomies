@@ -10,7 +10,7 @@
 
 形の決まり：
   ・Blender の中では Z が上、表は -Y（Unity では +Z が表）。1 単位 = 1m。直径 5cm、厚さ 9mm。原点はコインの真ん中。
-  ・デフォルメ寄り（12/6 夕方）→ メリハリ版（12/6 18 時）：厚めで太い縁。縁の刻みは角ばった台形の歯 30 個（溝は深め）。
+  ・デフォルメ寄り（12/6 夕方）→ メリハリ版（12/6 18 時）：厚めで太い縁。縁の刻みは浅めの角ばった歯 36 個（山の角だけ小さく面取り）。
     面取りは小さく、縁の上の面と側面・地との段差の境目は角にする（側面と面取りは平らな面の陰影）。
     地の模様（表：王冠、裏：星）はノーマルマップ（make_coin_textures.py）。
   ・UV：表の円 = u 0〜0.5・v 0.5〜1、裏の円 = u 0.5〜1・v 0.5〜1、側面の帯 = v 0〜0.25。
@@ -27,14 +27,17 @@ OUT_DIR = os.path.join(ROOT, "Assets", "_Art", "Props", "Coin")
 BLEND = os.path.join(ROOT, "ArtSource", "Coin", "blender", "coin.blend")
 PREVIEW = os.path.join(ROOT, "ArtSource", "Coin", "preview")
 
-NOTCHES = 30         # 縁の刻み（歯）の数。1 つに頂点 4 つ
-TOOTH = (0.0, 0.28, 0.42, 0.86)   # 歯 1 つの中の頂点の位置（0〜1）：谷の始め・谷の終わり・山の始め・山の終わり
-TOOTH_DEPTH = (1, 1, 0, 0)        # その頂点が谷（1）か山（0）か
-N = NOTCHES * 4      # 周りの分割
+NOTCHES = 36         # 縁の刻み（歯）の数。1 つに頂点 6 つ
+# 歯 1 つの中の頂点の位置（0〜1）と深さ（1 = 谷、0 = 山）：谷・谷・山の角の面取り・山・山・山の角の面取り
+TOOTH = (0.0, 0.20, 0.36, 0.44, 0.80, 0.88)
+TOOTH_DEPTH = (1, 1, 0.3, 0, 0, 0.3)
+PER = len(TOOTH)
+N = NOTCHES * PER    # 縁の外側の周りの分割（縁の内側と地は半分 = M）
+M = N // 2
 R = 0.025            # 半径
 T = 0.0045           # 厚さの半分
 CHAMFER = 0.0004     # 縁の面取り（小さめ）
-NOTCH = 0.0011       # 刻みの深さ
+NOTCH = 0.00055      # 刻みの深さ（浅め。真上から見て円の輪郭が残るように）
 RIM_TOP = 0.765      # 縁の上の面の内側（半径に対する割合）
 RIM_SLOPE = 0.75     # 段差の下 = 地の外側（make_coin_textures.py の RIM_IN と同じ）
 RECESS = 0.0018      # 地が縁より低い量（段差）
@@ -45,22 +48,25 @@ def build_mesh():
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new("UVMap")
 
-    def ring(r_fn, y):
+    angle = lambda i: 2 * math.pi * (i // PER + TOOTH[i % PER]) / NOTCHES
+
+    def ring(r_fn, y, step=1):
+        """step=2 は外側の頂点 1 つおき（縁の上の面は平らなので、内側は粗くてよい）。"""
         vs = []
-        for i in range(N):
-            a = 2 * math.pi * (i // 4 + TOOTH[i % 4]) / NOTCHES
+        for i in range(0, N, step):
+            a = angle(i)
             r = r_fn(i)
             vs.append(bm.verts.new((r * math.cos(a), y, r * math.sin(a))))
         return vs
 
-    off = lambda i: NOTCH * TOOTH_DEPTH[i % 4]
+    off = lambda i: NOTCH * TOOTH_DEPTH[i % PER]
     sides = {}
     for side, s in (("front", -1), ("back", 1)):
         sides[side] = dict(
             edge=ring(lambda i: R - off(i), s * (T - CHAMFER)),
             top=ring(lambda i: R - CHAMFER - off(i), s * T),
-            rim=ring(lambda i: RIM_TOP * R, s * T),
-            slope=ring(lambda i: RIM_SLOPE * R, s * (T - RECESS)),
+            rim=ring(lambda i: RIM_TOP * R, s * T, step=2),
+            slope=ring(lambda i: RIM_SLOPE * R, s * (T - RECESS), step=2),
             center=bm.verts.new((0, s * (T - RECESS), 0)),
             s=s,
         )
@@ -80,17 +86,25 @@ def build_mesh():
     sharp_rings = []
     flat_faces = []
     for side, d in sides.items():
-        rings = [d["edge"], d["top"], d["rim"], d["slope"]]
-        sharp_rings += rings   # 輪と輪の境は全部角にする
-        for k, (a, b) in enumerate(zip(rings, rings[1:])):
-            for i in range(N):
-                j = (i + 1) % N
-                q = [a[i], a[j], b[j], b[i]]
-                f = add(q, [face_uv(v, side) for v in q])
-                if k == 0:
-                    flat_faces.append(f)   # 面取り：平らな面
-        for i in range(N):
+        sharp_rings += [d["edge"], d["top"], d["rim"], d["slope"]]   # 輪と輪の境は全部角にする
+        a, b = d["edge"], d["top"]
+        for i in range(N):   # 面取り：平らな面
             j = (i + 1) % N
+            q = [a[i], a[j], b[j], b[i]]
+            flat_faces.append(add(q, [face_uv(v, side) for v in q]))
+        top, rim = d["top"], d["rim"]
+        for j in range(M):   # 縁の上の面（外側 N → 内側 M）
+            j2 = (j + 1) % M
+            t0, t1, t2 = top[2 * j], top[2 * j + 1], top[(2 * j + 2) % N]
+            for tri in ([t0, t1, rim[j]], [t1, t2, rim[j2]], [t1, rim[j2], rim[j]]):
+                add(tri, [face_uv(v, side) for v in tri])
+        a, b = d["rim"], d["slope"]
+        for i in range(M):   # 段差の壁
+            j = (i + 1) % M
+            q = [a[i], a[j], b[j], b[i]]
+            add(q, [face_uv(v, side) for v in q])
+        for i in range(M):
+            j = (i + 1) % M
             t = [d["slope"][i], d["slope"][j], d["center"]]
             add(t, [face_uv(v, side) for v in t])
 
