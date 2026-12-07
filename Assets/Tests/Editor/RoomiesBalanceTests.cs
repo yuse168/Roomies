@@ -236,4 +236,13 @@ public class RoomiesBalanceTests
     {
         Assert.That(GameType("HudThemer").GetMethod("IsRentWarningTime").Invoke(null, new object[] { days, night, over }), Is.EqualTo(expected));
     }
+
+    [TestCase(100, 150, 100)]
+    [TestCase(100, 20, 20)]
+    [TestCase(100, -1, 0)]
+    [TestCase(0, 10, 0)]
+    public void DeliveryNoticeUsesActualLostValue(int value, int damage, int expected)
+    {
+        Assert.That(GameType("DeliveryItem").GetMethod("ActualDamage").Invoke(null, new object[] { value, damage }), Is.EqualTo(expected));
+    }
 }

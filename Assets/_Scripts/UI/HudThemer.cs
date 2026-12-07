@@ -47,6 +47,68 @@ public class HudThemer : MonoBehaviour
     private float shakeRemaining;
     private Quaternion cardRotation;
     private bool capturedRotation;
+    [Header("配達事故（配置メニューで置く・固定4枠）")]
+    [SerializeField] private TMP_Text[] damageNotices = new TMP_Text[0];
+    [SerializeField, Min(0.1f)] private float damageNoticeSeconds = 1.2f;
+    [SerializeField] private float damageNoticeRise = 40f;
+    private readonly Vector3[] damagePositions = new Vector3[4];
+    private readonly float[] damageTimers = new float[4];
+    private int nextDamageSlot;
+    public static string DamageNoticeText(int amount) => $"ガシャッ / −¥{amount:N0}";
+
+    public void ShowDeliveryDamage(Vector3 position, int amount)
+    {
+        int count = Mathf.Min(4, damageNotices.Length);
+        if (amount <= 0 || count == 0) return;
+        int slot = nextDamageSlot++ % count;
+        damagePositions[slot] = position;
+        damageTimers[slot] = damageNoticeSeconds;
+        if (damageNotices[slot] != null) damageNotices[slot].text = DamageNoticeText(amount);
+    }
+
+    private void UpdateDamageNotices()
+    {
+        Camera camera = Camera.main;
+        for (int i = 0; i < Mathf.Min(4, damageNotices.Length); i++)
+        {
+            var text = damageNotices[i];
+            if (text == null) continue;
+            damageTimers[i] = Mathf.Max(0f, damageTimers[i] - Time.unscaledDeltaTime);
+            Vector3 screen = camera != null ? camera.WorldToScreenPoint(damagePositions[i]) : Vector3.back;
+            bool visible = damageTimers[i] > 0f && screen.z > 0f;
+            text.enabled = visible;
+            if (!visible) continue;
+            var parent = text.rectTransform.parent as RectTransform;
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, screen, null, out Vector2 local);
+            text.rectTransform.anchoredPosition = local + Vector2.up * (damageNoticeSeconds - damageTimers[i]) * damageNoticeRise;
+        }
+    }
+
+#if UNITY_EDITOR
+    public void EditorBuildDamageNotices()
+    {
+        Transform canvas = transform.Find("HudCanvas");
+        if (canvas == null) { Debug.LogError("先に Build HUD を実行してください。"); return; }
+        UnityEditor.Undo.RecordObject(this, "Build delivery notices");
+        damageNotices = new TMP_Text[4];
+        for (int i = 0; i < 4; i++)
+        {
+            string name = "DeliveryDamage" + i;
+            Transform old = canvas.Find(name);
+            if (old != null) UnityEditor.Undo.DestroyObjectImmediate(old.gameObject);
+            var text = UITheme.Label(canvas, name, DamageNoticeText(50), 30f, UITheme.Red, TextAlignmentOptions.Center, true);
+            UnityEditor.Undo.RegisterCreatedObjectUndo(text.gameObject, "Build delivery notices");
+            if (moneyValueLabel != null) text.font = moneyValueLabel.font;
+            text.rectTransform.anchorMin = text.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            text.rectTransform.sizeDelta = new Vector2(360f, 60f);
+            text.rectTransform.anchoredPosition = new Vector2(0f, i * 65f);
+            text.raycastTarget = false;
+            text.enabled = false;
+            damageNotices[i] = text;
+        }
+        UnityEditor.EditorUtility.SetDirty(this);
+    }
+#endif
     private float rentPulse;
 
     public static string RentGapText(int balance, int rent)
@@ -388,6 +450,7 @@ public class HudThemer : MonoBehaviour
     {
         var dm = DayManager.Instance;
 
+        UpdateDamageNotices();
         UpdateMoney(dm);
         UpdateRentChip(dm);
         UpdateRentWarning(dm);
