@@ -35,6 +35,7 @@ public class RoomComputerUI : MonoBehaviour
         public TMP_Text title;
         public TMP_Text price;
         public TMP_Text effect;
+        public TMP_Text purchasePreview;
         public Button buy;
         public TMP_Text buyLabel;
     }
@@ -390,6 +391,8 @@ public class RoomComputerUI : MonoBehaviour
             if (item == null) continue;
             if (card.title != null) card.title.text = item.displayName;
             if (card.price != null) card.price.text = $"¥{item.cost:N0}";
+            if (card.purchasePreview != null) card.purchasePreview.text = money != null && dm != null
+                ? PurchasePreview(money.CurrentMoney, item.cost, dm.CurrentRentTotal) : "口座を確認中…";
             if (card.effect != null) card.effect.text = EffectText(item);
             if (card.initial != null) card.initial.text = item.displayName.Length > 0 ? item.displayName.Substring(0, 1) : "?";
             Sprite pic = PhotoFor(item.id);
@@ -406,6 +409,41 @@ public class RoomComputerUI : MonoBehaviour
             furnitureStatus.text = night ? "注文すると、家具は玄関の配達の場所に届きます（効果は翌朝から）。" : "家具の注文は、夜の自由行動の間だけできます。";
     }
 
+    public static string PurchasePreview(int balance, int cost, int rent)
+    {
+        long after = (long)balance - Mathf.Max(0, cost);
+        if (after < 0) return $"購入資金 あと ¥{-after:N0}";
+        long gap = after - rent;
+        return $"購入後 ¥{after:N0}\n" + (gap >= 0 ? $"家賃より ¥{gap:N0} 余る" : $"家賃まで あと ¥{-gap:N0}");
+    }
+
+#if UNITY_EDITOR
+    public void EditorAddPurchasePreviews()
+    {
+        UnityEditor.Undo.RecordObject(this, "Add purchase previews");
+        foreach (var card in furnitureCards)
+        {
+            if (card.root == null) continue;
+            var text = card.purchasePreview;
+            if (text == null)
+            {
+                text = UITheme.Label(card.root.transform, "PurchasePreview", "購入後 ¥0\n家賃まで あと ¥500", 15f,
+                    card.effect != null ? card.effect.color : Color.black, TextAlignmentOptions.Left);
+                UnityEditor.Undo.RegisterCreatedObjectUndo(text.gameObject, "Add purchase preview");
+            }
+            UnityEditor.Undo.RecordObject(text, "Layout purchase preview");
+            UnityEditor.Undo.RecordObject(text.rectTransform, "Layout purchase preview");
+            text.font = card.effect != null ? card.effect.font : text.font;
+            text.raycastTarget = false;
+            text.enableAutoSizing = true; text.fontSizeMin = 11f; text.fontSizeMax = 15f;
+            text.rectTransform.anchorMin = text.rectTransform.anchorMax = text.rectTransform.pivot = new Vector2(0f, 0f);
+            text.rectTransform.anchoredPosition = new Vector2(14f, 12f);
+            text.rectTransform.sizeDelta = new Vector2(150f, 52f);
+            card.purchasePreview = text;
+        }
+        UnityEditor.EditorUtility.SetDirty(this);
+    }
+#endif
     public static string EffectText(FurnitureItem item)
     {
         switch (item.effect)

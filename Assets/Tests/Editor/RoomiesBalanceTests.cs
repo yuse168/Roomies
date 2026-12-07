@@ -245,4 +245,14 @@ public class RoomiesBalanceTests
     {
         Assert.That(GameType("DeliveryItem").GetMethod("ActualDamage").Invoke(null, new object[] { value, damage }), Is.EqualTo(expected));
     }
+
+    [TestCase(1000, 300, 500, "購入後 ¥700\n家賃より ¥200 余る")]
+    [TestCase(800, 300, 500, "購入後 ¥500\n家賃より ¥0 余る")]
+    [TestCase(500, 300, 500, "購入後 ¥200\n家賃まで あと ¥300")]
+    [TestCase(100, 300, 500, "購入資金 あと ¥200")]
+    [TestCase(2147483647, 0, 500, "購入後 ¥2,147,483,647\n家賃より ¥2,147,483,147 余る")]
+    public void FurniturePreviewShowsBalanceAndRentGap(int balance, int cost, int rent, string expected)
+    {
+        Assert.That(GameType("RoomComputerUI").GetMethod("PurchasePreview").Invoke(null, new object[] { balance, cost, rent }), Is.EqualTo(expected));
+    }
 }
