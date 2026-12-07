@@ -11,13 +11,15 @@ public static class GameInputBlock
 {
     private static bool comic;
     private static bool sumo;
+    private static bool casinoMenu;
 
     /// <summary>移動・視点・操作をすべて止めるか。</summary>
-    public static bool Movement => comic || MansionJob.Moving;
+    public static bool Movement => comic || casinoMenu || MansionJob.Moving;
 
     /// <summary>「使う」操作（E・F・左クリックで掘るなど）を止めるか。</summary>
-    public static bool Interact => comic || sumo || MansionJob.Moving;
+    public static bool Interact => comic || sumo || casinoMenu || MansionJob.Moving;
 
+    public static void SetCasinoMenu(bool on) => casinoMenu = on;
     public static void SetComic(bool on) => comic = on;
     public static void SetSumo(bool on) => sumo = on;
 
@@ -26,5 +28,6 @@ public static class GameInputBlock
     {
         comic = false;
         sumo = false;
+        casinoMenu = false;
     }
 }

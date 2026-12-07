@@ -59,66 +59,42 @@ public class CasinoClerk : HomeAppliance
 
     public override bool CanInteract() => IsSpawned && CasinoAccess.Instance != null;
 
-    public override string Label
-    {
-        get
-        {
-            CasinoAccess access = CasinoAccess.Instance;
-            if (sellsFloor < 2 || access == null || access.HasBoughtKeyFor(sellsFloor)) return "店の人と話す";
-            return $"{sellsFloor}階の鍵を買う ¥{CasinoAccess.KeyPrice(sellsFloor):N0}";
-        }
-    }
+    public override string Label => sellsFloor < 2 ? "店の人と話す" : "鍵の購入メニュー";
 
     public override void Interact()
     {
         if (!IsSpawned) return;
-        TalkServerRpc();
+        if (sellsFloor < 2) { TalkServerRpc(); return; }
+        if (CasinoKeyMenu.Instance != null) CasinoKeyMenu.Instance.Open(this);
     }
 
     [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
     private void TalkServerRpc(RpcParams rpcParams = default)
     {
-        ulong sender = rpcParams.Receive.SenderClientId;
-        if (!ServerIsNear(sender)) return;
-
-        CasinoAccess access = CasinoAccess.Instance;
-        if (access == null) return;
-
-        // 鍵を売らない店の人：話すだけ
-        if (sellsFloor < 2)
-        {
-            Chat();
-            NodRpc(false);
-            return;
-        }
-
-        switch (access.ServerBuyKey(sellsFloor, sender))
-        {
-            case CasinoAccess.BuyResult.Bought:
-                Announce($"{sellsFloor}階の鍵を買った",
-                    "エレベーターの鍵穴に挿すと、上の階へ行けるようになる。", NightEventManager.StyleFun);
-                if (bubble != null) bubble.ServerSay("お買い上げ、ありがとうございます。");
-                NodRpc(true);
-                break;
-
-            case CasinoAccess.BuyResult.NotEnoughMoney:
-                Say(sender, $"{sellsFloor}階の鍵は ¥{CasinoAccess.KeyPrice(sellsFloor):N0} です。共同口座が足りないようですね。");
-                break;
-
-            case CasinoAccess.BuyResult.AlreadyBought:
-                if (access.HasUnusedKey)
-                    Say(sender, "鍵はもうお渡ししました。エレベーターの中の鍵穴に挿してください。");
-                else
-                    Chat();
-                NodRpc(false);
-                break;
-
-            case CasinoAccess.BuyResult.NeedLowerKeyFirst:
-                Say(sender, "先に下の階の鍵をお求めください。");
-                break;
-        }
+        if (sellsFloor >= 2 || !ServerIsNear(rpcParams.Receive.SenderClientId)) return;
+        Chat();
+        NodRpc(false);
     }
 
+    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+    public void BuyKeyServerRpc(int floor, RpcParams rpcParams = default)
+    {
+        ulong sender = rpcParams.Receive.SenderClientId;
+        if (sellsFloor < 2 || !ServerIsNear(sender)) return;
+        var access = CasinoAccess.Instance;
+        var result = access != null ? access.ServerBuyKey(floor, sender) : CasinoAccess.BuyResult.Unavailable;
+        string line = result switch
+        {
+            CasinoAccess.BuyResult.Bought => $"{floor}階の鍵を買いました。エレベーターの鍵穴に挿してください。",
+            CasinoAccess.BuyResult.AlreadyBought => "その鍵は購入済みです。",
+            CasinoAccess.BuyResult.NeedLowerKeyFirst => "先に下の階の鍵を買ってください。",
+            CasinoAccess.BuyResult.NotEnoughMoney => "共同口座の残高が足りません。",
+            _ => "購入できませんでした。"
+        };
+        if (NightEventManager.Instance != null)
+            NightEventManager.Instance.ServerAnnounceTo(sender, clerkName, line, NightEventManager.StyleInfo);
+        if (result == CasinoAccess.BuyResult.Bought) NodRpc(true);
+    }
     /// <summary>お金や鍵の案内：吹き出し（全員）と、話しかけた人の画面の知らせの帯の両方に出す。</summary>
     private void Say(ulong clientId, string line)
     {
