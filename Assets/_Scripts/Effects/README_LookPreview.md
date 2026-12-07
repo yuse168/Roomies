@@ -44,4 +44,4 @@ DayManager.cs の夜の初期値（太陽 .12／環境光 .5／反射 .45）よ�
 
 今回のセッションでは Unity 操作・実撮影をしていないため、画角・実際の発光の差・撮影メニュー・Undo の実操作は別担当が確認する。PC の操作中 UI ではなくシーンにある待ち受け画面を撮る。
 
-注意：既存の再生成コード `RoomiesRoomRestyleBuilder` は夜 threshold=1、`RoomiesMaterialFinishBuilder.TimeOfDay` は朝=1.1を再設定する。今回は既存コードを変更しない条件のため残しているので、これらを再実行すると1.5から戻り得る。
+再生成コード `RoomiesRoomRestyleBuilder` と `RoomiesMaterialFinishBuilder.TimeOfDay` も threshold=1.5 に更新済み。見た目の再生成メニューを実行しても旧値（夜1／朝1.1）へ戻らない。比較撮影コードの旧値は Before 用として維持している。

@@ -686,7 +686,7 @@ internal static partial class RoomiesRoomRestyleBuilder
         }
         var tone = Get<Tonemapping>(); tone.mode.Override(TonemappingMode.ACES);
         // 値は 2026/11/13 の仕上げ（ACES。Docs/restyle_20261113/material/step10_final）にそろえてある
-        var bloom = Get<Bloom>(); bloom.threshold.Override(1f); bloom.intensity.Override(.35f); bloom.scatter.Override(.7f); bloom.tint.Override(new Color(1, .92f, .82f));
+        var bloom = Get<Bloom>(); bloom.threshold.Override(1.5f); bloom.intensity.Override(.35f); bloom.scatter.Override(.7f); bloom.tint.Override(new Color(1, .92f, .82f));
         var color = Get<ColorAdjustments>(); color.postExposure.Override(.6f); color.contrast.Override(0); color.saturation.Override(10); color.colorFilter.Override(new Color(1, .98f, .95f));
         var white = Get<WhiteBalance>(); white.temperature.Override(0); white.tint.Override(2);
         var split = Get<SplitToning>(); split.shadows.Override(new Color(.42f, .42f, .56f)); split.highlights.Override(new Color(.64f, .57f, .5f)); split.balance.Override(-10);
