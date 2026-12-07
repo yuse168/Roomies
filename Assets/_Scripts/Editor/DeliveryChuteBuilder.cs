@@ -1,4 +1,4 @@
-﻿#if UNITY_EDITOR
+#if UNITY_EDITOR
 using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -20,12 +20,12 @@ public static class DeliveryChuteBuilder
         var basePos = new Vector3(spawn.position.x, 0f, spawn.position.z);
         spawn.position = basePos + Vector3.up * 5.45f;
         so.FindProperty("spawnHeight").floatValue = 0f;
-        so.FindProperty("spawnJitter").vector2Value = new Vector2(.45f,.45f);
+        so.FindProperty("spawnJitter").vector2Value = new Vector2(.65f,.65f);
         so.ApplyModifiedPropertiesWithoutUndo();
         var tube = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
         tube.name = "Tube visual"; tube.transform.SetParent(root.transform, false);
         tube.transform.position = basePos + Vector3.up * 6.15f;
-        tube.transform.localScale = new Vector3(2.2f,.3f,2.2f);
+        tube.transform.localScale = new Vector3(2.8f,.3f,2.8f);
         Object.DestroyImmediate(tube.GetComponent<Collider>());
         var tray = GameObject.CreatePrimitive(PrimitiveType.Cube);
         tray.name = "Receiving tray"; tray.transform.SetParent(root.transform, false);
@@ -35,7 +35,7 @@ public static class DeliveryChuteBuilder
         Physics.SyncTransforms();
         bool hit = Physics.Raycast(spawn.position, Vector3.down, out var h, 10f, ~0, QueryTriggerInteraction.Ignore);
         EditorSceneManager.MarkSceneDirty(scene); EditorSceneManager.SaveScene(scene);
-        File.WriteAllText(@"D:\Bonchan\Roomies_save_reports\fix_20261208\delivery_chute_check.txt", $"spawn={spawn.position} height=0 jitter=(.45,.45)\ntube bottom={tube.transform.position.y - tube.transform.localScale.y}\ntray={tray.transform.position} collider={tray.GetComponent<BoxCollider>() != null} angle={tray.transform.eulerAngles}\ndownward first hit={(hit ? h.collider.name : "none")} y={(hit ? h.point.y : 0f)}\n");
+        File.WriteAllText(@"D:\Bonchan\Roomies_save_reports\fix_20261208\delivery_chute_check.txt", $"spawn={spawn.position} height=0 jitter=(.65,.65)\ntube bottom={tube.transform.position.y - tube.transform.localScale.y}\ntray={tray.transform.position} collider={tray.GetComponent<BoxCollider>() != null} angle={tray.transform.eulerAngles}\ndownward first hit={(hit ? h.collider.name : "none")} y={(hit ? h.point.y : 0f)}\n");
     }
 }
 #endif
