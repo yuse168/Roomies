@@ -38,7 +38,36 @@ public class HudThemer : MonoBehaviour
     [SerializeField] private Image rentProgress;
     [SerializeField] private TMP_Text objectiveLabel;
 
+    [Header("家賃直前の警告（既存音）")]
+    [SerializeField] private string rentWarningSound = "mining/warning";
+    [SerializeField, Range(0f, 1f)] private float rentWarningVolume = 0.5f;
+    [SerializeField, Min(0.1f)] private float rentShakeSeconds = 0.8f;
+    [SerializeField] private float rentShakeDegrees = 3f;
+    private bool warningWindow;
+    private float shakeRemaining;
+    private Quaternion cardRotation;
+    private bool capturedRotation;
     private float rentPulse;
+
+    public static string RentGapText(int balance, int rent)
+    {
+        long gap = (long)rent - balance;
+        return gap > 0 ? $"家賃まで あと ¥{gap:N0}" : "家賃を確保済み";
+    }
+    // 既存の日数は支払い当日が1。前夜・当日夜の開始時のみ警告。
+    public static bool IsRentWarningTime(int days, bool night, bool over) => night && !over && days >= 1 && days <= 2;
+
+    private void UpdateRentWarning(DayManager dm)
+    {
+        bool due = dm != null && dm.IsSpawned && IsRentWarningTime(dm.DaysUntilRent, dm.IsNight, dm.IsGameOver);
+        if (due && !warningWindow) { GameAudio.Play(rentWarningSound, rentWarningVolume); shakeRemaining = rentShakeSeconds; }
+        warningWindow = due;
+        if (moneyCardRect == null) return;
+        if (!capturedRotation) { cardRotation = moneyCardRect.localRotation; capturedRotation = true; }
+        shakeRemaining = Mathf.Max(0f, shakeRemaining - Time.unscaledDeltaTime);
+        float angle = shakeRemaining > 0f ? Mathf.Sin((rentShakeSeconds - shakeRemaining) * 36f) * rentShakeDegrees * shakeRemaining / Mathf.Max(0.1f, rentShakeSeconds) : 0f;
+        moneyCardRect.localRotation = cardRotation * Quaternion.Euler(0f, 0f, angle);
+    }
 
     private void Awake()
     {
@@ -361,6 +390,7 @@ public class HudThemer : MonoBehaviour
 
         UpdateMoney(dm);
         UpdateRentChip(dm);
+        UpdateRentWarning(dm);
         UpdateTimerBar(dm);
         if(objectiveLabel!=null && dm!=null)
         {
@@ -410,9 +440,7 @@ public class HudThemer : MonoBehaviour
         }
 
         // 記号は日本語フォントに無い場合があるので使わず、言葉で示す
-        moneyRequiredLabel.text = enough
-            ? $"必要 ¥{required:N0}"
-            : $"あと ¥{required - current:N0}";
+        moneyRequiredLabel.text = RentGapText(current, required);
         moneyRequiredLabel.color = enough
             ? new Color(1f, 1f, 1f, 0.62f)
             : UITheme.Sun;
@@ -433,15 +461,15 @@ public class HudThemer : MonoBehaviour
             rentPulse += Time.unscaledDeltaTime * 3.4f;
             float pulse = 0.5f + 0.5f * Mathf.Sin(rentPulse);
             rentChip.color = Color.Lerp(UITheme.Red, UITheme.Shade(UITheme.Red, 0.35f), pulse);
-            rentChipLabel.text = days <= 0
+            rentChipLabel.text = days <= 1
                 ? "今夜が家賃の支払い日"
-                : $"家賃支払いまであと {days}日";
+                : $"家賃支払いまであと {days - 1}日";
         }
         else
         {
             rentPulse = 0f;
             rentChip.color = Color.clear;
-            rentChipLabel.text = $"家賃支払いまであと <size=135%><color=#{RentDaysHex}>{days}日</color></size>";
+            rentChipLabel.text = $"家賃支払いまであと <size=135%><color=#{RentDaysHex}>{days - 1}日</color></size>";
         }
 
         rentChipLabel.color = Color.white;

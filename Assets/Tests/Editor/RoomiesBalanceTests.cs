@@ -219,4 +219,21 @@ public class RoomiesBalanceTests
         entryType.GetField("volume").SetValue(entry, volume);
         return entry;
     }
+
+    [TestCase(100, 500, "家賃まで あと ¥400")]
+    [TestCase(500, 500, "家賃を確保済み")]
+    [TestCase(800, 500, "家賃を確保済み")]
+    public void RentHudShowsShortfall(int money, int rent, string expected)
+    {
+        Assert.That(GameType("HudThemer").GetMethod("RentGapText").Invoke(null, new object[] { money, rent }), Is.EqualTo(expected));
+    }
+    [TestCase(3, true, false, false)]
+    [TestCase(2, true, false, true)]
+    [TestCase(1, true, false, true)]
+    [TestCase(1, false, false, false)]
+    [TestCase(1, true, true, false)]
+    public void RentWarningOnlyNearPaymentNight(int days, bool night, bool over, bool expected)
+    {
+        Assert.That(GameType("HudThemer").GetMethod("IsRentWarningTime").Invoke(null, new object[] { days, night, over }), Is.EqualTo(expected));
+    }
 }
