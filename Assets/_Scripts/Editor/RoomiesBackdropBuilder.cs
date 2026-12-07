@@ -57,12 +57,12 @@ internal static partial class RoomiesBackdropBuilder
         // 家を出て左（-X側）のすぐ近く。頭上を電車が通る
         BuildRailway(root.transform, "Railway near (west)",
             new Vector3(-13f, 0f, 0f), 90f, deckHeight: 12f, length: 520f,
-            pierCollider: true, waitSeconds: 16f, startDelay: 3f, speed: 26f);
+            pierCollider: true, waitSeconds: 60f, startDelay: 15f, speed: 26f);
 
         // 海の上の遠い高架（奥行き用）
         BuildRailway(root.transform, "Railway far (east)",
             new Vector3(180f, 0f, 0f), 90f, deckHeight: 10f, length: 620f,
-            pierCollider: false, waitSeconds: 24f, startDelay: 18f, speed: 42f,
+            pierCollider: false, waitSeconds: 90f, startDelay: 45f, speed: 42f,
             detailed: false);
 
         // 自然物の作り直し（2026/11/13）：境界の外の起伏のある地面（道・家・木の足元は平らに残す）
