@@ -40,6 +40,13 @@ public class GameBalance : ScriptableObject
         loaded = false;
     }
 
+    [Header("怪しい館の片付けバイト")]
+    [Tooltip("依頼の順番。ホストが依頼日ごとに選び全員へ同期する。空なら Clean。")]
+    public MansionKind[] mansionJobKinds = { MansionKind.Clean, MansionKind.Ruined };
+    [Min(1)] public int mansionJobIntervalDays = 3;
+    [Min(10)] public float mansionJobSeconds = 300f;
+    [Min(0)] public int mansionTrashReward = 20;
+
     [Header("家賃")]
     [Tooltip("1回目の家賃")]
     [Min(0)] public int baseRent = 500;
@@ -47,8 +54,14 @@ public class GameBalance : ScriptableObject
     [Tooltip("家賃を1回払うたびに、次回の家賃へ上乗せする額（難易度上昇）")]
     [Min(0)] public int rentIncreasePerCycle = 150;
 
-    [Tooltip("家賃がこれ以上は上がらない上限")]
-    [Min(0)] public int maxRent = 2000;
+    [Tooltip("家賃がこれ以上は上がらない上限。0 なら上限なし（払えなくなるまで上がり続ける）")]
+    [Min(0)] public int maxRent = 0;
+
+    [Tooltip("この回数までは「1回ごとに rentIncreasePerCycle ずつ」のゆるい上がり方のまま（最初の数日の遊びやすさを守る）")]
+    [Min(1)] public int rentGentleCycles = 3;
+
+    [Tooltip("ゆるい期間のあと、1回ごとに上がり幅へさらに足す額（R.E.P.O. のノルマのように、だんだん急になる）")]
+    [Min(0)] public int rentIncreaseGrowth = 50;
 
     [Header("夜イベント")]
     [Tooltip("Dayが1増えるごとに金額へ足す割合（0.3なら1日ごとに+30%）")]
@@ -215,13 +228,22 @@ public class GameBalance : ScriptableObject
 
     /// <summary>
     /// 何周目の家賃か（1始まり）に対する請求額。
-    /// 1周目は `baseRent`、以降は `rentIncreasePerCycle` ずつ上がる（`maxRent` 止まり）。
+    /// 1周目は `baseRent`、以降は `rentIncreasePerCycle` ずつ上がる。
+    /// `rentGentleCycles` 回目までは今までどおりの上がり方。そのあとは上がり幅が
+    /// 1回ごとに `rentIncreaseGrowth` ずつ増える（だんだん急になる）。
+    /// `maxRent` が 0 より大きければそこで止まる（0 なら上限なし）。
     /// </summary>
     public int RentForCycle(int cycle)
     {
         int index = Mathf.Max(0, cycle - 1);
         long amount = baseRent + (long)rentIncreasePerCycle * index;
-        return (int)Mathf.Min(amount, maxRent);
+
+        // ゆるい期間を過ぎた回数 n に対して、growth × (1 + 2 + … + n) を足す
+        long steep = Mathf.Max(0, index - (Mathf.Max(1, rentGentleCycles) - 1));
+        amount += (long)rentIncreaseGrowth * steep * (steep + 1) / 2;
+
+        if (maxRent > 0) amount = System.Math.Min(amount, maxRent);
+        return (int)System.Math.Min(amount, int.MaxValue);
     }
 
     /// <summary>夜イベントの金額倍率（Dayが進むほど上がる）。</summary>

@@ -93,7 +93,7 @@ public class RunSaveManager : MonoBehaviour
 
         // 中身が変わっていないときは書かない（ディスクを触る回数を減らす）
         string signature = $"{data.day}/{data.time}/{data.sharedMoney}/{data.rentSurcharge}/{data.furniture.Count}" +
-                           $"/{data.casinoKeysBought}/{data.casinoKeysUsed}" +
+                           $"/{data.casinoKeysBought}/{data.casinoKeysUsed}/{data.mansionJobUsedDay}" +
                            $"/{string.Join(",", data.stockHoldings)}";   // 株の値段は毎回動くので、持ち株が変わったときだけ（値段はときどき書く保存で残る）
         bool forced = forceSaveInterval > 0f && Time.time >= nextForceSaveTime;
         if (signature == lastSignature && !forced) return;
@@ -150,6 +150,7 @@ public class RunSaveManager : MonoBehaviour
 
         day.ServerApplySavedState(data.day, data.time, data.remainingSeconds, data.rentSurcharge);
         money.ServerRestoreBalance(data.sharedMoney);
+        MansionJob.Instance?.ServerRestoreUsedDay(data.mansionJobUsedDay);
         if (casino != null) casino.ServerRestore(data.casinoKeysBought, data.casinoKeysUsed);
         if (stocks != null) stocks.ServerRestore(data.stockPrices, data.stockHoldings, data.stockCostBasis);
 
@@ -198,15 +199,15 @@ public class RunSaveManager : MonoBehaviour
         {
             if (pendingPlayerMoney[i].name != name) continue;
 
-            int amount = Mathf.Max(0, pendingPlayerMoney[i].earning);
+            SavedPlayerMoney saved = pendingPlayerMoney[i];
+            int amount = Mathf.Max(0, saved.earning);
             pendingPlayerMoney.RemoveAt(i);
-
-            if (amount <= 0) return;
 
             var earning = display.GetComponent<PlayerEarning>();
             if (earning == null) return;
 
-            earning.AddEarning(amount);
+            // 所持金は「稼いだ」に数えずに戻す。結果画面の数（稼いだ・使った）もそのまま戻す
+            earning.ServerRestoreSaved(amount, saved.earned, saved.spent);
             Debug.Log($"[Save] {name} の所持金 ¥{amount} を戻しました");
             return;
         }
@@ -239,6 +240,8 @@ public class RunSaveManager : MonoBehaviour
         StockMarket stocks = StockMarket.Instance;
         if (stocks != null && stocks.IsSpawned) stocks.ServerCapture(data);
 
+        data.mansionJobUsedDay = MansionJob.Instance != null ? MansionJob.Instance.UsedDay : 0;
+
         foreach (NetworkFurniture furniture in FindObjectsByType<NetworkFurniture>(FindObjectsSortMode.None))
         {
             if (furniture == null || !furniture.IsSpawned) continue;
@@ -266,7 +269,13 @@ public class RunSaveManager : MonoBehaviour
                 string name = display.PlayerName;
                 if (string.IsNullOrEmpty(name)) continue;
 
-                data.players.Add(new SavedPlayerMoney { name = name, earning = earning.GetEarning() });
+                data.players.Add(new SavedPlayerMoney
+                {
+                    name = name,
+                    earning = earning.GetEarning(),
+                    earned = earning.RunEarned,
+                    spent = earning.RunSpent,
+                });
             }
         }
 

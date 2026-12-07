@@ -38,7 +38,98 @@ public class HudThemer : MonoBehaviour
     [SerializeField] private Image rentProgress;
     [SerializeField] private TMP_Text objectiveLabel;
 
+    [Header("家賃直前の警告（既存音）")]
+    [SerializeField] private string rentWarningSound = "mining/warning";
+    [SerializeField, Range(0f, 1f)] private float rentWarningVolume = 0.5f;
+    [SerializeField, Min(0.1f)] private float rentShakeSeconds = 0.8f;
+    [SerializeField] private float rentShakeDegrees = 3f;
+    private bool warningWindow;
+    private float shakeRemaining;
+    private Quaternion cardRotation;
+    private bool capturedRotation;
+    [Header("配達事故（配置メニューで置く・固定4枠）")]
+    [SerializeField] private TMP_Text[] damageNotices = new TMP_Text[0];
+    [SerializeField, Min(0.1f)] private float damageNoticeSeconds = 1.2f;
+    [SerializeField] private float damageNoticeRise = 40f;
+    private readonly Vector3[] damagePositions = new Vector3[4];
+    private readonly float[] damageTimers = new float[4];
+    private int nextDamageSlot;
+    public static string DamageNoticeText(int amount) => $"ガシャッ / −¥{amount:N0}";
+
+    public void ShowDeliveryDamage(Vector3 position, int amount)
+    {
+        int count = Mathf.Min(4, damageNotices.Length);
+        if (amount <= 0 || count == 0) return;
+        int slot = nextDamageSlot++ % count;
+        damagePositions[slot] = position;
+        damageTimers[slot] = damageNoticeSeconds;
+        if (damageNotices[slot] != null) damageNotices[slot].text = DamageNoticeText(amount);
+    }
+
+    private void UpdateDamageNotices()
+    {
+        Camera camera = Camera.main;
+        for (int i = 0; i < Mathf.Min(4, damageNotices.Length); i++)
+        {
+            var text = damageNotices[i];
+            if (text == null) continue;
+            damageTimers[i] = Mathf.Max(0f, damageTimers[i] - Time.unscaledDeltaTime);
+            Vector3 screen = camera != null ? camera.WorldToScreenPoint(damagePositions[i]) : Vector3.back;
+            bool visible = damageTimers[i] > 0f && screen.z > 0f;
+            text.enabled = visible;
+            if (!visible) continue;
+            var parent = text.rectTransform.parent as RectTransform;
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, screen, null, out Vector2 local);
+            text.rectTransform.anchoredPosition = local + Vector2.up * (damageNoticeSeconds - damageTimers[i]) * damageNoticeRise;
+        }
+    }
+
+#if UNITY_EDITOR
+    public void EditorBuildDamageNotices()
+    {
+        Transform canvas = transform.Find("HudCanvas");
+        if (canvas == null) { Debug.LogError("先に Build HUD を実行してください。"); return; }
+        UnityEditor.Undo.RecordObject(this, "Build delivery notices");
+        damageNotices = new TMP_Text[4];
+        for (int i = 0; i < 4; i++)
+        {
+            string name = "DeliveryDamage" + i;
+            Transform old = canvas.Find(name);
+            if (old != null) UnityEditor.Undo.DestroyObjectImmediate(old.gameObject);
+            var text = UITheme.Label(canvas, name, DamageNoticeText(50), 30f, UITheme.Red, TextAlignmentOptions.Center, true);
+            UnityEditor.Undo.RegisterCreatedObjectUndo(text.gameObject, "Build delivery notices");
+            if (moneyValueLabel != null) text.font = moneyValueLabel.font;
+            text.rectTransform.anchorMin = text.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            text.rectTransform.sizeDelta = new Vector2(360f, 60f);
+            text.rectTransform.anchoredPosition = new Vector2(0f, i * 65f);
+            text.raycastTarget = false;
+            text.enabled = false;
+            damageNotices[i] = text;
+        }
+        UnityEditor.EditorUtility.SetDirty(this);
+    }
+#endif
     private float rentPulse;
+
+    public static string RentGapText(int balance, int rent)
+    {
+        long gap = (long)rent - balance;
+        return gap > 0 ? $"家賃まで あと ¥{gap:N0}" : "家賃を確保済み";
+    }
+    // 既存の日数は支払い当日が1。前夜・当日夜の開始時のみ警告。
+    public static bool IsRentWarningTime(int days, bool night, bool over) => night && !over && days >= 1 && days <= 2;
+
+    private void UpdateRentWarning(DayManager dm)
+    {
+        bool due = dm != null && dm.IsSpawned && IsRentWarningTime(dm.DaysUntilRent, dm.IsNight, dm.IsGameOver);
+        if (due && !warningWindow) { GameAudio.Play(rentWarningSound, rentWarningVolume); shakeRemaining = rentShakeSeconds; }
+        warningWindow = due;
+        if (moneyCardRect == null) return;
+        if (!capturedRotation) { cardRotation = moneyCardRect.localRotation; capturedRotation = true; }
+        shakeRemaining = Mathf.Max(0f, shakeRemaining - Time.unscaledDeltaTime);
+        float angle = shakeRemaining > 0f ? Mathf.Sin((rentShakeSeconds - shakeRemaining) * 36f) * rentShakeDegrees * shakeRemaining / Mathf.Max(0.1f, rentShakeSeconds) : 0f;
+        moneyCardRect.localRotation = cardRotation * Quaternion.Euler(0f, 0f, angle);
+    }
 
     private void Awake()
     {
@@ -359,8 +450,10 @@ public class HudThemer : MonoBehaviour
     {
         var dm = DayManager.Instance;
 
+        UpdateDamageNotices();
         UpdateMoney(dm);
         UpdateRentChip(dm);
+        UpdateRentWarning(dm);
         UpdateTimerBar(dm);
         if(objectiveLabel!=null && dm!=null)
         {
@@ -410,9 +503,7 @@ public class HudThemer : MonoBehaviour
         }
 
         // 記号は日本語フォントに無い場合があるので使わず、言葉で示す
-        moneyRequiredLabel.text = enough
-            ? $"必要 ¥{required:N0}"
-            : $"あと ¥{required - current:N0}";
+        moneyRequiredLabel.text = RentGapText(current, required);
         moneyRequiredLabel.color = enough
             ? new Color(1f, 1f, 1f, 0.62f)
             : UITheme.Sun;
@@ -433,15 +524,15 @@ public class HudThemer : MonoBehaviour
             rentPulse += Time.unscaledDeltaTime * 3.4f;
             float pulse = 0.5f + 0.5f * Mathf.Sin(rentPulse);
             rentChip.color = Color.Lerp(UITheme.Red, UITheme.Shade(UITheme.Red, 0.35f), pulse);
-            rentChipLabel.text = days <= 0
+            rentChipLabel.text = days <= 1
                 ? "今夜が家賃の支払い日"
-                : $"家賃支払いまであと {days}日";
+                : $"家賃支払いまであと {days - 1}日";
         }
         else
         {
             rentPulse = 0f;
             rentChip.color = Color.clear;
-            rentChipLabel.text = $"家賃支払いまであと <size=135%><color=#{RentDaysHex}>{days}日</color></size>";
+            rentChipLabel.text = $"家賃支払いまであと <size=135%><color=#{RentDaysHex}>{days - 1}日</color></size>";
         }
 
         rentChipLabel.color = Color.white;

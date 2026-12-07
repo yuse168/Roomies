@@ -40,11 +40,41 @@ public class DeliveryItem : NetworkBehaviour
     [Tooltip("シーンに直接置いた箱の種類（集荷場から出た箱は集荷場が決める）。rare_Box はオン")]
     [SerializeField] private bool rareByDefault;
 
+    [Header("館の品物（配達箱はオフ）")]
+    [SerializeField] private bool useCustomValue;
+    [SerializeField, Min(0)] private int customValue = 100;
+
     private readonly NetworkVariable<bool> isRareItem = new(false);
     private readonly NetworkVariable<int> startValue = new(0);
     private readonly NetworkVariable<int> currentValue = new(0);
 
+    [Header("事故の通知（サーバーで近くの人だけへ）")]
+    [SerializeField, Min(1f)] private float damageNoticeDistance = 18f;
+    [SerializeField, Min(0.1f)] private float damageNoticeInterval = 0.6f;
+    private int pendingDamage;
+    private float nextDamageNotice;
     private bool isBroken;
+
+    public static int ActualDamage(int value, int amount) => Mathf.Min(Mathf.Max(0, value), Mathf.Max(0, amount));
+
+    private void Update()
+    {
+        if (IsServer && IsSpawned && pendingDamage > 0 && Time.time >= nextDamageNotice) FlushDamageNotice();
+    }
+
+    private void FlushDamageNotice()
+    {
+        if (pendingDamage <= 0 || NetworkManager == null) return;
+        Vector3 position = transform.position + Vector3.up;
+        foreach (var client in NetworkManager.ConnectedClientsList)
+        {
+            var player = client.PlayerObject;
+            if (player == null || (player.transform.position - transform.position).sqrMagnitude > damageNoticeDistance * damageNoticeDistance) continue;
+            DamagedRpc(position, pendingDamage, RpcTarget.Single(client.ClientId, RpcTargetUse.Temp));
+        }
+        pendingDamage = 0;
+        nextDamageNotice = Time.time + damageNoticeInterval;
+    }
     private float noDamageUntil;
     private DeliveryZone ownerZone;
     private CarryableObject carry;
@@ -63,7 +93,7 @@ public class DeliveryItem : NetworkBehaviour
         if (!IsServer) return;
 
         GameBalance balance = GameBalance.Current;
-        int value = rare ? balance.rareBoxValue : balance.normalBoxValue;
+        int value = useCustomValue ? Mathf.Max(0, customValue) : rare ? balance.rareBoxValue : balance.normalBoxValue;
 
         isRareItem.Value = rare;
         startValue.Value = value;
@@ -131,15 +161,19 @@ public class DeliveryItem : NetworkBehaviour
     {
         if (!IsServer || isBroken || amount <= 0) return;
 
-        int next = Mathf.Max(0, currentValue.Value - amount);
+        int loss = ActualDamage(currentValue.Value, amount);
+        if (loss == 0) return;
+        int next = currentValue.Value - loss;
+        pendingDamage += loss;
         currentValue.Value = next;
 
         if (next > 0)
         {
-            DamagedRpc(transform.position, amount);
+            if (Time.time >= nextDamageNotice) FlushDamageNotice();
             return;
         }
 
+        FlushDamageNotice(); // 消えた箱の表示もHUDに残す
         isBroken = true;
         BrokenRpc(transform.position, isRareItem.Value);
 
@@ -157,10 +191,11 @@ public class DeliveryItem : NetworkBehaviour
         if (zone != null) zone.ServerRefill();
     }
 
-    [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
-    private void DamagedRpc(Vector3 position, int amount)
+    [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
+    private void DamagedRpc(Vector3 position, int amount, RpcParams rpcParams = default)
     {
-        GameAudio.PlayAt(damageSoundKey, position, 0.9f, 0.08f, 18f);
+        GameAudio.PlayAt(damageSoundKey, position, 0.9f, 0.08f, damageNoticeDistance);
+        GameUIRefs.Instance?.Hud?.ShowDeliveryDamage(position, amount);
     }
 
     [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]

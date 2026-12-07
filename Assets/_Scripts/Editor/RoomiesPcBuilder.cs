@@ -242,6 +242,17 @@ internal static class RoomiesPcBuilder
         return (b, t);
     }
 
+    [MenuItem("Roomies/PC/4 Add Purchase Previews In Open UI Scene")]
+    private static void AddPurchasePreviews()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+        var ui = Object.FindAnyObjectByType<RoomComputerUI>(FindObjectsInactive.Include);
+        if (ui == null || ui.gameObject.scene.name != "GameRoomUI") { Debug.LogError("GameRoomUI を開いてください。"); return; }
+        ui.EditorAddPurchasePreviews();
+        EditorSceneManager.MarkSceneDirty(ui.gameObject.scene);
+        Debug.Log("[PC] 購入後の表示を追加しました。見た目を確認してシーンを保存してください。");
+    }
+
     [MenuItem("Roomies/PC/3 Build Desktop UI")]
     internal static void BuildDesktopUI()
     {
@@ -557,6 +568,8 @@ internal static class RoomiesPcBuilder
         SetArray(so.FindProperty("appWindows"), windows);
         SetArray(so.FindProperty("windowCloseButtons"), windowClose);
         so.ApplyModifiedPropertiesWithoutUndo();
+
+        ui.EditorAddPurchasePreviews();
 
         // 閉じているときは見えない（Awake でも閉じる）
         group.alpha = 0f; group.interactable = false; group.blocksRaycasts = false;

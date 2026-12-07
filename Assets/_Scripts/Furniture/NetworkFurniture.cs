@@ -288,6 +288,16 @@ public class NetworkFurniture : NetworkBehaviour
     /// いまの位置から真下の床を探して、その上に載せ直す（サーバーのみ）。
     /// 買った家具が配達地点の高さのまま床に埋まるのを防ぐ。
     /// </summary>
+    public void ServerRelease()
+    {
+        if (!IsServer || !isHeld.Value) return;
+        transform.position = SnapPositionToGround(transform.position, null);
+        isHeld.Value = false;
+        holderClientId.Value = ulong.MaxValue;
+        holderPlayerObjectId.Value = ulong.MaxValue;
+        ApplyHeldState(false);
+    }
+
     public void ServerPlaceOnGround()
     {
         if (!IsServer) return;

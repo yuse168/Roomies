@@ -371,6 +371,7 @@ public partial class StoreShop : CasinoGame
                 ServerCancel(true);
                 return;
             }
+            PlayerEarning.ServerAddSpent(sender, checkoutTotal.Value);   // 結果画面の「いちばん使った人」
             if (!NightFridge.Instance.ServerStockBought())
             {
                 // 同じ瞬間に冷蔵庫の側で補充された：払った分を戻す（ふつうは起きない）

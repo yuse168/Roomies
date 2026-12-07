@@ -1,4 +1,70 @@
-# PROGRESS.md
+## 2026/12/07｜Effects 制作用 Look Preview・Bloom 比較
+- 朝夜の共有Profileと照明プレビュー、任意シーン配置・Undo、比較撮影コードを追加。控え後に本編参照4プロファイルと再生成2コードのthresholdだけ1.5へ統一、材質候補一覧を記録。両csprojビルド確認／Unity操作・撮影・Undo目視は未実施。
+
+## 2026/12/07｜館の片付けバイト：仮館の配置メニューと確認手順
+
+- `Roomies/Mansion/1 Create Mansion Scene` → GameRoom で `2 Place Job Flyer In Open Scene` → GameRoomUI を追加で開いて `3 Build Status In Open UI Scene`。2・3 の後に各シーンを保存。1 は館・20品・トラック・捨て場・帰還ベルの prefab と新シーンを作り、Build Settings へ追加してから館を閉じる。既存の館・配置済み入口・UIは再生成しない。
+- 移動中だけ GameInputBlock を通して操作を停止。投票後に家具を持った場合も出発時に解除し、帰宅確認は保存した町の位置との距離で判定（館の位置に依存しない）。NetworkFurniture にサーバー用の解除を追加。
+- 詳細・数値・2人以上での受入確認は `Docs/mansion_job_setup.md`。Clean / Ruined の選択データとシーンの差替点、途中終了時の扱いも記録。
+- 確認: 最終の両アセンブリ dotnet build エラー0・既存警告16。生成csprojに未収録の新規ファイルは一時 targets で補った（本体未変更）。前任の純C# NUnit計算テスト3本は独立した .NET runner で全通過。Unity EditModeランナー・NGO IL処理・配置メニュー・目視・複数人Steamは未確認。シーン・prefab・assetファイルはこの作業で直接書き換えていない。
+- 規約と既存コードの不一致: AGENTS.md はUIThemeをエディタからだけ使用する方針だが、既存 PlayerInteract.Start は UITheme.BuildInteractChip で操作チップを実行時生成。既存の操作経路を踏襲し、この既存部分は未変更。新規UIはGameRoomUIへエディタ配置。
+
+## 2026/12/07｜館の片付けバイト：ホスト主導のイベント本体
+
+- 前任 e1c3f9d / 4415614 の MansionJobRules を使用。HomeAppliance の既存 E 操作で参加・取消。NGO の Additive 読込完了後に PlayerSpawnSync.ServerTeleport で全員移動。町と GameRoomUI、日付・口座・家具を残し、館の間は日付の時計を停止。
+- 人数・残り時間・積荷・損傷・結果を NetworkVariable から全員へ表示。接続中の全員一致、途中参加・切断、読込失敗・タイムアウト中止、帰還してから館をアンロード。制限時間か帰還ベルの全員一致でホストが1回だけ入金。持ち中のお宝は対象外。家具を持った出発は不可。
+- DeliveryItem に既存配達箱と独立した任意の初期価格（0含む）を追加。CarryableObject と既存の衝突減額・破損・値札を利用。ゴミは専用捨て場で少額報酬を貯め、帰還精算。
+- GameBalance: mansionJobIntervalDays=3（朝だけ・同日1回）、mansionJobSeconds=300、mansionTrashReward=20、mansionJobKinds=[Clean,Ruined]。依頼日順でホストが種類を選び同期。JobFlyer の cleanScene / ruinedScene は両方 MansionJob（仮）で、後で別シーンに差替可。Clean=03.png（成金のゴミ屋敷マンション）、Ruined=07_boro_b.png（1番洋館のボロいB）。今回はアート未変更。
+- 消化した依頼日を既存セーブ形式へ追加し、ロードし直した同日の再受注を防止。館の途中で終了した場合は町から再開（途中の館・未精算荷物は保存しない）。既存のセーブバージョンは維持。
+- 控え: D:/Bonchan/Roomies_save_reports/mansion-backup-20261207。開始時の casino_window_glass.mat / Player.prefab 等の未コミット変更は触らず、コミット対象外。
+- 確認: Assembly-CSharp と Assembly-CSharp-Editor の dotnet build がエラー0（既存警告16）。生成csprojには前任 MansionJobRules と今回の新規C#が未収録のため、プロジェクト外の一時 mansion-validation.targets の Compile で補って検証（csprojは未変更）。Unity再生成後の通常ビルド、NGO IL処理・配置メニュー実行・EditModeテスト・複数人Playは未確認。次の区切りで配置メニューと確認手順を記録。
+
+## 2026/12/07繝ｻ迚・ｻ倥￠繝舌う繝医・險育ｮ暦ｼ井ｽ懈･ｭ騾比ｸｭ・・
+- 蜿ょ刈閠・・蜩｡縺ｮ遒ｺ隱阪・≡鬘阪・蜉邂励・謳榊､ｱ縲・幕蛯ｬ譌･縺ｮ險育ｮ励ｒ `MansionJobRules` 縺ｫ霑ｽ蜉縺励・ditMode 繝・せ繝医ｒ逕ｨ諢上＠縺溘・- 繧､繝吶Φ繝域悽菴薙・壻ｿ｡縲√す繝ｼ繝ｳ遘ｻ蜍輔・・鄂ｮ繝｡繝九Η繝ｼ縲；ameBalance 縺ｨ縺ｮ謗･邯壹・譛ｪ螳溯｣・ゅユ繧ｹ繝亥ｮ溯｡後ｂ譛ｪ遒ｺ隱阪・# PROGRESS.md
+
+- 2026/12/07 追記：結果行のプレハブ配置・batchmode入口を確認。EditMode は285件通過・1件失敗（CasinoTextsHaveTheirGlyphs：♠ のフォント不足、終わり方の差分とは無関係）・1件スキップ。
+- 実際に遊んでの確認・写真は未確認（PC Use が Unity 操作を拒否）。既存フォントの未コミット変更は変更・コミット対象外。
+
+## 2026/12/07｜④ 友達と始める手順を表示
+
+- ロビーに「ホストが部屋を作る → 友達がSteamの招待から参加 → ホストが開始」と全員Steam起動・ログイン必須の短い案内。既存フォント・メニュー様式を使用。新規VCなし。
+- ゆせさん実行待ち：MainMenuSteamで Roomies/UI/Add Friend Start Guide In Open Menu Scene。シーン未変更。案内文のEditModeテスト追加、画面付きUnity起動中のためテスト実行・実画面とSteam招待の通し確認は未実施。
+
+## 2026/12/07｜③ 家具購入後の残高を表示
+
+- 各家具カードに購入後の口座残高と家賃との差（不足・余り）を追加。購入不可は必要資金を表示。家具の効果は既存のFurnitureCatalog由来のEffectTextを維持（比較ページで有無未確認だが、元から表示あり）。
+- ゆせさん実行待ち：GameRoomUIで Roomies/PC/4 Add Purchase Previews In Open UI Scene（既存カードを残して追加）。シーン未変更。残高・差額のEditModeテスト追加。画面付きUnity起動中のためテスト実行・レイアウトと実購入未確認。
+
+## 2026/12/07｜② 配達事故を近くの人に表示
+
+- 既存減額の実損額を0.6秒間隔で集約し、サーバーで18m以内のプレイヤーだけにRPC。既存の減額音と「ガシャッ / −¥」をHUDの固定4枠でその場に表示。箱の消滅後も短く残す。
+- ゆせさん実行待ち：GameRoomUIで Roomies/Delivery/4 Build Damage Notices In Open UI Scene。シーン未変更。実損額のEditModeテスト追加、画面付きUnity起動中のためテスト実行・複数人の表示と音は未確認。
+
+## 2026/12/07｜① 家賃HUDを補強
+
+- 既存の口座カードの不足額を明記。支払い当日=1に合わせ日数を表示し、前夜・当日夜の開始時だけ既存 mining/warning と短い揺れ。シーン変更なし。
+- EditModeに不足額・警告時刻のテストを追加。画面付きUnity起動中のためテスト実行・試聴・実プレイ未確認。比較ページでは不足額の有無が未確認だが、既存HUDには表示あり。
+
+## 2026/12/07｜終わり方を R.E.P.O. 型に（家賃がだんだん急に上がる・結果画面に日数といちばん稼いだ人／使った人）
+
+- 依頼（ゆせさん 12/7 15:57〜15:58 の決定。12/7 の洗い出しの 1 番）。クリア画面は作らない
+- 家賃：`GameBalance.RentForCycle` に `rentGentleCycles`（3）と `rentIncreaseGrowth`（50）を足した。最初の 3 回（Day3・6・9：500・650・800）は前と同じ、
+  4 回目から上がり幅が 200・250・300…と増える（Day12 1,000 → Day21 1,900 → Day30 3,250 → Day45 6,500）。`maxRent` は 0＝上限なしに変えた（前は 2,000 で止まっていた）。
+  数字は `GameBalance.asset` で直せる
+- 結果画面：`GameOverScreen` に「暮らした日数」「いちばん稼いだ人」「いちばん使った人」の行を足した。ホスト（`DayManager.ServerShowGameOver`）が数えて、
+  同じ文字を全員へ RPC で配る（貧乏神ずもうのあとも同じ道）。同じ額なら「A・B」、だれも動かしていなければ「だれも稼がなかった」など
+- 数え方：`PlayerEarning` にサーバーだけの `RunEarned`（入ってきた合計）・`RunSpent`（出ていった合計）。賭け・罰金・食費の割り勘は今までの SpendEarning で、
+  家具・カジノの鍵・家具の使用料・冷蔵庫・コンビニの買い物は `PlayerEarning.ServerAddSpent` で数える。株の売り買い・家賃・夜イベントの請求は個人に数えない。
+  ルーレットの賭け金の取り消しは稼ぎに数えない（`RefundSpent`）。「もう一度」で 0 に戻す。セーブにも残す（`SavedPlayerMoney.earned / spent`。古いセーブは 0 から）。
+  選び方は `RunResult.PickTop`（Unity に触らない計算）
+- 見た目：配置ツール `Roomies/UI/Add Results To Game Over Screen`（`GameOverScreenBuilder`）がプレハブ `GameOverScreen.prefab` の中だけを書き換える
+  （シーンの画面はプレハブのインスタンスで、上書きはルートの位置だけなのでシーンは触らない）。カードは HUD の面の色（`UITheme.MenuInk`・縁 `MenuEdge`）と M PLUS U Black に、
+  日数は `UITheme.Sun`、稼いだ人は Lime・使った人は Pink の帯
+- テスト：`RoomiesBalanceTests` に家賃の上がり方（最初の 3 回が同じ・上がり幅が減らない・上限なし・桁あふれ・同梱の資産の値）と、いちばんの人の選び方（最大・同点・0・空・名前なし）を足した
+- 確認：作業のときエディタが起動していなかった（Unity のプロセス・ロックファイルなし）。生成済みの .csproj を一時的に写して dotnet でビルド
+  → ゲーム本体・Editor・テストの 3 つともコンパイルエラー 0。家賃の式と PickTop は Unity の外で同じ値を確かめた（全部一致）
+- **未確認**：Unity でのコンパイル・EditMode テストの実行・配置ツールの実行（プレハブにはまだ結果の行が無い。行が無くても画面は前のまま出る）・
+  Play Mode で 2 日遊ぶ確認・結果画面の写真。エディタを開いたら `Roomies/UI/Add Results To Game Over Screen` を 1 回実行して保存する
 
 ## 2026/12/06 18:13〜｜コインの縁の刻みを弱める（ほかはそのまま。GUID は前のまま）
 
