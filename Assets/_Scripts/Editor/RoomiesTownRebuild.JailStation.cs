@@ -103,7 +103,7 @@ internal static partial class RoomiesTownRebuild
         Cyl(g, "Flag pole", new Vector3(.45f, 3.2f, face - .4f), new Vector3(.08f, 3.2f, .08f), Mat("handle"));
         Cyl(g, "Flag pole base", new Vector3(.45f, .1f, face - .4f), new Vector3(.4f, .1f, .4f), stone);
         Box(g, "Flag", .48f, 1.6f, 5.55f, 6.25f, face - .41f, face - .39f, Mat("flag_blue"));
-        Box(g, "Flag stripe", .48f, 1.6f, 5.83f, 5.97f, face - .415f, face - .385f, Mat("flag_white"));
+        Box(g, "Flag stripe", .48f, 1.6f, 5.83f, 5.97f, face - .435f, face - .405f, Mat("flag_white"));
         // 植え込みと、通りの側の注意書きの柱
         Box(g, "Station hedge", 4.0f, 12.3f, 0, .7f, face - .65f, face - .1f, Mat("planter_leaf"));
         Box(g, "Hedge planter", 3.95f, 12.35f, 0, .3f, face - .7f, face - .05f, stone);
@@ -123,7 +123,7 @@ internal static partial class RoomiesTownRebuild
         var floor = GameObject.CreatePrimitive(PrimitiveType.Quad);
         floor.name = "Lobby tile floor"; Object.DestroyImmediate(floor.GetComponent<Collider>());
         floor.transform.SetParent(g, false);
-        floor.transform.localPosition = new Vector3((ix0 + PCellWallX) / 2, JFloor + .002f, (iz0 + iz1) / 2);
+        floor.transform.localPosition = new Vector3((ix0 + PCellWallX) / 2, JFloor + .015f, (iz0 + iz1) / 2);
         floor.transform.localRotation = Quaternion.Euler(90, 0, 0);
         floor.transform.localScale = new Vector3(PCellWallX - ix0, iz1 - iz0, 1);
         floor.GetComponent<MeshRenderer>().sharedMaterial = CheckerTile(PCellWallX - ix0, iz1 - iz0);
