@@ -1,3 +1,10 @@
+## 2026/12/08｜既存ベッド5台の回転反映・撮影確認
+
+- Get-CimInstanceでUnity.exe不在を確認。GameRoomのgit diff --binaryと原本をfix_20261208へ退避。既存Bed 1〜5のlocalRotation.yだけ0.7071068→-0.7071068（Yaw90→-90）。5行のみ変更を照合。
+- batchmode撮影は終了コード0。beds_before.png / beds_after.pngで5台の頭板と枕が壁側になったことを目視確認。撮影用コードはレポート側へ退避、シーン保存なし。
+- 文字はOverlay・PixelPerfect無効・PC RenderScale1・MSAA無効、ExtraPadding無効、AtlasPadding5、SDF101pt/8192/Bilinear、Sharpness/Outline/Underlay関連値0。カードは1.2度傾斜・表示時scale .92→1。12/7控えは別の2フォント。原因未確定のため文字設定変更なし。
+- 説明2枚目は撮影中のみCamera Canvasへ切替えてtutorial_current_camera_capture.pngに保存。実際のOverlay/PlayModeと同一条件ではなく、文字改善は未確認。詳細・候補はfix_20261208/report.txt。
+
 ## 2026/12/08｜ベッド配置角度の修正・文字調査（未完了）
 
 - RoomiesSleepBuilder.BedYaw を90から-90へ変更。頭側+Zを西壁の-Xへ向ける。既存5台はシーン保存前のエディタ未保存確認ができないため未反映。既存名をスキップする配置ツールの再実行だけでは既存台は直らない。
