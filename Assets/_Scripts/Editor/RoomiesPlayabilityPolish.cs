@@ -49,8 +49,8 @@ internal static class RoomiesPlayabilityPolish
                     if(t.position.x> -7 && t.position.x< -3 && t.position.z>19 && t.position.z<23)t.position+=V(-8,0,0);
                 var kiosk=NewGroup(environment,"Delivery counter");
                 Box(kiosk,"Button pedestal",V(-7.1f,.4f,14.72f),V(.35f,.8f,.35f),"teal",true);
-                Box(kiosk,"Delivery instruction plate",V(-5.65f,1.25f,14.8f),V(2.1f,.65f,.1f),"teal");
-                Sign(kiosk,"BOXES HERE  /  E TO DELIVER",V(-5.65f,1.25f,14.735f),1.9f,.45f);
+                Box(kiosk,"Delivery instruction plate",V(-5.65f,.325f,14.8f),V(2.1f,.65f,.1f),"teal");
+                Sign(kiosk,"BOXES HERE  /  E TO DELIVER",V(-5.65f,.325f,14.735f),1.9f,.45f);
                 // Retire only the original blank sign meshes; the delivery logic remains on its existing objects.
                 var demo=roots.First(g=>g.name=="Demo");
                 foreach(var t in demo.GetComponentsInChildren<Transform>())if(t.name=="pCube10"||t.name=="pCylinder2")t.gameObject.SetActive(false);

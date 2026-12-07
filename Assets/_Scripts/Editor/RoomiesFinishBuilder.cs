@@ -356,6 +356,7 @@ internal static class RoomiesFinishBuilder
                         if (plate != null) t.GetComponent<Renderer>().sharedMaterial = plate;
                         break;
                     case "Delivery instruction plate":
+                        t.localPosition = new Vector3(t.localPosition.x, .325f, t.localPosition.z);
                         if (plate != null) t.GetComponent<Renderer>().sharedMaterial = plate;
                         break;
                     case "Bay signpost":
@@ -374,6 +375,7 @@ internal static class RoomiesFinishBuilder
                 }
                 else if (t.name.StartsWith("Sign - BOXES HERE") || t.name == "Sign - 荷物はトラックへ")
                 {
+                    t.localPosition = new Vector3(t.localPosition.x, .325f, t.localPosition.z);
                     tmp.text = "荷物はトラックの荷台へ\n朝の終わりに発車";
                     tmp.font = font; tmp.fontSharedMaterial = font != null ? font.material : null;
                     tmp.textWrappingMode = TextWrappingModes.Normal;
