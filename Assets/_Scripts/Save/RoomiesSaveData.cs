@@ -83,4 +83,10 @@ public class SavedPlayerMoney
 {
     public string name = "";
     public int earning;
+
+    /// <summary>結果画面用：この回に稼いだ合計（古いセーブには無いので 0 から）。</summary>
+    public int earned;
+
+    /// <summary>結果画面用：この回に使った合計（古いセーブには無いので 0 から）。</summary>
+    public int spent;
 }

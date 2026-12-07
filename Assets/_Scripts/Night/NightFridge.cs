@@ -95,6 +95,7 @@ public class NightFridge : HomeAppliance
                 return;
             }
 
+            PlayerEarning.ServerAddSpent(sender, repairCost);   // 結果画面の「いちばん使った人」
             broken.Value = false;
             Announce("冷蔵庫を直した", "これでまた食材をしまえる。", NightEventManager.StyleFun);
             return;
@@ -107,6 +108,7 @@ public class NightFridge : HomeAppliance
             Announce("買えなかった", $"食材代の ¥{stockCost:N0} が足りない……", NightEventManager.StyleInfo);
             return;
         }
+        PlayerEarning.ServerAddSpent(sender, stockCost);   // 結果画面の「いちばん使った人」
 
         stocked.Value = true;
         OpenDoorRpc();

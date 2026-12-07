@@ -198,15 +198,15 @@ public class RunSaveManager : MonoBehaviour
         {
             if (pendingPlayerMoney[i].name != name) continue;
 
-            int amount = Mathf.Max(0, pendingPlayerMoney[i].earning);
+            SavedPlayerMoney saved = pendingPlayerMoney[i];
+            int amount = Mathf.Max(0, saved.earning);
             pendingPlayerMoney.RemoveAt(i);
-
-            if (amount <= 0) return;
 
             var earning = display.GetComponent<PlayerEarning>();
             if (earning == null) return;
 
-            earning.AddEarning(amount);
+            // 所持金は「稼いだ」に数えずに戻す。結果画面の数（稼いだ・使った）もそのまま戻す
+            earning.ServerRestoreSaved(amount, saved.earned, saved.spent);
             Debug.Log($"[Save] {name} の所持金 ¥{amount} を戻しました");
             return;
         }
@@ -266,7 +266,13 @@ public class RunSaveManager : MonoBehaviour
                 string name = display.PlayerName;
                 if (string.IsNullOrEmpty(name)) continue;
 
-                data.players.Add(new SavedPlayerMoney { name = name, earning = earning.GetEarning() });
+                data.players.Add(new SavedPlayerMoney
+                {
+                    name = name,
+                    earning = earning.GetEarning(),
+                    earned = earning.RunEarned,
+                    spent = earning.RunSpent,
+                });
             }
         }
 

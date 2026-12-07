@@ -487,6 +487,7 @@ public class DayManager : NetworkBehaviour
             return false;
         }
 
+        PlayerEarning.ServerAddSpent(requester, item.cost);   // 結果画面の「いちばん使った人」
         furnitureDeliveryCount++;
         message = $"{item.displayName}を配達しました";
         return true;
@@ -697,22 +698,51 @@ public class DayManager : NetworkBehaviour
             return;
         }
 
-        ShowGameOverClientRpc(CurrentRentTotal);
+        ServerShowGameOver(CurrentRentTotal);
 
         Debug.Log("GAME OVER");
     }
 
-    /// <summary>貧乏神ずもうが終わったあと、ゲームオーバーの画面を全員に出す（サーバーのみ）。</summary>
+    /// <summary>
+    /// ゲームオーバー（結果）の画面を全員に出す（サーバーのみ）。貧乏神ずもうが終わったあとにも呼ばれる。
+    /// 暮らした日数・いちばん稼いだ人・いちばん使った人はホストで数えて、同じ文字を全員へ配る。
+    /// </summary>
     public void ServerShowGameOver(int rent)
     {
         if (!IsServer || !isGameOver.Value) return;
-        ShowGameOverClientRpc(rent);
+
+        var names = new System.Collections.Generic.List<string>();
+        var earned = new System.Collections.Generic.List<int>();
+        var spent = new System.Collections.Generic.List<int>();
+        if (NetworkManager != null)
+        {
+            foreach (var client in NetworkManager.ConnectedClientsList)
+            {
+                var player = client.PlayerObject;
+                var pe = player != null ? player.GetComponent<PlayerEarning>() : null;
+                if (pe == null) continue;
+
+                var nd = player.GetComponent<PlayerNameDisplay>();
+                names.Add(nd != null ? nd.GetPlayerName() : "Player");
+                earned.Add(pe.RunEarned);
+                spent.Add(pe.RunSpent);
+            }
+        }
+
+        string topEarner = RunResult.PickTop(names, earned, out int topEarned);
+        string topSpender = RunResult.PickTop(names, spent, out int topSpent);
+        Debug.Log($"[Result] {CurrentDay}日 暮らした / 稼いだ {topEarner} ¥{topEarned} / 使った {topSpender} ¥{topSpent}");
+
+        ShowGameOverClientRpc(rent, CurrentDay, topEarner, topEarned, topSpender, topSpent);
     }
 
     [Rpc(SendTo.ClientsAndHost)]
-    private void ShowGameOverClientRpc(int rent)
+    private void ShowGameOverClientRpc(int rent, int daysLived,
+                                       string topEarner, int topEarned,
+                                       string topSpender, int topSpent)
     {
-        if (GameOverScreen.Instance != null) GameOverScreen.Instance.Show(rent);
+        if (GameOverScreen.Instance != null)
+            GameOverScreen.Instance.Show(rent, daysLived, topEarner, topEarned, topSpender, topSpent);
     }
 
     /// <summary>
@@ -815,6 +845,8 @@ public class DayManager : NetworkBehaviour
 
         RespawnAllPlayers();
         SnapshotDayStartEarnings();
+        foreach (var pe in FindObjectsByType<PlayerEarning>())
+            pe.ServerResetRunStats();   // 結果画面の数は Day1 から数え直す
         HideGameOverClientRpc();
 
         Debug.Log("ゲームをDay1からやり直します");

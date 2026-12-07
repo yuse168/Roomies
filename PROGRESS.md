@@ -1,5 +1,26 @@
 # PROGRESS.md
 
+## 2026/12/07｜終わり方を R.E.P.O. 型に（家賃がだんだん急に上がる・結果画面に日数といちばん稼いだ人／使った人）
+
+- 依頼（ゆせさん 12/7 15:57〜15:58 の決定。12/7 の洗い出しの 1 番）。クリア画面は作らない
+- 家賃：`GameBalance.RentForCycle` に `rentGentleCycles`（3）と `rentIncreaseGrowth`（50）を足した。最初の 3 回（Day3・6・9：500・650・800）は前と同じ、
+  4 回目から上がり幅が 200・250・300…と増える（Day12 1,000 → Day21 1,900 → Day30 3,250 → Day45 6,500）。`maxRent` は 0＝上限なしに変えた（前は 2,000 で止まっていた）。
+  数字は `GameBalance.asset` で直せる
+- 結果画面：`GameOverScreen` に「暮らした日数」「いちばん稼いだ人」「いちばん使った人」の行を足した。ホスト（`DayManager.ServerShowGameOver`）が数えて、
+  同じ文字を全員へ RPC で配る（貧乏神ずもうのあとも同じ道）。同じ額なら「A・B」、だれも動かしていなければ「だれも稼がなかった」など
+- 数え方：`PlayerEarning` にサーバーだけの `RunEarned`（入ってきた合計）・`RunSpent`（出ていった合計）。賭け・罰金・食費の割り勘は今までの SpendEarning で、
+  家具・カジノの鍵・家具の使用料・冷蔵庫・コンビニの買い物は `PlayerEarning.ServerAddSpent` で数える。株の売り買い・家賃・夜イベントの請求は個人に数えない。
+  ルーレットの賭け金の取り消しは稼ぎに数えない（`RefundSpent`）。「もう一度」で 0 に戻す。セーブにも残す（`SavedPlayerMoney.earned / spent`。古いセーブは 0 から）。
+  選び方は `RunResult.PickTop`（Unity に触らない計算）
+- 見た目：配置ツール `Roomies/UI/Add Results To Game Over Screen`（`GameOverScreenBuilder`）がプレハブ `GameOverScreen.prefab` の中だけを書き換える
+  （シーンの画面はプレハブのインスタンスで、上書きはルートの位置だけなのでシーンは触らない）。カードは HUD の面の色（`UITheme.MenuInk`・縁 `MenuEdge`）と M PLUS U Black に、
+  日数は `UITheme.Sun`、稼いだ人は Lime・使った人は Pink の帯
+- テスト：`RoomiesBalanceTests` に家賃の上がり方（最初の 3 回が同じ・上がり幅が減らない・上限なし・桁あふれ・同梱の資産の値）と、いちばんの人の選び方（最大・同点・0・空・名前なし）を足した
+- 確認：作業のときエディタが起動していなかった（Unity のプロセス・ロックファイルなし）。生成済みの .csproj を一時的に写して dotnet でビルド
+  → ゲーム本体・Editor・テストの 3 つともコンパイルエラー 0。家賃の式と PickTop は Unity の外で同じ値を確かめた（全部一致）
+- **未確認**：Unity でのコンパイル・EditMode テストの実行・配置ツールの実行（プレハブにはまだ結果の行が無い。行が無くても画面は前のまま出る）・
+  Play Mode で 2 日遊ぶ確認・結果画面の写真。エディタを開いたら `Roomies/UI/Add Results To Game Over Screen` を 1 回実行して保存する
+
 ## 2026/12/06 18:13〜｜コインの縁の刻みを弱める（ほかはそのまま。GUID は前のまま）
 
 - 依頼（ゆせさん 18:13「ちょっと周りのぼこぼこ強い」）
