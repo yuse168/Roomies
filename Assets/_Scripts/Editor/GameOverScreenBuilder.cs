@@ -167,6 +167,9 @@ internal static class GameOverScreenBuilder
         }
     }
 
+    /// <summary>batchmode の -executeMethod GameOverScreenBuilder.BatchAddResults から呼ぶ（中身はメニューと同じ）。</summary>
+    public static void BatchAddResults() => AddResultsToPrefab();
+
     private static bool BuildResults(GameOverScreen screen)
     {
         var serialized = new SerializedObject(screen);
