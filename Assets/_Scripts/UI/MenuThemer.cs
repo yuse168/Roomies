@@ -100,6 +100,8 @@ public class MenuThemer : MonoBehaviour
         BuildLobbyPanel();
         ApplyStatusTexts();
         EditorApplyRestyle();
+        var lobby = Object.FindAnyObjectByType<LobbyUIManager>(FindObjectsInactive.Include);
+        if (lobby != null) lobby.EditorAddFriendStartGuide();
     }
 
     /// <summary>

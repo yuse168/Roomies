@@ -255,4 +255,14 @@ public class RoomiesBalanceTests
     {
         Assert.That(GameType("RoomComputerUI").GetMethod("PurchasePreview").Invoke(null, new object[] { balance, cost, rent }), Is.EqualTo(expected));
     }
+
+    [Test]
+    public void LobbyGuideExplainsSteamInviteAndHostStart()
+    {
+        string guide = (string)GameType("LobbyUIManager").GetField("FriendStartGuide").GetRawConstantValue();
+        StringAssert.Contains("ホストが部屋を作る", guide);
+        StringAssert.Contains("Steam の招待から参加", guide);
+        StringAssert.Contains("ホストが開始", guide);
+        StringAssert.Contains("全員 Steam の起動・ログインが必要", guide);
+    }
 }

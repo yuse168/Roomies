@@ -27,6 +27,48 @@ using UnityEngine.UI;
 /// </summary>
 public class LobbyUIManager : MonoBehaviour
 {
+    public const string FriendStartGuide = "ホストが部屋を作る → 友達が Steam の招待から参加 → ホストが開始\n全員 Steam の起動・ログインが必要です。";
+    [Header("友達との始め方（配置メニューで置く）")]
+    [SerializeField] private TMP_Text friendStartGuide;
+    [SerializeField, TextArea] private string friendStartGuideText = FriendStartGuide;
+
+#if UNITY_EDITOR
+    [UnityEditor.MenuItem("Roomies/UI/Add Friend Start Guide In Open Menu Scene")]
+    private static void AddFriendStartGuide()
+    {
+        if (UnityEditor.EditorApplication.isPlayingOrWillChangePlaymode) return;
+        var lobby = Object.FindAnyObjectByType<LobbyUIManager>(FindObjectsInactive.Include);
+        if (lobby == null || lobby.gameObject.scene.name != "MainMenuSteam" || lobby.lobbyPanel == null)
+        { Debug.LogError("MainMenuSteam を開いてください。"); return; }
+        lobby.EditorAddFriendStartGuide();
+        UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(lobby.gameObject.scene);
+        Debug.Log("[Lobby] 始め方を追加しました。見た目を確認してシーンを保存してください。");
+    }
+
+    public void EditorAddFriendStartGuide()
+    {
+        if (lobbyPanel == null) return;
+        UnityEditor.Undo.RecordObject(this, "Add friend start guide");
+        var text = friendStartGuide;
+        if (text == null)
+        {
+            text = UITheme.Label(lobbyPanel.transform, "FriendStartGuide", friendStartGuideText, 26f, Color.white, TextAlignmentOptions.Center, true);
+            UnityEditor.Undo.RegisterCreatedObjectUndo(text.gameObject, "Add friend start guide");
+        }
+        UnityEditor.Undo.RecordObject(text, "Layout friend start guide");
+        UnityEditor.Undo.RecordObject(text.rectTransform, "Layout friend start guide");
+        if (waitingText != null) text.font = waitingText.font;
+        text.text = friendStartGuideText;
+        text.raycastTarget = false;
+        text.enableAutoSizing = true; text.fontSizeMin = 20f; text.fontSizeMax = 26f;
+        text.rectTransform.anchorMin = text.rectTransform.anchorMax = text.rectTransform.pivot = new Vector2(0.5f, 1f);
+        text.rectTransform.anchoredPosition = new Vector2(0f, -240f);
+        text.rectTransform.sizeDelta = new Vector2(1460f, 112f);
+        friendStartGuide = text;
+        UnityEditor.EditorUtility.SetDirty(this);
+    }
+#endif
+
     [Header("Panels")]
     [SerializeField] private GameObject lobbyPanel;
     [SerializeField] private GameObject mainMenuPanel;
@@ -67,6 +109,7 @@ public class LobbyUIManager : MonoBehaviour
 
     private void Awake()
     {
+        if (friendStartGuide != null) friendStartGuide.text = friendStartGuideText;
         if (lobbyPanel != null)   lobbyPanel.SetActive(false);
         if (copyFeedbackText != null) copyFeedbackText.gameObject.SetActive(false);
         if (joinErrorText != null)    joinErrorText.gameObject.SetActive(false);
