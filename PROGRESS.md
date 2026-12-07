@@ -1,3 +1,10 @@
+## 2026/12/08｜ベッド配置角度の修正・文字調査（未完了）
+
+- RoomiesSleepBuilder.BedYaw を90から-90へ変更。頭側+Zを西壁の-Xへ向ける。既存5台はシーン保存前のエディタ未保存確認ができないため未反映。既存名をスキップする配置ツールの再実行だけでは既存台は直らない。
+- 説明カードはTutorialGuide / RoomiesTutorialBuilder、GameRoomUIのOverlay Canvas。MPLUSU-Black SDFは8192四方・101pt・SDF(4165)・Bilinear、OutlineWidth/Softness/Sharpness=0。文字原因は未確定、フォント未変更。OverlayなのでBloomの直接適用はない。
+- Unityのウィンドウ・プロセスを検出できず、画面・コンソール・Play Mode未確認。batchmode起動なし、シーン変更なし。提供画像をRoomies_save_reports/fix_20261208/before_*_supplied.pngに保存。修正後画像なし。
+- 文書とコードの不一致：AGENTS.mdはUIThemeをエディタ用とするがUITheme冒頭コメントはランタイム生成用と記載。今回そこは変更なし。
+
 ## 2026/12/07｜Effects 制作用 Look Preview・Bloom 比較
 - 朝夜の共有Profileと照明プレビュー、任意シーン配置・Undo、比較撮影コードを追加。控え後に本編参照4プロファイルと再生成2コードのthresholdだけ1.5へ統一、材質候補一覧を記録。両csprojビルド確認／Unity操作・撮影・Undo目視は未実施。
 
