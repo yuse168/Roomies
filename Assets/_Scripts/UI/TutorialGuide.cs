@@ -246,8 +246,7 @@ public sealed class TutorialGuide : MonoBehaviour
         float target = cardShown ? 1f : 0f;
         visible = Mathf.MoveTowards(visible, target, Time.unscaledDeltaTime / fadeSeconds);
         card.alpha = visible;
-        float e = 1f - (1f - visible) * (1f - visible);
-        card.transform.localScale = Vector3.one * Mathf.Lerp(0.92f, 1f, e);
+
     }
 
     private void UpdateRing(Step step)

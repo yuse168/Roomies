@@ -78,9 +78,10 @@ internal static class RoomiesTutorialBuilder
         ringImg.sprite = RingSprite(); ringImg.type = Image.Type.Sliced; ringImg.color = Pink; ringImg.raycastTarget = false;
         ring.gameObject.SetActive(false);
 
-        // 説明のカード（左上の時計の下。紙の色・少し傾ける・上にテープ）
+        // 説明のカード（左上の時計の下。文字は水平・等倍で表示する）
         var cardRect = R.Rect(root.transform, "Card", new Vector2(0f, 1f), new Vector2(30, -176), new Vector2(520, 214), new Vector2(0f, 1f));
-        cardRect.localRotation = Quaternion.Euler(0, 0, 1.2f);
+        cardRect.localRotation = Quaternion.identity;
+        cardRect.localScale = Vector3.one;
         var cardGroup = cardRect.gameObject.AddComponent<CanvasGroup>();
         cardGroup.alpha = 0f; cardGroup.blocksRaycasts = false; cardGroup.interactable = false;
         var edge = R.Stretch(cardRect, "Edge");
