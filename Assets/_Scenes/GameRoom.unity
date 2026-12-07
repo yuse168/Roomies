@@ -56704,7 +56704,7 @@ Light:
     m_Strength: 0.9
     m_Bias: 0.01
     m_NormalBias: 0.08
-    m_NearPlane: 0.05
+    m_NearPlane: 0.1
     m_CullingMatrixOverride:
       e00: 1
       e01: 0
@@ -100786,7 +100786,7 @@ Light:
     m_Strength: 0.75
     m_Bias: 0.01
     m_NormalBias: 0.08
-    m_NearPlane: 0.05
+    m_NearPlane: 0.08
     m_CullingMatrixOverride:
       e00: 1
       e01: 0
@@ -258120,6 +258120,74 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 0}
   m_SourcePrefab: {fileID: 100100000, guid: a6515361be19b654daf1aa9bd9e83d49, type: 3}
+--- !u!1001 &8435302830698063523
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 6394846896379876628, guid: 389477835a8659147bb17d0e92e4ef2c, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 19.2
+      objectReference: {fileID: 0}
+    - target: {fileID: 6394846896379876628, guid: 389477835a8659147bb17d0e92e4ef2c, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 4.34
+      objectReference: {fileID: 0}
+    - target: {fileID: 6394846896379876628, guid: 389477835a8659147bb17d0e92e4ef2c, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 18.35
+      objectReference: {fileID: 0}
+    - target: {fileID: 6394846896379876628, guid: 389477835a8659147bb17d0e92e4ef2c, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6394846896379876628, guid: 389477835a8659147bb17d0e92e4ef2c, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6394846896379876628, guid: 389477835a8659147bb17d0e92e4ef2c, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6394846896379876628, guid: 389477835a8659147bb17d0e92e4ef2c, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6394846896379876628, guid: 389477835a8659147bb17d0e92e4ef2c, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6394846896379876628, guid: 389477835a8659147bb17d0e92e4ef2c, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6394846896379876628, guid: 389477835a8659147bb17d0e92e4ef2c, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7975387530749168646, guid: 389477835a8659147bb17d0e92e4ef2c, type: 3}
+      propertyPath: m_Name
+      value: MansionJobFlyer
+      objectReference: {fileID: 0}
+    - target: {fileID: 8010817642154706860, guid: 389477835a8659147bb17d0e92e4ef2c, type: 3}
+      propertyPath: GlobalObjectIdHash
+      value: 2286036677
+      objectReference: {fileID: 0}
+    - target: {fileID: 8010817642154706860, guid: 389477835a8659147bb17d0e92e4ef2c, type: 3}
+      propertyPath: InScenePlacedSourceGlobalObjectIdHash
+      value: 2490533574
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 7634552440668402217, guid: 389477835a8659147bb17d0e92e4ef2c, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+  m_SourcePrefab: {fileID: 100100000, guid: 389477835a8659147bb17d0e92e4ef2c, type: 3}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -258199,3 +258267,4 @@ SceneRoots:
   - {fileID: 444153614}
   - {fileID: 2050957654}
   - {fileID: 1700220556}
+  - {fileID: 8435302830698063523}
