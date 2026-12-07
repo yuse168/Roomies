@@ -184,9 +184,9 @@ internal static partial class RoomiesBackdropBuilder
         source.playOnAwake = false;
         source.loop = true;
         source.spatialBlend = 1f;                     // 位置のある音にする
-        source.rolloffMode = AudioRolloffMode.Linear;
-        source.minDistance = 25f;
-        source.maxDistance = detailed ? 260f : 380f;  // 遠い線路のほうが広く届かせる
+        source.rolloffMode = AudioRolloffMode.Logarithmic;
+        source.minDistance = 8f;
+        source.maxDistance = detailed ? 120f : 180f;  // 遠い線路のほうが広く届かせる
         source.dopplerLevel = 0.6f;                   // 通り過ぎるときの音程変化
 
         var mover = train.AddComponent<BackdropTrain>();

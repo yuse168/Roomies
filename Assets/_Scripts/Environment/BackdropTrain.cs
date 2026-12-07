@@ -46,6 +46,13 @@ public class BackdropTrain : MonoBehaviour
     private readonly List<Transform> wheels = new();
     private Renderer[] renderers;
 
+    [Header("屋内の音")]
+    [SerializeField, Range(0f, 1f)] private float indoorVolume = 0.35f;
+    [SerializeField, Min(0.01f)] private float indoorFadeSeconds = 0.8f;
+    private AudioListener localListener;
+    private float nextListenerSearch;
+    private float indoorGain = 1f;
+
     private float timer;
     private bool running;
     private bool reversed;
@@ -70,6 +77,7 @@ public class BackdropTrain : MonoBehaviour
 
     private void Update()
     {
+        UpdateIndoorAudio();
         timer += Time.deltaTime;
 
         if (!running)
@@ -99,10 +107,21 @@ public class BackdropTrain : MonoBehaviour
         if (passSource != null && passSource.isPlaying)
         {
             GameSettings.EnsureInitialized();
-            passSource.volume = passVolume * GameSettings.SfxVolume;
+            passSource.volume = passVolume * GameSettings.SfxVolume * indoorGain;
         }
     }
 
+    private void UpdateIndoorAudio()
+    {
+        if ((localListener == null || !localListener.isActiveAndEnabled) && Time.unscaledTime >= nextListenerSearch)
+        {
+            nextListenerSearch = Time.unscaledTime + 1f;
+            localListener = FindFirstObjectByType<AudioListener>();
+        }
+        bool indoors = localListener != null && localListener.isActiveAndEnabled && TrainIndoorVolume.Contains(localListener.transform.position);
+        float target = indoors ? indoorVolume : 1f;
+        indoorGain = Mathf.MoveTowards(indoorGain, target, Time.deltaTime / Mathf.Max(.01f, indoorFadeSeconds));
+    }
     private void BeginPass()
     {
         running = true;
@@ -122,7 +141,7 @@ public class BackdropTrain : MonoBehaviour
         if (passSource != null && passSource.clip != null)
         {
             GameSettings.EnsureInitialized();
-            passSource.volume = passVolume * GameSettings.SfxVolume;
+            passSource.volume = passVolume * GameSettings.SfxVolume * indoorGain;
             passSource.loop = true;      // 通過し終わるまで鳴らし続ける
             passSource.Play();
         }
