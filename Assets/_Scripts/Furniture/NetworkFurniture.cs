@@ -29,6 +29,8 @@ public class NetworkFurniture : NetworkBehaviour
     private readonly NetworkVariable<ulong> holderPlayerObjectId =
         new NetworkVariable<ulong>(ulong.MaxValue, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
+    [SerializeField] private LayerMask placementSurfaceMask = 1 << 7;
+    private Vector3 lastSafePosition;
     private bool built;
     private PlacedFurniture placed;
     private Collider[] furnitureColliders;
@@ -61,6 +63,7 @@ public class NetworkFurniture : NetworkBehaviour
 
     public override void OnNetworkSpawn()
     {
+        if (IsServer) lastSafePosition = transform.position;
         catalogIndex.OnValueChanged += OnIndexChanged;
         effectActive.OnValueChanged += OnActiveChanged;
         isHeld.OnValueChanged += OnHeldChanged;
@@ -109,6 +112,7 @@ public class NetworkFurniture : NetworkBehaviour
             return;
         }
 
+        lastSafePosition = transform.position;
         holderClientId.Value = rpcParams.Receive.SenderClientId;
         holderPlayerObjectId.Value = playerObjectId;
         isHeld.Value = true;
@@ -232,6 +236,7 @@ public class NetworkFurniture : NetworkBehaviour
 
         if (!TryGetHolderPlayer(out _))
         {
+            transform.position = lastSafePosition;
             isHeld.Value = false;
             holderClientId.Value = ulong.MaxValue;
             holderPlayerObjectId.Value = ulong.MaxValue;
@@ -314,7 +319,7 @@ public class NetworkFurniture : NetworkBehaviour
             origin,
             Vector3.down,
             8f,
-            ~0,
+            placementSurfaceMask,
             QueryTriggerInteraction.Ignore);
         System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
 
@@ -327,13 +332,14 @@ public class NetworkFurniture : NetworkBehaviour
                 continue;
             if (Vector3.Dot(hit.normal, Vector3.up) < 0.45f) continue;
 
-            return new Vector3(
+            lastSafePosition = new Vector3(
                 requestedPosition.x,
                 hit.point.y + bottomOffset + 0.01f,
                 requestedPosition.z);
+            return lastSafePosition;
         }
 
-        return requestedPosition;
+        return lastSafePosition;
     }
 
     private float GetBottomOffset()

@@ -383,6 +383,32 @@ public class RoomiesRegressionTests
     }
 
     [Test]
+    public void FurniturePlacementUsesFloorLayerAndKeepsSafePosition()
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Prefabs/NetworkFurniture.prefab");
+        network.AddNetworkPrefab(prefab);
+        var furniture = Object.Instantiate(prefab); objects.Add(furniture);
+        furniture.transform.position = new Vector3(0, 2, 0);
+        foreach (var nt in furniture.GetComponentsInChildren<Unity.Netcode.Components.NetworkTransform>(true)) nt.Interpolate = false;
+        var visual = GameObject.CreatePrimitive(PrimitiveType.Cube); visual.transform.SetParent(furniture.transform, false);
+        var floor = GameObject.CreatePrimitive(PrimitiveType.Cube); objects.Add(floor);
+        floor.name = "Placement floor"; floor.layer = LayerMask.NameToLayer("FurnitureSurface"); floor.transform.position = new Vector3(0,-.5f,0); floor.transform.localScale = new Vector3(8,1,8);
+        var roof = GameObject.CreatePrimitive(PrimitiveType.Cube); objects.Add(roof);
+        roof.name = "Roof not a placement surface"; roof.transform.position = new Vector3(0,3.5f,0); roof.transform.localScale = new Vector3(8,.2f,8);
+        Wake(furniture); furniture.GetComponent<NetworkObject>().Spawn();
+        Physics.SyncTransforms();
+        var component = furniture.GetComponent(GameType("NetworkFurniture"));
+        Call(component, "ServerPlaceOnGround");
+        Assert.That(furniture.transform.position.y, Is.EqualTo(.51f).Within(.02f));
+        Assert.That(furniture.activeSelf && furniture.GetComponent<NetworkObject>().IsSpawned, Is.True);
+        var safe = furniture.transform.position;
+        furniture.transform.position = new Vector3(30, 2, 30);
+        Physics.SyncTransforms();
+        Call(component, "ServerPlaceOnGround");
+        Assert.That(furniture.transform.position, Is.EqualTo(safe));
+        Assert.That(furniture.activeSelf && furniture.GetComponent<NetworkObject>().IsSpawned, Is.True);
+    }
+    [Test]
     public void DeliveryCreatesInitialBoxesOnNetworkSpawn()
     {
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Prefabs/Nomal_Box.prefab");
