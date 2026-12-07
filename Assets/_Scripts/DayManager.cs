@@ -275,7 +275,7 @@ public class DayManager : NetworkBehaviour
 #endif
 
         // 朝への切り替え演出中はタイマーを止める。導入コミック（IntroComicSync）の間も止める
-        if (isTransitioning.Value || IntroComicSync.HoldsClock) return;
+        if (isTransitioning.Value || IntroComicSync.HoldsClock || MansionJob.HoldsClock) return;
 
         remainingTime.Value -= Time.deltaTime;
 

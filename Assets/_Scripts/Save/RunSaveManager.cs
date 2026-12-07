@@ -93,7 +93,7 @@ public class RunSaveManager : MonoBehaviour
 
         // 中身が変わっていないときは書かない（ディスクを触る回数を減らす）
         string signature = $"{data.day}/{data.time}/{data.sharedMoney}/{data.rentSurcharge}/{data.furniture.Count}" +
-                           $"/{data.casinoKeysBought}/{data.casinoKeysUsed}" +
+                           $"/{data.casinoKeysBought}/{data.casinoKeysUsed}/{data.mansionJobUsedDay}" +
                            $"/{string.Join(",", data.stockHoldings)}";   // 株の値段は毎回動くので、持ち株が変わったときだけ（値段はときどき書く保存で残る）
         bool forced = forceSaveInterval > 0f && Time.time >= nextForceSaveTime;
         if (signature == lastSignature && !forced) return;
@@ -150,6 +150,7 @@ public class RunSaveManager : MonoBehaviour
 
         day.ServerApplySavedState(data.day, data.time, data.remainingSeconds, data.rentSurcharge);
         money.ServerRestoreBalance(data.sharedMoney);
+        MansionJob.Instance?.ServerRestoreUsedDay(data.mansionJobUsedDay);
         if (casino != null) casino.ServerRestore(data.casinoKeysBought, data.casinoKeysUsed);
         if (stocks != null) stocks.ServerRestore(data.stockPrices, data.stockHoldings, data.stockCostBasis);
 
@@ -238,6 +239,8 @@ public class RunSaveManager : MonoBehaviour
 
         StockMarket stocks = StockMarket.Instance;
         if (stocks != null && stocks.IsSpawned) stocks.ServerCapture(data);
+
+        data.mansionJobUsedDay = MansionJob.Instance != null ? MansionJob.Instance.UsedDay : 0;
 
         foreach (NetworkFurniture furniture in FindObjectsByType<NetworkFurniture>(FindObjectsSortMode.None))
         {

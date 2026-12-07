@@ -38,6 +38,9 @@ public class RoomiesSaveData
     /// <summary>次回家賃への上乗せ額（夜イベントなどの積み上がり）。</summary>
     public int rentSurcharge;
 
+    /// <summary>最後に出発した館の依頼日。既存セーブの 0 は「未参加」と同じ。</summary>
+    public int mansionJobUsedDay;
+
     [Header("カジノ")]
     /// <summary>買った鍵の数（0〜2）。項目を足しただけなので、前のセーブでは 0 になる（版は上げない）。</summary>
     public int casinoKeysBought;

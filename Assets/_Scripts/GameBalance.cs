@@ -40,6 +40,13 @@ public class GameBalance : ScriptableObject
         loaded = false;
     }
 
+    [Header("怪しい館の片付けバイト")]
+    [Tooltip("依頼の順番。ホストが依頼日ごとに選び全員へ同期する。空なら Clean。")]
+    public MansionKind[] mansionJobKinds = { MansionKind.Clean, MansionKind.Ruined };
+    [Min(1)] public int mansionJobIntervalDays = 3;
+    [Min(10)] public float mansionJobSeconds = 300f;
+    [Min(0)] public int mansionTrashReward = 20;
+
     [Header("家賃")]
     [Tooltip("1回目の家賃")]
     [Min(0)] public int baseRent = 500;

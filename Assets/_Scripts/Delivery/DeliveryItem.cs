@@ -40,6 +40,10 @@ public class DeliveryItem : NetworkBehaviour
     [Tooltip("シーンに直接置いた箱の種類（集荷場から出た箱は集荷場が決める）。rare_Box はオン")]
     [SerializeField] private bool rareByDefault;
 
+    [Header("館の品物（配達箱はオフ）")]
+    [SerializeField] private bool useCustomValue;
+    [SerializeField, Min(0)] private int customValue = 100;
+
     private readonly NetworkVariable<bool> isRareItem = new(false);
     private readonly NetworkVariable<int> startValue = new(0);
     private readonly NetworkVariable<int> currentValue = new(0);
@@ -89,7 +93,7 @@ public class DeliveryItem : NetworkBehaviour
         if (!IsServer) return;
 
         GameBalance balance = GameBalance.Current;
-        int value = rare ? balance.rareBoxValue : balance.normalBoxValue;
+        int value = useCustomValue ? Mathf.Max(0, customValue) : rare ? balance.rareBoxValue : balance.normalBoxValue;
 
         isRareItem.Value = rare;
         startValue.Value = value;

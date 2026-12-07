@@ -1,3 +1,13 @@
+## 2026/12/07｜館の片付けバイト：ホスト主導のイベント本体
+
+- 前任 e1c3f9d / 4415614 の MansionJobRules を使用。HomeAppliance の既存 E 操作で参加・取消。NGO の Additive 読込完了後に PlayerSpawnSync.ServerTeleport で全員移動。町と GameRoomUI、日付・口座・家具を残し、館の間は日付の時計を停止。
+- 人数・残り時間・積荷・損傷・結果を NetworkVariable から全員へ表示。接続中の全員一致、途中参加・切断、読込失敗・タイムアウト中止、帰還してから館をアンロード。制限時間か帰還ベルの全員一致でホストが1回だけ入金。持ち中のお宝は対象外。家具を持った出発は不可。
+- DeliveryItem に既存配達箱と独立した任意の初期価格（0含む）を追加。CarryableObject と既存の衝突減額・破損・値札を利用。ゴミは専用捨て場で少額報酬を貯め、帰還精算。
+- GameBalance: mansionJobIntervalDays=3（朝だけ・同日1回）、mansionJobSeconds=300、mansionTrashReward=20、mansionJobKinds=[Clean,Ruined]。依頼日順でホストが種類を選び同期。JobFlyer の cleanScene / ruinedScene は両方 MansionJob（仮）で、後で別シーンに差替可。Clean=03.png（成金のゴミ屋敷マンション）、Ruined=07_boro_b.png（1番洋館のボロいB）。今回はアート未変更。
+- 消化した依頼日を既存セーブ形式へ追加し、ロードし直した同日の再受注を防止。館の途中で終了した場合は町から再開（途中の館・未精算荷物は保存しない）。既存のセーブバージョンは維持。
+- 控え: D:/Bonchan/Roomies_save_reports/mansion-backup-20261207。開始時の casino_window_glass.mat / Player.prefab 等の未コミット変更は触らず、コミット対象外。
+- 確認: Assembly-CSharp と Assembly-CSharp-Editor の dotnet build がエラー0（既存警告16）。生成csprojには前任 MansionJobRules と今回の新規C#が未収録のため、プロジェクト外の一時 mansion-validation.targets の Compile で補って検証（csprojは未変更）。Unity再生成後の通常ビルド、NGO IL処理・配置メニュー実行・EditModeテスト・複数人Playは未確認。次の区切りで配置メニューと確認手順を記録。
+
 ## 2026/12/07繝ｻ迚・ｻ倥￠繝舌う繝医・險育ｮ暦ｼ井ｽ懈･ｭ騾比ｸｭ・・
 - 蜿ょ刈閠・・蜩｡縺ｮ遒ｺ隱阪・≡鬘阪・蜉邂励・謳榊､ｱ縲・幕蛯ｬ譌･縺ｮ險育ｮ励ｒ `MansionJobRules` 縺ｫ霑ｽ蜉縺励・ditMode 繝・せ繝医ｒ逕ｨ諢上＠縺溘・- 繧､繝吶Φ繝域悽菴薙・壻ｿ｡縲√す繝ｼ繝ｳ遘ｻ蜍輔・・鄂ｮ繝｡繝九Η繝ｼ縲；ameBalance 縺ｨ縺ｮ謗･邯壹・譛ｪ螳溯｣・ゅユ繧ｹ繝亥ｮ溯｡後ｂ譛ｪ遒ｺ隱阪・# PROGRESS.md
 

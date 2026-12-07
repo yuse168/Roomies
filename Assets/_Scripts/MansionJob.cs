@@ -1,0 +1,237 @@
+using System.Collections;
+using System.Collections.Generic;
+using Unity.Netcode;
+using Unity.Collections;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+/// <summary>Town remains loaded: its money, day, furniture and UI survive the trip.</summary>
+public sealed class MansionJob : HomeAppliance
+{
+    public static MansionJob Instance { get; private set; }
+    public static bool HoldsClock => Instance != null && Instance.phase.Value != 0;
+    [Tooltip("Clean: concept 03。仮マップは Ruined と共用してよい。")]
+    [SerializeField] private string cleanScene = "MansionJob";
+    [Tooltip("Ruined: concept 07_boro_b。種類別のシーンへ後から差し替える。")]
+    [SerializeField] private string ruinedScene = "MansionJob";
+    private string mansionScene;
+    private readonly NetworkVariable<MansionKind> kind = new(MansionKind.Clean);
+    public MansionKind Kind => kind.Value;
+    public int UsedDay => usedDay.Value;
+    public void ServerRestoreUsedDay(int day) { if (IsServer) usedDay.Value = day; }
+    [SerializeField] private Transform returnAnchor;
+    [SerializeField, Min(0.1f)] private float pollSeconds = .25f;
+    [SerializeField, Min(1)] private float resultDisplaySeconds = 8;
+    private readonly NetworkVariable<FixedString512Bytes> result = new(default);
+    private readonly NetworkVariable<double> resultUntil = new(0);
+    private readonly NetworkVariable<byte> phase = new(0); // idle/loading/working/returning
+    private readonly NetworkVariable<int> readyCount = new(0);
+    private readonly NetworkVariable<int> totalCount = new(0);
+    private readonly NetworkVariable<int> usedDay = new(-1);
+    private readonly NetworkVariable<double> deadline = new(0);
+    private readonly NetworkVariable<int> loadedValue = new(0);
+    private readonly NetworkVariable<int> lostValue = new(0);
+    private readonly HashSet<ulong> ready = new();
+    private readonly Dictionary<ulong, Vector3> returnPositions = new();
+    private int voteDay = -1;
+    private int trashValue;
+    private float nextPoll;
+    private bool unloading;
+    private MansionJobMap map;
+    public bool Working => phase.Value == 2;
+    public bool Available => DayManager.Instance != null && !DayManager.Instance.IsGameOver &&
+        !DayManager.Instance.IsNight && usedDay.Value != DayManager.Instance.CurrentDay &&
+        MansionJobRules.IsAvailable(DayManager.Instance.CurrentDay, GameBalance.Current.mansionJobIntervalDays);
+    private string KindLabel => kind.Value == MansionKind.Ruined ? "汚い館" : "綺麗な館";
+    public string Status => phase.Value == 0 && NetworkManager != null && NetworkManager.ServerTime.Time < resultUntil.Value ? result.Value.ToString() : phase.Value == 0 ? (Available ? $"片付けバイト {readyCount.Value}/{totalCount.Value}（{KindLabel}）" : "片付けバイト：本日の受付終了／依頼待ち") :
+        phase.Value == 1 ? "片付けバイト：館を準備中…" : phase.Value == 3 ? "片付けバイト：帰宅中…" :
+        $"片付けバイト（{KindLabel}） 残り {Mathf.Max(0, Mathf.CeilToInt((float)(deadline.Value - NetworkManager.ServerTime.Time)))}秒\n帰る {readyCount.Value}/{totalCount.Value}  積荷 ¥{loadedValue.Value:N0}  損傷 ¥{lostValue.Value:N0}";
+    public override string Label => "片付けバイトに参加／取り消し";
+    public override bool CanInteract() => IsSpawned && phase.Value == 0 && Available;
+    public override void Interact() => VoteRpc(false);
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics() => Instance = null;
+    public override void OnNetworkSpawn()
+    {
+        Instance = this;
+        if (!IsServer) return;
+        usedDay.Value = SaveSystem.PendingLoad != null ? SaveSystem.PendingLoad.mansionJobUsedDay : -1;
+        NetworkManager.SceneManager.OnSceneEvent += SceneChanged;
+        NetworkManager.OnClientDisconnectCallback += Disconnected;
+    }
+    public override void OnNetworkDespawn()
+    {
+        if (IsServer && NetworkManager != null)
+        {
+            NetworkManager.SceneManager.OnSceneEvent -= SceneChanged;
+            NetworkManager.OnClientDisconnectCallback -= Disconnected;
+        }
+        StopAllCoroutines();
+        if (Instance == this) Instance = null;
+    }
+    private void Disconnected(ulong id) { ready.Remove(id); returnPositions.Remove(id); }
+    public void VoteReturn() => VoteRpc(true);
+    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+    private void VoteRpc(bool returning, RpcParams rpc = default)
+    {
+        ulong sender = rpc.Receive.SenderClientId;
+        if (!NetworkManager.ConnectedClients.ContainsKey(sender)) return;
+        if (returning ? !Working || map == null || !map.NearExit(sender) : !CanInteract() || !ServerIsNear(sender)) return;
+        if (!returning)
+            foreach (var obj in NetworkManager.SpawnManager.SpawnedObjectsList)
+            {
+                var furniture = obj.GetComponent<NetworkFurniture>();
+                if (furniture == null || !furniture.IsHeldBy(sender)) continue;
+                DayManager.Instance.ServerSendAnnounceTo(sender, "家具を置いてから参加", "家具は町に置いて出発します。", NightEventManager.StyleInfo);
+                return;
+            }
+        if (!ready.Add(sender)) ready.Remove(sender);
+        RefreshVotes();
+    }
+    private void RefreshVotes()
+    {
+        ready.RemoveWhere(id => !NetworkManager.ConnectedClients.ContainsKey(id));
+        readyCount.Value = ready.Count;
+        totalCount.Value = NetworkManager.ConnectedClientsIds.Count;
+    }
+    private void Update()
+    {
+        if (!IsSpawned || !IsServer || Time.unscaledTime < nextPoll) return;
+        nextPoll = Time.unscaledTime + pollSeconds;
+        RefreshVotes();
+        if (phase.Value == 0)
+        {
+            int day = DayManager.Instance != null ? DayManager.Instance.CurrentDay : -1;
+            if (usedDay.Value > day) usedDay.Value = -1; // new run after game over
+            var kinds = GameBalance.Current.mansionJobKinds;
+            int index = Mathf.Max(0, day / Mathf.Max(1, GameBalance.Current.mansionJobIntervalDays) - 1);
+            kind.Value = kinds != null && kinds.Length > 0 ? kinds[index % kinds.Length] : MansionKind.Clean;
+            if (voteDay != day || !Available) { ready.Clear(); voteDay = day; RefreshVotes(); }
+            if (Available && MansionJobRules.AllReady(NetworkManager.ConnectedClientsIds, ready)) Begin();
+        }
+        else if (Working)
+        {
+            Tally();
+            if (NetworkManager.ServerTime.Time >= deadline.Value || MansionJobRules.AllReady(NetworkManager.ConnectedClientsIds, ready)) Finish();
+        }
+    }
+    private void Begin()
+    {
+        if (SharedMoneyManager.Instance == null || !NetworkManager.NetworkConfig.EnableSceneManagement)
+        { ready.Clear(); RefreshVotes(); return; }
+        mansionScene = kind.Value == MansionKind.Ruined ? ruinedScene : cleanScene;
+        if (SceneManager.GetSceneByName(mansionScene).isLoaded)
+        {
+            ready.Clear(); RefreshVotes();
+            Announce("館が開いたままです", "Play Mode に入る前に館のシーンを閉じ、GameRoom と GameRoomUI で開始してください。", NightEventManager.StyleInfo);
+            return;
+        }
+        var status = NetworkManager.SceneManager.LoadScene(mansionScene, LoadSceneMode.Additive);
+        if (status != SceneEventProgressStatus.Started)
+        {
+            ready.Clear(); RefreshVotes();
+            Announce("館を開けません", $"配置メニューと Build Settings を確認してください ({status})", NightEventManager.StyleInfo);
+            return;
+        }
+        phase.Value = 1;
+        ready.Clear(); returnPositions.Clear(); trashValue = 0; loadedValue.Value = 0; lostValue.Value = 0;
+        foreach (var client in NetworkManager.ConnectedClientsList)
+            if (client.PlayerObject != null) returnPositions[client.ClientId] = client.PlayerObject.transform.position;
+    }
+    private void SceneChanged(SceneEvent e)
+    {
+        if (e.SceneEventType == SceneEventType.LoadEventCompleted && e.SceneName == mansionScene && phase.Value == 1)
+        {
+            map = FindAnyObjectByType<MansionJobMap>();
+            if (e.ClientsThatTimedOut != null && e.ClientsThatTimedOut.Count > 0)
+            {
+                Announce("館への移動を中止", "読み込みが完了しなかった人がいるため、町へ戻ります。", NightEventManager.StyleInfo);
+                phase.Value = 3; StartCoroutine(ReturnHome()); return;
+            }
+            if (map == null) { phase.Value = 3; StartCoroutine(ReturnHome()); return; }
+            usedDay.Value = DayManager.Instance.CurrentDay;
+            deadline.Value = NetworkManager.ServerTime.Time + Mathf.Max(10, GameBalance.Current.mansionJobSeconds);
+            phase.Value = 2;
+            ReleaseCarriedItems();
+            foreach (var client in NetworkManager.ConnectedClientsList) MoveToMansion(client.ClientId);
+        }
+        else if (e.SceneEventType == SceneEventType.SynchronizeComplete && Working) MoveToMansion(e.ClientId);
+        else if (e.SceneEventType == SceneEventType.UnloadEventCompleted && e.SceneName == mansionScene)
+        {
+            phase.Value = 0; unloading = false; map = null; ready.Clear(); RefreshVotes();
+            resultUntil.Value = NetworkManager.ServerTime.Time + resultDisplaySeconds;
+        }
+    }
+    private void MoveToMansion(ulong id)
+    {
+        if (map == null || !NetworkManager.ConnectedClients.TryGetValue(id, out var c) || c.PlayerObject == null) return;
+        if (!returnPositions.ContainsKey(id)) returnPositions[id] = returnAnchor != null ? returnAnchor.position : transform.position + Vector3.right * 2;
+        c.PlayerObject.GetComponent<PlayerInteract>()?.HeldObject?.ServerRelease();
+        c.PlayerObject.GetComponent<PlayerSpawnSync>()?.ServerTeleport(map.Entry.position + Vector3.right * (id % 4), map.Entry.eulerAngles.y);
+    }
+    private void Tally()
+    {
+        int value = trashValue, loss = 0;
+        foreach (var item in map.Items)
+        {
+            if (item == null) continue;
+            loss = MansionJobRules.AddValue(loss, MansionJobRules.LostValue(item.StartValue, item.CurrentValue));
+            if (item.IsSpawned && !item.IsBroken && !item.GetComponent<CarryableObject>().IsHeld && map.InTruck(item.transform.position))
+                value = MansionJobRules.AddValue(value, item.CurrentValue);
+        }
+        loadedValue.Value = value; lostValue.Value = loss;
+    }
+    public void ServerDispose(DeliveryItem item)
+    {
+        if (!IsServer || !Working || item == null || !map.IsTrash(item) || !item.IsSpawned || item.GetComponent<CarryableObject>().IsHeld) return;
+        trashValue = MansionJobRules.AddValue(trashValue, GameBalance.Current.mansionTrashReward);
+        item.ServerRemove();
+    }
+    private void Finish()
+    {
+        Tally();
+        var money = SharedMoneyManager.Instance;
+        if (money == null) return;
+        int payout = Mathf.Min(loadedValue.Value, int.MaxValue - money.CurrentMoney);
+        if (payout > 0 && !money.TryAdd(payout, SharedMoneyReason.DeliveryReward, "怪しい館の片付けバイト")) return;
+        phase.Value = 3; ready.Clear(); RefreshVotes();
+        result.Value = new FixedString512Bytes($"片付けバイト 結果\n運んだ額 ¥{payout:N0}（ゴミ含む）／割った額 ¥{lostValue.Value:N0}");
+        Announce("片付けバイト 結果", $"運んだ額 ¥{payout:N0}（ゴミ含む）／割った額 ¥{lostValue.Value:N0}", NightEventManager.StyleInfo);
+        StartCoroutine(ReturnHome());
+    }
+    private void ReleaseCarriedItems()
+    {
+        foreach (var obj in NetworkManager.SpawnManager.SpawnedObjectsList)
+        {
+            var carry = obj.GetComponent<CarryableObject>();
+            if (carry != null && carry.IsHeld) carry.ServerRelease();
+        }
+    }
+    private IEnumerator ReturnHome()
+    {
+        ReleaseCarriedItems();
+        foreach (var c in NetworkManager.ConnectedClientsList)
+        {
+            if (c.PlayerObject == null) continue;
+            c.PlayerObject.GetComponent<PlayerInteract>()?.HeldObject?.ServerRelease();
+            Vector3 p = returnPositions.TryGetValue(c.ClientId, out var saved) ? saved : returnAnchor != null ? returnAnchor.position : transform.position + Vector3.right * 2;
+            c.PlayerObject.GetComponent<PlayerSpawnSync>()?.ServerTeleport(p, 0);
+        }
+        // Wait for owner-authoritative transforms to reach town before removing the floor.
+        yield return new WaitForSecondsRealtime(1);
+        while (phase.Value == 3 && !unloading)
+        {
+            bool arrived = true;
+            foreach (var c in NetworkManager.ConnectedClientsList)
+                if (c.PlayerObject != null && map != null && (c.PlayerObject.transform.position - map.Entry.position).sqrMagnitude < 250000f) arrived = false;
+            if (arrived)
+            {
+                var scene = SceneManager.GetSceneByName(mansionScene);
+                if (!scene.IsValid() || !scene.isLoaded) { phase.Value = 0; yield break; }
+                unloading = NetworkManager.SceneManager.UnloadScene(scene) == SceneEventProgressStatus.Started;
+            }
+            yield return new WaitForSecondsRealtime(pollSeconds);
+        }
+    }
+}

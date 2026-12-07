@@ -17,6 +17,8 @@ public sealed class GameUIRefs : MonoBehaviour
     /// <summary>UIシーンが読み込まれたとき（Awake）に呼ばれる。</summary>
     private static event Action<GameUIRefs> Ready;
 
+    [SerializeField] private MansionJobUI mansionJobUI;
+    public MansionJobUI MansionUI => mansionJobUI;
     public HudThemer Hud => hud;
     [SerializeField] private HudThemer hud;
 
