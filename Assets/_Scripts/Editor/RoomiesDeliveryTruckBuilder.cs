@@ -255,6 +255,7 @@ internal static partial class RoomiesDeliveryTruckBuilder
             .Where(c => !c.transform.IsChildOf(truck.transform) && c.transform.position.y > p.y + 0.15f)
             .Select(c => c.name).Distinct().Take(8).ToArray();
 
+        TruckRouteBuilder.Place(scene, truck);
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
         string report = $"truck placed at {p} yaw {TruckYaw} ground {(groundHits.Length > 0 ? groundHits[0].collider.name : "none")}. overlaps: {(overlaps.Length == 0 ? "none" : string.Join(", ", overlaps))}";

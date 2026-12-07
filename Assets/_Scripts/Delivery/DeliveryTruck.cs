@@ -37,13 +37,13 @@ public class DeliveryTruck : NetworkBehaviour
     [SerializeField] private Transform drivePivot;
     [Tooltip("発車してから動き出すまでの秒数")]
     [SerializeField, Min(0f)] private float driveStartDelay = 0.8f;
-    [Tooltip("曲がり終えてから消えるまでに、まっすぐ走る距離（m）")]
-    [SerializeField, Min(0f)] private float driveStraightDistance = 20f;
-    [Tooltip("曲がる半径（m）。正の値で左へ、負の値で右へ曲がる")]
-    [SerializeField] private float driveTurnRadius = 3f;
-    [Tooltip("動き出してから消えるまでの秒数（だんだん速くなる）")]
-    [SerializeField, Min(0.5f)] private float driveSeconds = 5f;
-
+    [Tooltip("駐車位置から順に、位置と向きをシーンで指定する")]
+    [SerializeField] private Transform[] driveWaypoints;
+    [SerializeField, Min(0.5f)] private float driveSeconds = 20f;
+    [Tooltip("道路出口の開閉部分。常設の境界は動かさない")]
+    [SerializeField] private Transform gatePivot;
+    [SerializeField, Min(0f)] private float gateLift = 5f;
+    [SerializeField, Min(0.1f)] private float gateSpeed = 4f;
     [Header("音")]
     [SerializeField] private string warnSoundKey = "mining/warning";
     [SerializeField] private string departSoundKey = "delivery/complete";
@@ -59,7 +59,9 @@ public class DeliveryTruck : NetworkBehaviour
 
     // 全員：発車して出かけているか（サーバーだけが書く）。見た目の動きは各自の画面で動かす
     private readonly NetworkVariable<bool> away = new(false);
-    private float driveTime;
+    private readonly NetworkVariable<double> departedAt = new(0);
+    private readonly NetworkVariable<bool> gateOpen = new(false);
+    private Vector3 gateClosedLocalPosition;
     public bool IsAway => away.Value;
 
     private int nextWarnIndex;
@@ -71,11 +73,10 @@ public class DeliveryTruck : NetworkBehaviour
 
     public override void OnNetworkSpawn()
     {
-        // 出かけている途中で入った人は、もう走り去ったあとの状態から
-        driveTime = away.Value ? driveStartDelay + driveSeconds : 0f;
+        if (gatePivot != null) gateClosedLocalPosition = gatePivot.localPosition;
         ApplyDrivePose();
+        ApplyGatePose(true);
     }
-
     public override void OnNetworkDespawn()
     {
         inBed.Clear();
@@ -295,6 +296,7 @@ public class DeliveryTruck : NetworkBehaviour
         if (deliveryZone != null) deliveryZone.ServerRefill();
 
         // お金の確定はここまでで済んでいる。あとは見た目だけ走り去る（朝に戻る）
+        departedAt.Value = NetworkManager.ServerTime.Time;
         away.Value = true;
 
         // 3) 乗った人は家へ帰る（朝と同じリスポーン。牢屋の人は牢屋のまま）
@@ -343,63 +345,54 @@ public class DeliveryTruck : NetworkBehaviour
 
     // ---- 全員：走り去る見た目 ----
 
-    private void UpdateDrive()
+    private double DriveElapsed()
     {
-        if (drivePivot == null) return;
-        float target = away.Value ? driveTime + Time.deltaTime : 0f;
-        if (Mathf.Approximately(target, driveTime) && !away.Value) return;
-        driveTime = target;
-        ApplyDrivePose();
+        return away.Value && NetworkManager != null ? NetworkManager.ServerTime.Time - departedAt.Value : 0d;
     }
 
-    /// <summary>
-    /// 走り去る途中の位置と向き。左（または右）へ90度曲がってから、まっすぐ加速して消える。
-    /// 見た目だけなので各自の画面で計算する（away が同期されるので、全員ほぼ同じ時に動く）。
-    /// </summary>
+    private void UpdateDrive()
+    {
+        if (IsServer && IsSpawned)
+        {
+            double elapsed = DriveElapsed() - driveStartDelay;
+            bool shouldOpen = away.Value && elapsed >= driveSeconds * .55f && elapsed < driveSeconds + 1f;
+            if (gateOpen.Value != shouldOpen) gateOpen.Value = shouldOpen;
+        }
+        ApplyDrivePose();
+        ApplyGatePose(false);
+    }
+
+    private void ApplyGatePose(bool immediate)
+    {
+        if (gatePivot == null) return;
+        Vector3 target = gateClosedLocalPosition + Vector3.up * (gateOpen.Value ? gateLift : 0f);
+        gatePivot.localPosition = immediate ? target : Vector3.MoveTowards(gatePivot.localPosition, target, gateSpeed * Time.deltaTime);
+    }
+
     private void ApplyDrivePose()
     {
         if (drivePivot == null) return;
-
-        float t = Mathf.Max(0f, driveTime - driveStartDelay);
-        if (!away.Value || t <= 0f)
+        float elapsed = (float)DriveElapsed() - driveStartDelay;
+        if (!away.Value || elapsed <= 0f)
         {
             if (!drivePivot.gameObject.activeSelf) drivePivot.gameObject.SetActive(true);
             drivePivot.localPosition = Vector3.zero;
             drivePivot.localRotation = Quaternion.identity;
             return;
         }
-
-        if (t >= driveSeconds)
+        if (driveWaypoints == null || driveWaypoints.Length < 2 || elapsed >= driveSeconds)
         {
             if (drivePivot.gameObject.activeSelf) drivePivot.gameObject.SetActive(false);
             return;
         }
-
-        float r = Mathf.Abs(driveTurnRadius);
-        float side = driveTurnRadius >= 0f ? -1f : 1f;        // 左は -X
-        float arc = r * Mathf.PI * 0.5f;
-        float total = arc + driveStraightDistance;
-        float u = t / driveSeconds;
-        float s = total * u * u;                              // だんだん速くなる
-
-        Vector3 pos;
-        float yaw;
-        if (s < arc && r > 0.01f)
-        {
-            float a = s / r;
-            pos = new Vector3(side * (r - r * Mathf.Cos(a)), 0f, r * Mathf.Sin(a));
-            yaw = side * a * Mathf.Rad2Deg;
-        }
-        else
-        {
-            float straight = s - arc;
-            pos = new Vector3(side * (r + straight), 0f, r);
-            yaw = side * 90f;
-        }
-        drivePivot.localPosition = pos;
-        drivePivot.localRotation = Quaternion.Euler(0f, yaw, 0f);
+        float phase = Mathf.Clamp01(elapsed / driveSeconds) * (driveWaypoints.Length - 1);
+        int index = Mathf.Min(Mathf.FloorToInt(phase), driveWaypoints.Length - 2);
+        var from = driveWaypoints[index]; var to = driveWaypoints[index + 1];
+        if (from == null || to == null) return;
+        float fraction = phase - index;
+        drivePivot.SetPositionAndRotation(Vector3.Lerp(from.position, to.position, fraction),
+            Quaternion.Slerp(from.rotation, to.rotation, fraction));
     }
-
     // ---- 全員：音と看板 ----
 
     [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
