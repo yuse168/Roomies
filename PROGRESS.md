@@ -1,3 +1,11 @@
+## 2026/12/07｜館の片付けバイト：仮館の配置メニューと確認手順
+
+- `Roomies/Mansion/1 Create Mansion Scene` → GameRoom で `2 Place Job Flyer In Open Scene` → GameRoomUI を追加で開いて `3 Build Status In Open UI Scene`。2・3 の後に各シーンを保存。1 は館・20品・トラック・捨て場・帰還ベルの prefab と新シーンを作り、Build Settings へ追加してから館を閉じる。既存の館・配置済み入口・UIは再生成しない。
+- 移動中だけ GameInputBlock を通して操作を停止。投票後に家具を持った場合も出発時に解除し、帰宅確認は保存した町の位置との距離で判定（館の位置に依存しない）。NetworkFurniture にサーバー用の解除を追加。
+- 詳細・数値・2人以上での受入確認は `Docs/mansion_job_setup.md`。Clean / Ruined の選択データとシーンの差替点、途中終了時の扱いも記録。
+- 確認: 最終の両アセンブリ dotnet build エラー0・既存警告16。生成csprojに未収録の新規ファイルは一時 targets で補った（本体未変更）。前任の純C# NUnit計算テスト3本は独立した .NET runner で全通過。Unity EditModeランナー・NGO IL処理・配置メニュー・目視・複数人Steamは未確認。シーン・prefab・assetファイルはこの作業で直接書き換えていない。
+- 規約と既存コードの不一致: AGENTS.md はUIThemeをエディタからだけ使用する方針だが、既存 PlayerInteract.Start は UITheme.BuildInteractChip で操作チップを実行時生成。既存の操作経路を踏襲し、この既存部分は未変更。新規UIはGameRoomUIへエディタ配置。
+
 ## 2026/12/07｜館の片付けバイト：ホスト主導のイベント本体
 
 - 前任 e1c3f9d / 4415614 の MansionJobRules を使用。HomeAppliance の既存 E 操作で参加・取消。NGO の Additive 読込完了後に PlayerSpawnSync.ServerTeleport で全員移動。町と GameRoomUI、日付・口座・家具を残し、館の間は日付の時計を停止。

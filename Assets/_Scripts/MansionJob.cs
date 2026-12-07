@@ -9,6 +9,7 @@ using UnityEngine.SceneManagement;
 public sealed class MansionJob : HomeAppliance
 {
     public static MansionJob Instance { get; private set; }
+    public static bool Moving => Instance != null && (Instance.phase.Value == 1 || Instance.phase.Value == 3);
     public static bool HoldsClock => Instance != null && Instance.phase.Value != 0;
     [Tooltip("Clean: concept 03。仮マップは Ruined と共用してよい。")]
     [SerializeField] private string cleanScene = "MansionJob";
@@ -21,6 +22,7 @@ public sealed class MansionJob : HomeAppliance
     public void ServerRestoreUsedDay(int day) { if (IsServer) usedDay.Value = day; }
     [SerializeField] private Transform returnAnchor;
     [SerializeField, Min(0.1f)] private float pollSeconds = .25f;
+    [SerializeField, Min(0.5f)] private float returnArrivalDistance = 5;
     [SerializeField, Min(1)] private float resultDisplaySeconds = 8;
     private readonly NetworkVariable<FixedString512Bytes> result = new(default);
     private readonly NetworkVariable<double> resultUntil = new(0);
@@ -206,6 +208,8 @@ public sealed class MansionJob : HomeAppliance
         {
             var carry = obj.GetComponent<CarryableObject>();
             if (carry != null && carry.IsHeld) carry.ServerRelease();
+            var furniture = obj.GetComponent<NetworkFurniture>();
+            if (furniture != null && furniture.IsHeld) furniture.ServerRelease();
         }
     }
     private IEnumerator ReturnHome()
@@ -224,7 +228,8 @@ public sealed class MansionJob : HomeAppliance
         {
             bool arrived = true;
             foreach (var c in NetworkManager.ConnectedClientsList)
-                if (c.PlayerObject != null && map != null && (c.PlayerObject.transform.position - map.Entry.position).sqrMagnitude < 250000f) arrived = false;
+                if (c.PlayerObject != null && returnPositions.TryGetValue(c.ClientId, out var destination) &&
+                    (c.PlayerObject.transform.position - destination).sqrMagnitude > returnArrivalDistance * returnArrivalDistance) arrived = false;
             if (arrived)
             {
                 var scene = SceneManager.GetSceneByName(mansionScene);
