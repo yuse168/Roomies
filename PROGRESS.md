@@ -1,3 +1,4 @@
+## 2026/12/07・廢ffects 蛻ｶ菴懃畑 Look Preview繝ｻBloom 豈碑ｼチn- 譛晏､懊・蜈ｱ譛・Profile繝ｻ螟ｪ髯ｽ/遨ｺ/迺ｰ蠅・・/繝輔か繧ｰ縺ｮ繝励Ξ繝薙Η繝ｼ縲∽ｻｻ諢上す繝ｼ繝ｳ縺ｸ縺ｮ繝｡繝九Η繝ｼ/蜿ｳ繧ｯ繝ｪ繝・け驟咲ｽｮ繝ｻUndo縲∵ｯ碑ｼ・聴蠖ｱ繧ｳ繝ｼ繝峨ｒ霑ｽ蜉縲・loom 4繝励Ο繝輔ぃ繧､繝ｫ繧貞次譛ｬ謗ｧ縺亥ｾ・threshold=1.5 縺ｮ縺ｿ螟画峩縲∵攝雉ｪ蛟呵｣應ｸ隕ｧ繧定ｨ倬鹸縲ゆｸ｡csproj dotnet build 繧ｨ繝ｩ繝ｼ0・域里蟄倩ｭｦ蜻翫≠繧奇ｼ峨６nity謫堺ｽ懊・螳滓聴蠖ｱ繝ｻUndo逶ｮ隕悶・譛ｪ螳滓命縲ょ・逕滓・繧ｳ繝ｼ繝峨・譌ｧthreshold繧貞・險ｭ螳壹☆繧狗せ縺ｫ豕ｨ諢上Ａn
 ## 2026/12/07｜館の片付けバイト：仮館の配置メニューと確認手順
 
 - `Roomies/Mansion/1 Create Mansion Scene` → GameRoom で `2 Place Job Flyer In Open Scene` → GameRoomUI を追加で開いて `3 Build Status In Open UI Scene`。2・3 の後に各シーンを保存。1 は館・20品・トラック・捨て場・帰還ベルの prefab と新シーンを作り、Build Settings へ追加してから館を閉じる。既存の館・配置済み入口・UIは再生成しない。
