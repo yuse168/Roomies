@@ -55,9 +55,8 @@ internal static partial class RoomiesTownRebuild
         Solid(g, "Station wall collider", new Vector3(ix1, 0, PZ0), new Vector3(PX1, PTop, PZ1));
         Solid(g, "Station wall collider", new Vector3(PX0, 0, iz1), new Vector3(PX1, PTop, PZ1));
         // 屋根：天井の上の厚い板・防水面・パラペット・室外機・アンテナ
-        Box(g, "Station roof slab", PX0, PX1, JCeil, 3.8f, PZ0, PZ1, Mat("roof_flat"));
+        Box(g, "Station roof slab", PX0, PX1, JCeil, 3.84f, PZ0, PZ1, Mat("roof_flat"));
         Solid(g, "Station roof collider", new Vector3(PX0, JCeil, PZ0), new Vector3(PX1, 3.8f, PZ1));
-        Box(g, "Station roof deck", PX0 + .3f, PX1 - .3f, 3.8f, 3.84f, PZ0 + .3f, PZ1 - .3f, Mat("roof_flat"));
         Box(g, "Station coping", PX0 - .05f, PX1 + .05f, PTop, PTop + .08f, PZ0 - .05f, PZ1 + .05f, Mat("police_stone"));
         Box(g, "Station AC unit", 8.0f, 9.4f, 3.84f, 4.6f, 19.5f, 20.5f, Mat("ac_unit"));
         Cyl(g, "Station AC fan", new Vector3(8.7f, 4.62f, 20f), new Vector3(.8f, .02f, .8f), Mat("metal_dark"));
@@ -76,14 +75,14 @@ internal static partial class RoomiesTownRebuild
         var stone = Mat("police_stone"); var navy = Mat("frame_h_navy"); var dark = Mat("metal_dark");
         float face = PZ0;
         // 上の石の帯（看板の台）と、角の石
-        Box(g, "Station stone band", PX0 - .06f, PX1 + .06f, 3.05f, 3.9f, face - .08f, face, stone);
+        Box(g, "Station stone band", PX0 - .06f, PX1 + .06f, 3.05f, 3.9f, face - .20f, face - .16f, stone);
         foreach (float x in new[] { PX0, PX1 - .4f })
             for (float y = .3f; y < 3.0f; y += .5f)
-                Box(g, "Quoin stone", x - .03f, x + .43f, y, y + .38f, face - .05f, face, stone);
+                Box(g, "Quoin stone", x - .03f, x + .43f, y, y + .38f, face - .20f, face - .16f, stone);
         // 看板の文字（元の COMMUNITY JAIL）を石の帯の上へ。通りの側から読める向きのまま
         var sign = oldJail != null ? oldJail.Find("Sign - COMMUNITY JAIL") : null;
-        if (sign != null) { sign.localPosition = new Vector3(7.6f, 3.47f, face - .115f); sign.localRotation = Quaternion.identity; sign.localScale = Vector3.one; }
-        Box(g, "Station sign plate", 5.4f, 9.8f, 3.2f, 3.75f, face - .1f, face - .08f, navy);
+        if (sign != null) { sign.localPosition = new Vector3(7.6f, 3.47f, face - .235f); sign.localRotation = Quaternion.identity; sign.localScale = Vector3.one; }
+        Box(g, "Station sign plate", 5.4f, 9.8f, 3.2f, 3.75f, face - .22f, face - .20f, navy);
         // 入口：ひさし・青い警察灯（POLICE の文字）・扉の両わきの灯
         Box(g, "Station canopy", PDoorX0 - .45f, PDoorX1 + .45f, 2.7f, 2.82f, face - 1.0f, face, navy);
         Box(g, "Station canopy edge", PDoorX0 - .45f, PDoorX1 + .45f, 2.62f, 2.7f, face - 1.02f, face - .95f, stone);

@@ -128,7 +128,7 @@ internal static partial class RoomiesTownRebuild
         foreach (var (x, z) in new[] { (-30f, 3.75f), (-9f, -3.75f), (5f, 3.75f), (24f, -3.75f) })
         {
             Box(g, "Storm drain", x - .45f, x + .45f, .1f, .112f, z - .2f, z + .2f, Mat("plinth"));
-            for (int i = 0; i < 6; i++) { float gx = x - .36f + i * .144f; Box(g, "Storm drain grate", gx - .025f, gx + .025f, .112f, .118f, z - .17f, z + .17f, Mat("metal_dark")); }
+            for (int i = 0; i < 6; i++) { float gx = x - .36f + i * .144f; Box(g, "Storm drain grate", gx - .025f, gx + .025f, .123f, .129f, z - .17f, z + .17f, Mat("metal_dark")); }
         }
         // 自転車ラック（CORNER STORE の前の空き地。扉の前はよける）
         for (int i = 0; i < 3; i++) BikeHoop(g, new Vector3(20.2f + i * .75f, 0, -7.2f));

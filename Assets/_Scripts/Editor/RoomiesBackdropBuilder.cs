@@ -130,7 +130,7 @@ internal static partial class RoomiesBackdropBuilder
         for (float x = -440f; x <= 440f; x += 14f)
         {
             if (Mathf.Abs(x) < 42f) continue;      // 遊べる範囲の道路は既存のものを使う
-            Box(visual, "Lane dash", new Vector3(x, 0.01f, 0f),
+            Box(visual, "Lane dash", new Vector3(x, 0.03f, 0f),
                 new Vector3(5f, 0.02f, 0.3f), "mustard");
         }
 
