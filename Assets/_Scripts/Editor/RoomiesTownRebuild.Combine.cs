@@ -95,6 +95,31 @@ internal static partial class RoomiesTownRebuild
         return (parts, made);
     }
 
+    // 同一材質の結合後、位置と巻き順が同一の三角形は一枚だけ残す。
+    // 逆向きの面は別物として残し、警察署とメインの家だけに適用する。
+    static void RemoveExactDuplicateTriangles(Mesh mesh)
+    {
+        var vertices = mesh.vertices;
+        var triangles = mesh.triangles;
+        var keep = new List<int>(triangles.Length);
+        var seen = new HashSet<(Vector3, Vector3, Vector3)>();
+        for (int i = 0; i + 2 < triangles.Length; i += 3)
+        {
+            int ia = triangles[i], ib = triangles[i + 1], ic = triangles[i + 2];
+            Vector3 a = vertices[ia], b = vertices[ib], c = vertices[ic];
+            if (CompareVertex(b, a) < 0 && CompareVertex(b, c) <= 0) { var temp = a; a = b; b = c; c = temp; }
+            else if (CompareVertex(c, a) < 0 && CompareVertex(c, b) < 0) { var temp = a; a = c; c = b; b = temp; }
+            if (!seen.Add((a, b, c))) continue;
+            keep.Add(ia); keep.Add(ib); keep.Add(ic);
+        }
+        mesh.SetTriangles(keep, 0, false);
+    }
+
+    static int CompareVertex(Vector3 a, Vector3 b)
+    {
+        int x = a.x.CompareTo(b.x); if (x != 0) return x;
+        int y = a.y.CompareTo(b.y); return y != 0 ? y : a.z.CompareTo(b.z);
+    }
     /// <summary>true の間は、素材を 2 つ以上持つ形も、素材ごとに分けてまとめる（CombineGroups の中だけ）。</summary>
     static bool combineMultiMaterial;
 
@@ -132,6 +157,7 @@ internal static partial class RoomiesTownRebuild
         {
             var mesh = new Mesh { name = $"{kv.Key.mat.name}_{kv.Key.cx}_{kv.Key.cz}{(kv.Key.shadow ? "" : "_ns")}", indexFormat = IndexFormat.UInt32 };
             mesh.CombineMeshes(kv.Value.ToArray(), true, true, false);
+            if (assetName == "town_jail" || assetName == "town_main_house") RemoveExactDuplicateTriangles(mesh);
             mesh.RecalculateBounds();
             meshes.Add((mesh, kv.Key.mat, kv.Key.shadow));
         }
