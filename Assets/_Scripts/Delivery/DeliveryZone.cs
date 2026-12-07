@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
@@ -23,6 +24,8 @@ public class DeliveryZone : NetworkBehaviour
     [SerializeField, Range(0, 100)]
     private int rarePercent = 20;
 
+    [SerializeField, Min(0.1f)] private float refillInterval = 0.9f;
+    private Coroutine refillRoutine;
     private List<NetworkObject> boxesInZone = new List<NetworkObject>();
     private readonly List<NetworkObject> spawnedBoxes = new List<NetworkObject>();
     private readonly Dictionary<NetworkObject, HashSet<Collider>> collidersInZone = new();
@@ -40,19 +43,27 @@ public class DeliveryZone : NetworkBehaviour
     /// </summary>
     public void ServerRefill()
     {
-        if (!IsServer) return;
-
-        spawnedBoxes.RemoveAll(b => b == null || !b.IsSpawned);
-
-        GameBalance balance = GameBalance.Current;
-        int loose = 0;
-        foreach (var box in spawnedBoxes)
-            if (truck == null || !truck.ServerContains(box)) loose++;
-
-        int room = Mathf.Min(balance.deliveryLooseBoxes - loose, balance.deliveryMaxBoxes - spawnedBoxes.Count);
-        for (int i = 0; i < room; i++) SpawnNewBox();
+        if (!IsServer || refillRoutine != null) return;
+        refillRoutine = StartCoroutine(RefillSequentially());
     }
 
+    private IEnumerator RefillSequentially()
+    {
+        yield return null;
+        // 一度に同じ出口から重ならないよう、補充のたびに数を再確認する。
+        while (IsServer && IsSpawned)
+        {
+            spawnedBoxes.RemoveAll(b => b == null || !b.IsSpawned);
+            GameBalance balance = GameBalance.Current;
+            int loose = 0;
+            foreach (var box in spawnedBoxes)
+                if (truck == null || !truck.ServerContains(box)) loose++;
+            if (loose >= balance.deliveryLooseBoxes || spawnedBoxes.Count >= balance.deliveryMaxBoxes || normalBoxPrefab == null || boxSpawnPoint == null) break;
+            SpawnNewBox();
+            yield return new WaitForSeconds(refillInterval);
+        }
+        refillRoutine = null;
+    }
     private void OnTriggerEnter(Collider other)
     {
         if (!IsServer) return;
@@ -92,6 +103,8 @@ public class DeliveryZone : NetworkBehaviour
 
     public override void OnNetworkDespawn()
     {
+        if (refillRoutine != null) StopCoroutine(refillRoutine);
+        refillRoutine = null;
         boxesInZone.Clear();
         collidersInZone.Clear();
         spawnedBoxes.Clear();
