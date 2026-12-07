@@ -76,7 +76,23 @@ internal static class RoomiesPlayCheck
             }
             if (c == "build") RoomiesBatchFinish.Build();
             else if (c == "shots") RoomiesBatchFinish.Shots();
+            else if (c == "roomall") RoomiesRoomSimple.All();
+            else if (c == "furnbefore") RoomiesFurnitureArtBuilder.Shots("before");
+            else if (c == "furnbuild") RoomiesFurnitureArtBuilder.RebuildLooks();
+            else if (c == "furnafter") RoomiesFurnitureArtBuilder.Shots("after");
+            else if (c == "diag")
+            {
+                // 部屋の床の調べ：Room の札の付いた物と当たり判定、部屋の何か所かで真下に当たる物
+                foreach (var go in Object.FindObjectsByType<GameObject>(FindObjectsInactive.Include).Where(g => g.CompareTag("Room")))
+                    Debug.Log($"[PlayCheck] Room tag: {go.name} active={go.activeInHierarchy} colliders={string.Join(",", go.GetComponents<Collider>().Select(x => x.GetType().Name + (x.enabled ? "" : "(off)") + " top=" + x.bounds.max.y.ToString("0.000")))}");
+                Physics.SyncTransforms();
+                foreach (var p in new[] { new Vector3(17.9f, 4.6f, 18.7f), new Vector3(21.6f, 4.6f, 22.4f), new Vector3(14f, 4.6f, 22.6f) })
+                    foreach (var h in Physics.RaycastAll(p, Vector3.down, 3f, ~0, QueryTriggerInteraction.Ignore).OrderBy(h => h.distance))
+                        Debug.Log($"[PlayCheck] down from {p}: {h.collider.name} tag={h.collider.tag} y={h.point.y:0.000}");
+                continue;
+            }
             else if (c == "play") { Begin(); return; }
+            else if (c == "room") { SessionState.SetString("RoomiesPlayCheck.Mode", "room"); Begin(); return; }
         }
     }
 
@@ -134,11 +150,13 @@ internal static class RoomiesPlayCheck
         {
             var go = new GameObject("RoomiesPlayCheck");
             Object.DontDestroyOnLoad(go);
-            go.AddComponent<Runner>();
+            if (SessionState.GetString("RoomiesPlayCheck.Mode", "") == "room") go.AddComponent<RoomRunner>();
+            else go.AddComponent<Runner>();
         }
         else if (s == PlayModeStateChange.EnteredEditMode)
         {
             SessionState.SetBool(Flag, false);
+            SessionState.EraseString("RoomiesPlayCheck.Mode");
             EditorSceneManager.playModeStartScene = null;
             RestoreGameViewSize(SessionState.GetInt("RoomiesPlayCheck.GameView", -1));
             int tut = SessionState.GetInt("RoomiesPlayCheck.Tutorial", -1);
@@ -381,6 +399,133 @@ internal static class RoomiesPlayCheck
                 f?.SetValue(move, Mathf.Clamp(pitch, -60f, 60f));
             }
             yield return Sec(1.2f);
+        }
+    }
+
+    // ================================================================ 部屋の確認（2026/12/04 シンプルな部屋・高い天井）
+    /// <summary>
+    /// 部屋に入って写真を撮り、夜にして家具を買い、届いた家具を部屋に置いて「部屋の上（効果が効く所）」になるかを確かめる。
+    /// 確かめる間だけ口座を 99,999 にする（セーブは控えから戻す）。遊び方の印は「見た」にしておく（終わったら戻す）。
+    /// 写真は Logs/RoomiesFinish/play/room_*.png、結果は room_report.txt。
+    /// </summary>
+    sealed class RoomRunner : MonoBehaviour
+    {
+        readonly StringBuilder report = new StringBuilder();
+        int ok, ng;
+
+        void Expect(bool cond, string what)
+        {
+            if (cond) ok++; else ng++;
+            report.AppendLine((cond ? "OK  " : "NG  ") + what);
+            Debug.Log("[PlayCheck] " + (cond ? "OK " : "NG ") + what);
+        }
+
+        static IEnumerator Sec(float s) { float end = Time.realtimeSinceStartup + s; while (Time.realtimeSinceStartup < end) yield return null; }
+        static IEnumerator Wait(Func<bool> c, float t) { float end = Time.realtimeSinceStartup + t; while (!c() && Time.realtimeSinceStartup < end) yield return null; }
+
+        IEnumerator Shot(string name)
+        {
+            yield return new WaitForEndOfFrame();
+            var tex = ScreenCapture.CaptureScreenshotAsTexture();
+            File.WriteAllBytes(Dir + "/" + name + ".png", tex.EncodeToPNG());
+            Destroy(tex);
+            report.AppendLine("     shot " + name);
+        }
+
+        IEnumerator Start()
+        {
+            PlayerPrefs.SetInt(TutorialKey, 1);
+            report.AppendLine("Roomies Room Check " + DateTime.Now.ToString("yyyy-MM-dd HH:mm"));
+            yield return Run();
+            report.AppendLine("OK " + ok + " / NG " + ng);
+            File.WriteAllText(Dir + "/room_report.txt", report.ToString());
+            EditorApplication.ExitPlaymode();
+        }
+
+        IEnumerator Look(PlayerMovement move, Vector3 feet, Vector3 target)
+        {
+            Vector3 flat = Vector3.ProjectOnPlane(target - feet, Vector3.up);
+            move.TeleportTo(feet, Quaternion.LookRotation(flat.sqrMagnitude > .01f ? flat : Vector3.forward));
+            yield return null;
+            var cam = Camera.main;
+            float pitch = Mathf.Atan2(cam.transform.position.y - target.y, flat.magnitude) * Mathf.Rad2Deg;
+            typeof(PlayerMovement).GetField("xRotation", BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(move, Mathf.Clamp(pitch, -80f, 80f));
+            yield return Sec(1.0f);
+        }
+
+        IEnumerator Run()
+        {
+            var nm = NetworkManager.Singleton;
+            yield return Sec(2f);
+            if (nm != null && !nm.IsListening) nm.StartHost();
+            nm.SceneManager.LoadScene("GameRoom", LoadSceneMode.Single);
+            yield return Wait(() => SceneManager.GetActiveScene().name == "GameRoom" && DayManager.Instance != null && DayManager.Instance.IsSpawned, 40f);
+            yield return Sec(2f);
+            var me = nm.LocalClient.PlayerObject;
+            var move = me.GetComponent<PlayerMovement>();
+            const float F = 3.2725f;
+            Vector3 c = new Vector3(17.93f, F, 18.68f);
+
+            // 天井（屋根の当たり判定）までの高さ：部屋の真ん中で真上へ
+            bool hit = Physics.Raycast(new Vector3(17.0f, F + 1.6f, 17.6f), Vector3.up, out var up, 5f, ~0, QueryTriggerInteraction.Ignore);
+            float ceil = hit ? up.point.y - F : -1f;
+            Expect(hit && ceil > 3.0f, "天井（当たり判定）までの高さ：床から " + ceil.ToString("0.00") + "m（前は約 2.65m）");
+
+            // 部屋の写真（入口から・奥から・PC のすみ・天井）
+            yield return Look(move, new Vector3(20.5f, F + .05f, 14.7f), c + new Vector3(-1.5f, 1.2f, 2f)); yield return Shot("room_1_entry");
+            yield return Look(move, new Vector3(14.2f, F + .05f, 22.6f), c + new Vector3(2.5f, .9f, -2.5f)); yield return Shot("room_2_back");
+            yield return Look(move, new Vector3(16.5f, F + .05f, 18.2f), new Vector3(22.3f, F + 1.0f, 16.9f)); yield return Shot("room_3_pc");
+            yield return Look(move, new Vector3(16.0f, F + .05f, 16.0f), new Vector3(18.5f, F + 3.6f, 20.5f)); yield return Shot("room_4_ceiling");
+
+            // 夜にして家具を買う
+            SharedMoneyManager.Instance.ServerRestoreBalance(99999);
+            typeof(DayManager).GetMethod("AdvanceTurnServer", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(DayManager.Instance, null);
+            yield return Wait(() => DayManager.Instance.IsNight, 5f);
+            Expect(DayManager.Instance.IsNight, "夜になった（家具を買える時間）");
+            yield return Sec(1.5f);
+            string[] want = { "energy_drink_fridge", "coffee_maker", "piggy_bank", "disco_ball", "vending_machine", "wall_clock" };
+            Vector3[] spots = { new Vector3(21.6f, F, 22.4f), new Vector3(19.6f, F, 22.7f), new Vector3(16.0f, F, 22.6f), new Vector3(17.9f, F, 19.6f), new Vector3(13.8f, F, 22.6f), new Vector3(18.6f, F, 22.9f) };
+            int before = FindObjectsByType<NetworkFurniture>().Length;
+            int bought = 0;
+            for (int i = 0; i < FurnitureCatalog.Count; i++)
+                if (want.Contains(FurnitureCatalog.Get(i).id)) { DayManager.Instance.BuyFurnitureServerRpc(i); bought++; yield return Sec(.4f); }
+            yield return Wait(() => FindObjectsByType<NetworkFurniture>().Length >= before + bought, 6f);
+            var items = FindObjectsByType<NetworkFurniture>().ToList();
+            Expect(items.Count >= before + bought, "家具を " + bought + " 個買うと配達所に届く（" + (items.Count - before) + " 個）");
+
+            // 届いた家具を、遊ぶ人と同じ流れで部屋へ運ぶ：家具のそばへ行って拾う → 置きたい所のそばへ行って置く
+            int k = 0, carried = 0;
+            foreach (var f in items.OrderByDescending(f => f.NetworkObjectId).Take(bought))
+            {
+                Vector3 spot = spots[k % spots.Length]; k++;
+                move.TeleportTo(f.transform.position + new Vector3(1.2f, .3f, 0f), me.transform.rotation);
+                yield return Sec(.4f);
+                f.PickupServerRpc(me.NetworkObjectId);
+                yield return Sec(.4f);
+                Vector3 stand = spot + (c - spot).normalized * 1.3f;
+                move.TeleportTo(new Vector3(stand.x, F + .05f, stand.z), Quaternion.LookRotation(Vector3.ProjectOnPlane(spot - stand, Vector3.up)));
+                yield return Sec(.4f);
+                f.DropServerRpc(spot + Vector3.up * .5f, 180f);
+                yield return Sec(.4f);
+                if (Vector3.Distance(Vector3.ProjectOnPlane(f.transform.position - spot, Vector3.up), Vector3.zero) < .8f) carried++;
+            }
+            Expect(carried == bought, "拾って運んで置くと、置きたい所に置ける（" + carried + " / " + bought + " 個）");
+            Physics.SyncTransforms();
+            yield return Sec(1f);
+            int onRoom = 0;
+            foreach (var pf in FindObjectsByType<PlacedFurniture>())
+            {
+                pf.RecalculateOnRoom();
+                if (pf.IsOnRoom) onRoom++;
+                var col = pf.GetComponentInChildren<Collider>();
+                report.AppendLine("     " + pf.name + " pos=" + pf.transform.position.ToString("F2") + " collider=" + (col == null ? "none" : col.name + " " + col.GetType().Name + " enabled=" + col.enabled + " trigger=" + col.isTrigger + " minY=" + col.bounds.min.y.ToString("0.000")) + " onRoom=" + pf.IsOnRoom);
+            }
+            // 壁に掛ける時計は床の上にならない（効果も無い家具）。床に置く家具だけ数える
+            Expect(onRoom >= bought - 1, "床に置いた家具が「部屋の上」になる（効果が効く所。" + onRoom + " 個。壁の時計は数えない）");
+            yield return Look(move, new Vector3(16.2f, F + .05f, 15.6f), c + new Vector3(.5f, 1.0f, 3.2f)); yield return Shot("room_5_furnished");
+            yield return Look(move, new Vector3(20.5f, F + .05f, 14.7f), c + new Vector3(-1.5f, 1.2f, 2f)); yield return Shot("room_6_furnished_entry");
+            // 家の外（屋根・煙突・2 階の壁）：家の南西の通りから
+            yield return Look(move, new Vector3(9.0f, .2f, 6.5f), new Vector3(18f, 5.2f, 18f)); yield return Shot("room_7_outside");
         }
     }
 
