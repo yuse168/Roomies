@@ -163,6 +163,9 @@ internal static partial class RoomiesMaterialFinishBuilder
             case "glass_shop": return WindowGlass("town_shop_interior", ShopInteriorPixel, C(1f, .86f, .66f), 1.1f);
             case "glass_home_lit": return WindowGlass("town_home_window", HomeWindowPixel, C(1f, .8f, .55f), .8f);
             case "glass_home_dark": return WindowGlass("town_home_window", HomeWindowPixel, C(.55f, .65f, 1f), .05f);
+            // 窓から見える部屋（interior mapping。2026/12/08 #12。RoomiesInteriorMapping）
+            case "interior_police_reception": case "interior_police_office": case "interior_living_room": case "interior_kitchen":
+            case "interior_shop": case "interior_office": case "interior_warehouse": return RoomiesInteriorMapping.Material(key.Substring("interior_".Length));
         }
         throw new ArgumentException("Unknown town material: " + key);
     }

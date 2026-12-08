@@ -35,17 +35,17 @@ internal static partial class RoomiesTownRebuild
         var front = new Facade { name = "Station front", wall = "police_brick", frame = "frame_h_navy", origin = new Vector3(PX1, 0, iz0), yaw = 180, width = PX1 - PX0, height = PTop, thick = PT, band = true, collider = false };
         float L(float worldX) => PX1 - worldX;   // 正面の外壁の左端（東）からの位置
         front.openings.Add(new Opening(L(PDoorX1), L(PDoorX0), 0, PDoorH, Kind.Doorway));   // 扉の板は開く PoliceDoor（PoliceDoorBuilder）
-        foreach (var (x0, x1) in new[] { (5.6f, 7.0f), (8.0f, 9.4f), (10.4f, 11.8f) }) front.openings.Add(new Opening(L(x1), L(x0), 1.15f, 2.45f, Kind.Window, "glass_home_lit"));
-        front.openings.Add(new Opening(L(4.4f), L(3.9f), 1.15f, 2.45f, Kind.Window, "glass_home_lit"));
+        foreach (var (x0, x1) in new[] { (5.6f, 7.0f), (8.0f, 9.4f), (10.4f, 11.8f) }) front.openings.Add(new Opening(L(x1), L(x0), 1.15f, 2.45f, Kind.Window, "interior_police_reception"));
+        front.openings.Add(new Opening(L(4.4f), L(3.9f), 1.15f, 2.45f, Kind.Window, "interior_police_reception"));
         Build(g, front);
         var left = new Facade { name = "Station west", wall = "police_brick", frame = "frame_h_navy", origin = new Vector3(ix0, 0, PZ0), yaw = -90, width = PZ1 - PZ0, height = PTop, thick = PT, band = true, collider = false };
-        left.openings.Add(new Opening(3.0f, 4.2f, 1.15f, 2.45f, Kind.Window, "glass_home_lit"));
-        left.openings.Add(new Opening(6.0f, 7.2f, 1.15f, 2.45f, Kind.Window, "glass_home_dark"));
+        left.openings.Add(new Opening(3.0f, 4.2f, 1.15f, 2.45f, Kind.Window, "interior_police_reception"));
+        left.openings.Add(new Opening(6.0f, 7.2f, 1.15f, 2.45f, Kind.Window, "interior_police_office"));
         Build(g, left);
         var right = new Facade { name = "Station east", wall = "police_brick", frame = "frame_h_navy", origin = new Vector3(ix1, 0, PZ1), yaw = 90, width = PZ1 - PZ0, height = PTop, thick = PT, band = true, collider = false };
         Build(g, right);
         var back = new Facade { name = "Station back", wall = "police_brick", frame = "frame_h_navy", origin = new Vector3(PX0, 0, iz1), yaw = 0, width = PX1 - PX0, height = PTop, thick = PT, band = true, collider = false };
-        back.openings.Add(new Opening(1.2f, 2.4f, 1.6f, 2.4f, Kind.Window, "glass_home_dark"));
+        back.openings.Add(new Opening(1.2f, 2.4f, 1.6f, 2.4f, Kind.Window, "interior_police_office"));
         Build(g, back);
         // 当たり判定（正面は入口を空ける）
         Solid(g, "Station wall collider", new Vector3(PX0, 0, PZ0), new Vector3(PDoorX0, PTop, iz0));

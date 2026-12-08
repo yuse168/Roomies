@@ -1,0 +1,133 @@
+#if UNITY_EDITOR
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+
+/// <summary>
+/// 窓から見える部屋（interior mapping。2026/12/08 ゆせさんの依頼 #12）。
+/// シェーダーは Shader Graph の Assets/_Art/Shaders/Interior/RoomiesInterior.shadergraph（中の計算は同じフォルダの RoomiesInterior.hlsl。Custom Function）。
+/// 部屋の絵は Codex の画像生成（Assets/_Art/Restyle/Interiors/。絵は加工しない。奥の壁の範囲は絵ごとに Rooms の表の rect で合わせる）。
+/// 素材は Assets/_Materials/Interiors/M_Interior_〇〇.mat（町の素材のキー interior_〇〇 で引ける：RoomiesTownMaterials）。
+/// 本物の室内がある建物（カジノ・コンビニ・メインの家）には使わない。
+///  1 Build Materials   … 絵の取り込みと素材
+///  2 Police Station    … 警察署のまとめたメッシュの窓（明るい窓 = 受付、暗い窓 = 事務室）
+///  3 Houses And Shops  … 町の家（明るい = 居間、暗い = 台所）・店の並び（店のガラス = 店、家の窓 = 事務所）・配送の建物（倉庫）
+/// </summary>
+internal static class RoomiesInteriorMapping
+{
+    const string TexDir = "Assets/_Art/Restyle/Interiors/";
+    const string MatDir = "Assets/_Materials/Interiors/";
+    const string GraphPath = "Assets/_Art/Shaders/Interior/RoomiesInterior.shadergraph";
+    const string NeighborhoodPrefab = "Assets/_Prefabs/Environment/RoomiesNeighborhood.prefab";
+    const string Report = @"D:\Bonchan\Roomies_save_reports\design_20261208\interior_check.txt";
+
+    internal struct Room { public string key, tex; public Rect back; public float emission, albedo, depth; }
+    /// <summary>部屋の表。back = 絵の中の奥の壁の範囲（UV、下が 0）。生成した絵から測った値（中央の 25〜75% から少しずれる絵がある）。</summary>
+    internal static readonly Room[] Rooms =
+    {
+        new Room { key = "police_reception", tex = "C_01_police_reception", back = Rect.MinMaxRect(.257f, .254f, .743f, .717f), emission = .75f, albedo = .45f, depth = 3f },
+        new Room { key = "police_office",    tex = "C_02_police_office",    back = Rect.MinMaxRect(.255f, .288f, .746f, .737f), emission = .3f,  albedo = .4f,  depth = 3f },
+        new Room { key = "living_room",      tex = "C_03_living_room",      back = Rect.MinMaxRect(.277f, .342f, .723f, .703f), emission = .75f, albedo = .45f, depth = 3.2f },
+        new Room { key = "kitchen",          tex = "C_04_kitchen",          back = Rect.MinMaxRect(.237f, .288f, .766f, .734f), emission = .3f,  albedo = .4f,  depth = 3f },
+        new Room { key = "shop",             tex = "C_05_shop",             back = Rect.MinMaxRect(.283f, .258f, .722f, .699f), emission = .9f,  albedo = .45f, depth = 3.5f },
+        new Room { key = "office",           tex = "C_06_office",           back = Rect.MinMaxRect(.251f, .336f, .747f, .722f), emission = .35f, albedo = .4f,  depth = 3f },
+        new Room { key = "warehouse",        tex = "C_07_warehouse",        back = Rect.MinMaxRect(.301f, .308f, .700f, .695f), emission = .6f,  albedo = .45f, depth = 3.5f },
+    };
+
+    /// <summary>町の素材のキー interior_〇〇 から素材を引く（RoomiesTownMaterials から呼ぶ）。</summary>
+    internal static Material Material(string key)
+    {
+        var room = Rooms.First(r => r.key == key);
+        string path = MatDir + "M_Interior_" + room.key + ".mat";
+        var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (m != null) return m;
+        BuildMaterials();
+        return AssetDatabase.LoadAssetAtPath<Material>(path);
+    }
+
+    [MenuItem("Roomies/Art/Interior/1 Build Materials")]
+    internal static void BuildMaterials()
+    {
+        Directory.CreateDirectory(MatDir);
+        var shader = AssetDatabase.LoadAssetAtPath<Shader>(GraphPath);
+        if (shader == null) throw new System.Exception("RoomiesInterior.shadergraph が読めない");
+        var log = new List<string> { $"shader {shader.name} error={ShaderUtil.ShaderHasError(shader)}" };
+        foreach (var msg in ShaderUtil.GetShaderMessages(shader)) log.Add($"  {msg.severity} {msg.message} ({msg.file}:{msg.line})");
+        foreach (var room in Rooms)
+        {
+            string texPath = TexDir + room.tex + ".png";
+            var imp = (TextureImporter)AssetImporter.GetAtPath(texPath);
+            if (imp.maxTextureSize != 1024 || imp.wrapMode != TextureWrapMode.Clamp || !imp.mipmapEnabled)
+            {
+                imp.maxTextureSize = 1024; imp.wrapMode = TextureWrapMode.Clamp; imp.mipmapEnabled = true; imp.sRGBTexture = true;
+                imp.SaveAndReimport();
+            }
+            string path = MatDir + "M_Interior_" + room.key + ".mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m == null) { m = new Material(shader); AssetDatabase.CreateAsset(m, path); }
+            m.shader = shader;
+            m.SetTexture("_RoomTex", AssetDatabase.LoadAssetAtPath<Texture2D>(texPath));
+            m.SetVector("_BackRect", new Vector4(room.back.xMin, room.back.yMin, room.back.xMax, room.back.yMax));
+            m.SetFloat("_RoomDepth", room.depth);
+            m.SetColor("_Tint", Color.white);
+            m.SetFloat("_Albedo", room.albedo);
+            m.SetFloat("_Emission", room.emission);
+            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+            EditorUtility.SetDirty(m);
+            log.Add($"{room.key}: {path}");
+        }
+        AssetDatabase.SaveAssets();
+        File.WriteAllLines(Report, log);
+    }
+
+    [MenuItem("Roomies/Art/Interior/2 Police Station")]
+    internal static void ApplyPolice() => Apply(new Dictionary<string, (string lit, string dark, string shop)>
+    {
+        { "Town jail", ("police_reception", "police_office", null) },
+    });
+
+    [MenuItem("Roomies/Art/Interior/3 Houses And Shops")]
+    internal static void ApplyOthers() => Apply(new Dictionary<string, (string lit, string dark, string shop)>
+    {
+        { "Town houses", ("living_room", "kitchen", "shop") },
+        { "Town facades", ("office", "office", "shop") },
+    });
+
+    /// <summary>
+    /// 町のプレハブの、まとめたメッシュ（グループ/Combined）の窓の素材を部屋の素材に替える。
+    /// 窓は town_home_window_lit・town_home_window_dark・town_shop_interior_lit の物。何度実行しても同じ結果。
+    /// 配送の建物（ROOMIES EXPRESS。x &lt; -17.5）の店のガラスは倉庫にする。
+    /// </summary>
+    static void Apply(Dictionary<string, (string lit, string dark, string shop)> groups)
+    {
+        BuildMaterials();
+        var log = File.Exists(Report) ? File.ReadAllLines(Report).ToList() : new List<string>();
+        var root = PrefabUtility.LoadPrefabContents(NeighborhoodPrefab);
+        try
+        {
+            foreach (var kv in groups)
+            {
+                var combined = root.transform.Find(kv.Key + "/Combined");
+                if (combined == null) { log.Add($"{kv.Key}: Combined not found"); continue; }
+                foreach (var r in combined.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    var name = r.name;
+                    string room = name.Contains("town_home_window_lit") || name.Contains("M_Interior_" + kv.Value.lit) ? kv.Value.lit
+                        : name.Contains("town_home_window_dark") || name.Contains("M_Interior_" + kv.Value.dark) ? kv.Value.dark
+                        : name.Contains("town_shop_interior_lit") && kv.Value.shop != null ? (r.bounds.center.x < -17.5f ? "warehouse" : kv.Value.shop)
+                        : null;
+                    if (room == null) continue;
+                    var mat = Material(room);
+                    if (r.sharedMaterial != mat) { r.sharedMaterial = mat; EditorUtility.SetDirty(r); }
+                    log.Add($"{kv.Key}/{name} -> {mat.name} (center {r.bounds.center})");
+                }
+            }
+            PrefabUtility.SaveAsPrefabAsset(root, NeighborhoodPrefab);
+        }
+        finally { PrefabUtility.UnloadPrefabContents(root); }
+        File.WriteAllLines(Report, log);
+    }
+}
+#endif
