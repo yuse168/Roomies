@@ -228,14 +228,16 @@ internal static class RoomiesEnvironmentBuilder
         var group=Group("Pocket gardens and distant silhouettes");
         foreach(Vector3 p in new[]{V(-33,0,15),V(-26,0,20),V(-15,0,16),V(-5,0,21),V(31,0,19),V(35,0,11),V(-36,0,-20),V(36,0,-21)})
         {
-            Block(group,"Garden bed",p+V(0,.12f,0),V(3.3f,.24f,2.5f),"wood");
-            Block(group,"Soil",p+V(0,.25f,0),V(3.1f,.025f,2.3f),"green");
+            // 花壇のふち 4 本（上面 .26）と、ふちより 4cm 低い土（上面 .22）。2026/12/08 RoomiesGardenSoilFix と同じ寸法
+            Block(group,"Garden bed rim",p+V(0,.13f,1.19f),V(3.3f,.26f,.12f),"wood"); Block(group,"Garden bed rim",p+V(0,.13f,-1.19f),V(3.3f,.26f,.12f),"wood");
+            Block(group,"Garden bed rim",p+V(1.59f,.13f,0),V(.12f,.26f,2.26f),"wood"); Block(group,"Garden bed rim",p+V(-1.59f,.13f,0),V(.12f,.26f,2.26f),"wood");
+            Block(group,"Soil",p+V(0,.11f,0),V(3.08f,.22f,2.28f),"green");
             var trunk=GameObject.CreatePrimitive(PrimitiveType.Cylinder); trunk.name="Tree trunk"; trunk.transform.SetParent(group,false); trunk.transform.localPosition=p+V(0,1,0); trunk.transform.localScale=V(.27f,1,.27f); trunk.GetComponent<Renderer>().sharedMaterial=Mat("wood"); Object.DestroyImmediate(trunk.GetComponent<Collider>());
             for(int i=0;i<3;i++)
             {
                 var crown=GameObject.CreatePrimitive(PrimitiveType.Sphere); crown.name="Rounded tree canopy"; crown.transform.SetParent(group,false); crown.transform.localPosition=p+V((i-1)*.6f,2.5f+(i%2)*.5f,0); crown.transform.localScale=V(1.8f,2.2f,1.7f); crown.GetComponent<Renderer>().sharedMaterial=Mat(i==1?"teal":"green"); Object.DestroyImmediate(crown.GetComponent<Collider>()); crown.isStatic=true;
             }
-            Prop(group,"planter",p+V(1.15f,.27f,.6f));
+            Prop(group,"planter",p+V(1.15f,.22f,.6f));
         }
         // Rear facades sit outside the playable ground, establishing a town without extending its bounds.
         for(int i=0;i<11;i++)
