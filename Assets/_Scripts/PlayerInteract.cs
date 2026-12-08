@@ -135,6 +135,12 @@ public class PlayerInteract : NetworkBehaviour
             if (rock != null && rock.action == MiningAction.Rock) rock.Use(this);
         }
 
+        if (heldObject != null && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
+        {
+            var hammer = heldObject.GetComponent<PlayHammer>();
+            if (hammer != null) hammer.SwingServerRpc();
+        }
+
         if (heldObject != null)
         {
             UpdateHeldObjectPosition();
