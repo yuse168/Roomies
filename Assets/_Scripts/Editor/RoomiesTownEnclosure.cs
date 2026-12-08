@@ -284,7 +284,7 @@ internal static partial class RoomiesTownRebuild
         EncScaffold(site, ClosureHalf * 2 - .4f, 10f, 8f);
         EncClosureFloor(g, WestClosureX, -40f);
         var bar = EncFrame(g, "West barricade", new Vector3(-40.8f, 0, 0), 90);
-        EncBarricades(bar, 5.4f);
+        EncBarricades(bar, 5.4f, 4.25f);
     }
 
     /// <summary>倉庫の裏の面（+Z が町の方、x は -L/2〜L/2）：波板・腰の壁・高窓・扉・換気扇・配管・とい。</summary>
@@ -387,7 +387,7 @@ internal static partial class RoomiesTownRebuild
     }
 
     /// <summary>バリケード（+Z が町の方、x は -half〜half）：A形の台に赤白の板、黄色の灯、両端にコーン。</summary>
-    static void EncBarricades(Transform t, float half)
+    static void EncBarricades(Transform t, float half, float openingHalf = 0f)
     {
         int units = Mathf.Max(1, Mathf.RoundToInt(half * 2 / 3.6f));
         float uw = half * 2 / units;
@@ -395,6 +395,12 @@ internal static partial class RoomiesTownRebuild
         for (int u = 0; u < units; u++)
         {
             float x0 = -half + u * uw + .1f, x1 = x0 + uw - .2f;
+            if (openingHalf > 0f)
+            {
+                if (x0 < 0f && x1 > -openingHalf) x1 = -openingHalf;
+                if (x1 > 0f && x0 < openingHalf) x0 = openingHalf;
+                if (x1 - x0 < .3f) continue;
+            }
             foreach (float x in new[] { x0 + .1f, x1 - .1f })
             {
                 RBox(t, "Barricade leg", new Vector3(x, .5f, .22f), new Vector3(.06f, 1.05f, .06f), new Vector3(-14, 0, 0), dark);

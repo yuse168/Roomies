@@ -30,8 +30,8 @@ public static class TruckRouteBuilder
             (new Vector3(start.x, start.y, 3.0f), 0f),
             (new Vector3(-6f, start.y, 0f), -90f),
             (new Vector3(-27f, start.y, 0f), -90f),
-            (new Vector3(-34f, start.y, 0f), -90f),
-            (new Vector3(-38f, start.y, 0f), -90f)
+            (new Vector3(-39f, start.y, 0f), -90f),
+            (new Vector3(-46f, start.y, 0f), -90f)
         };
         for (int i=0;i<poses.Length;i++)
         {
@@ -40,7 +40,7 @@ public static class TruckRouteBuilder
         }
         // ゲートは決まりの形のプレハブ（2026/12/08。見た目と当たり判定は RoomiesDeliveryFinishBuilder が作る）
         var gateObj = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(RoomiesDeliveryFinishBuilder.GatePrefabPath), scene);
-        gateObj.transform.SetParent(root.transform,false); gateObj.transform.SetPositionAndRotation(new Vector3(-30f,0f,0f), Quaternion.Euler(0,90,0));
+        gateObj.transform.SetParent(root.transform,false); gateObj.transform.SetPositionAndRotation(new Vector3(-40.8f,0f,0f), Quaternion.Euler(0,90,0));
         var gate = gateObj.transform.Find("Pivot_Gate");
         var leaf = gate.GetComponent<BoxCollider>();
         var so = new SerializedObject(truck);

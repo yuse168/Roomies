@@ -112,7 +112,7 @@ public static class RoomiesDeliveryFinishBuilder
         var so = new SerializedObject(truck);
         var prop = so.FindProperty("gatePivot");
         var oldPivot = prop.objectReferenceValue as Transform;
-        Vector3 at = oldPivot != null && oldPivot.name == "Gate pivot" ? oldPivot.position : new Vector3(-30f, 0f, 0f);
+        Vector3 at = oldPivot != null && oldPivot.name == "Gate pivot" ? oldPivot.position : new Vector3(-40.8f, 0f, 0f);
         if (oldPivot != null && oldPivot.name == "Gate pivot") Object.DestroyImmediate(oldPivot.gameObject);
         var old = route.transform.Find("DeliveryGate"); if (old != null) Object.DestroyImmediate(old.gameObject);
         var gate = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(GatePrefabPath), scene);

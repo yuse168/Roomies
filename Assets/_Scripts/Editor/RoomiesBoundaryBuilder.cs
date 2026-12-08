@@ -48,8 +48,15 @@ internal static class RoomiesBoundaryBuilder
 
         Wall(root.transform, "Wall +X", new Vector3(LimitX + Thickness / 2f, Height / 2f, 0f),
             new Vector3(Thickness, Height, spanZ));
-        Wall(root.transform, "Wall -X", new Vector3(-LimitX - Thickness / 2f, Height / 2f, 0f),
-            new Vector3(Thickness, Height, spanZ));
+        // Recess the road section and connect it to the original boundary.
+        const float roadHalf = 4.25f, outerX = -42f;
+        float sideLength = spanZ / 2f - roadHalf;
+        foreach (float side in new[] { -1f, 1f })
+        {
+            Wall(root.transform, "Wall -X side", new Vector3(-LimitX - Thickness / 2f, Height / 2f, side * (roadHalf + sideLength / 2f)), new Vector3(Thickness, Height, sideLength));
+            Wall(root.transform, "Wall -X return", new Vector3((outerX - LimitX - Thickness / 2f) / 2f, Height / 2f, side * roadHalf), new Vector3(-LimitX - Thickness / 2f - outerX + Thickness, Height, Thickness));
+        }
+        Wall(root.transform, "Wall -X road", new Vector3(outerX, Height / 2f, 0f), new Vector3(Thickness, Height, roadHalf * 2f));
         Wall(root.transform, "Wall +Z", new Vector3(0f, Height / 2f, LimitZ + Thickness / 2f),
             new Vector3(spanX, Height, Thickness));
         Wall(root.transform, "Wall -Z", new Vector3(0f, Height / 2f, -LimitZ - Thickness / 2f),
