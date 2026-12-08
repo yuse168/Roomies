@@ -1,3 +1,10 @@
+## 2026/12/08｜#13 葉・草のカードと #12 窓の部屋（interior mapping）
+
+- Codex の画像 11 枚（葉 2・草 2・部屋 7）を取り込み。絵は加工せず、Max Size 1024・余白は UV・奥の壁の範囲は素材の値で合わせた。Unity.exe 不在を毎回確認して batchmode。前後の写真は design_20261208/index.html に追加。
+- #13（32f402c）：小物の鉢の丸い葉を葉のカード（プレハブの子。焼いたメッシュに入れると UV が消えるため）に。警察署ロビーと家の玄関・階段の鉢は、まとめたメッシュから丸い円柱の葉を外し、ふちの輪（土より 3.5cm 高い）と葉のカードを置いた。花壇 8 つに草のカード。素材は Roomies/Foliage Lit。配置ツール Roomies/Nature/6 Pot Plants To Cards、元の配置ツール（JailStation・MainHouseParts・Garden）もそろえた。
+- #12（1d8d491・c42e63a）：Shader Graph RoomiesInterior（Custom Function の RoomiesInterior.hlsl）。警察署（明るい窓＝受付、暗い窓＝事務室）で試してから、町の家（居間・台所）・店の並び（店・事務所・配送の建物の倉庫）へ広げた。カジノ・コンビニ・メインの家は本物の室内なので替えない。配置ツール Roomies/Art/Interior/1〜3。警察署の表は町の素材のキー interior_〇〇 にした。
+- 未確認：Play Mode、夜の明るさ、遠くの葉の見え方と風、描画負荷。家と店の並びは表のキーを替えていない（まとめたメッシュの素材だけ替えたので、9 Combine や Material Templates をかけ直したら 3 Houses And Shops を実行し直す）。配送の建物は区画のまとめ方の都合で、窓の一部が「店」の絵になる。
+
 ## 2026/12/08｜デザイン側の直し（#5・#2仕上げ・#13の土）。#13のカードと#12は画像待ち
 
 - Unity.exe 不在を確認して batchmode で作業（毎回起動前に確認）。前後の写真と比較ページは Roomies_save_reports/design_20261208/（index.html）。撮影用コード RoomiesDesignCapture はレポート側へ退避。
