@@ -37,6 +37,7 @@ internal static class RoomiesGardenSoilFix
             var centers = g.Cast<Transform>().Where(t => t.name == "Soil").Select(t => new Vector3(t.localPosition.x, 0, t.localPosition.z)).ToList();
             Material wood = beds.Count > 0 ? beds[0].GetComponent<Renderer>().sharedMaterial : rims.FirstOrDefault()?.GetComponent<Renderer>().sharedMaterial;
             foreach (var b in beds) Object.DestroyImmediate(b.gameObject);
+            foreach (Transform c in g.Cast<Transform>().Where(t => t.name == "Garden grass").ToArray()) Object.DestroyImmediate(c.gameObject);
             foreach (var r in rims) Object.DestroyImmediate(r.gameObject);
             foreach (var p in centers)
             {
@@ -56,6 +57,9 @@ internal static class RoomiesGardenSoilFix
                 if (planter != null) planter.localPosition = new Vector3(planter.localPosition.x, SoilTop, planter.localPosition.z);
                 var tree = trees != null ? Near(trees, "Garden tree", p, 1f) : null;
                 if (tree != null) tree.localPosition = new Vector3(tree.localPosition.x, SoilTop, tree.localPosition.z);
+                // 土の上の草の束（草の絵のカード。木の根元と鉢のまわりはあける）
+                int k = 0;
+                foreach (var (at, yaw) in GrassSpots(p)) RoomiesPlantCards.GrassClump(g, at, k++, yaw);
                 log.Add($"bed {p}: soil={(soil != null)} planter={(planter != null ? planter.localPosition.ToString() : "none")} tree={(tree != null ? tree.localPosition.ToString() : "none")}");
             }
             PrefabUtility.SaveAsPrefabAsset(root, NeighborhoodPrefab);
@@ -63,6 +67,21 @@ internal static class RoomiesGardenSoilFix
         finally { PrefabUtility.UnloadPrefabContents(root); }
         AssetDatabase.SaveAssets();
         File.WriteAllLines(Report, log);
+    }
+
+    /// <summary>花壇 1 つの草の束の位置（土の上面の高さ。花壇の位置から決まるので、何度実行しても同じ）。</summary>
+    internal static IEnumerable<(Vector3 at, float yaw)> GrassSpots(Vector3 bed)
+    {
+        var rnd = new System.Random(Mathf.RoundToInt(bed.x * 31 + bed.z * 17) & 0x7fffffff);
+        int placed = 0;
+        for (int tries = 0; placed < 9 && tries < 80; tries++)
+        {
+            float x = (float)(rnd.NextDouble() * 2 - 1) * 1.25f, z = (float)(rnd.NextDouble() * 2 - 1) * .85f;
+            if (new Vector2(x, z).magnitude < .45f) continue;                  // 木の根元
+            if (new Vector2(x - 1.15f, z - .6f).magnitude < .45f) continue;    // 鉢
+            placed++;
+            yield return (bed + new Vector3(x, SoilTop, z), (float)rnd.NextDouble() * 180f);
+        }
     }
 
     static void Rim(Transform g, Vector3 bed, Vector3 offset, Vector3 size, Material mat)

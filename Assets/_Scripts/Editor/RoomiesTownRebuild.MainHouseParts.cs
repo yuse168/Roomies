@@ -267,7 +267,7 @@ internal static partial class RoomiesTownRebuild
         Box(g, "Porch bench seat", 21.6f, 22.8f, .42f, .48f, gface - .45f, gface - .05f, Mat("planter_wood"));
         foreach (float x in new[] { 21.7f, 22.7f }) Box(g, "Porch bench leg", x - .04f, x + .04f, 0, .42f, gface - .42f, gface - .08f, Mat("metal_dark"));
         Cyl(g, "Porch pot", new Vector3(19.4f, .3f, gface - .4f), new Vector3(.5f, .3f, .5f), Mat("roof_terra"));
-        Cyl(g, "Porch pot plant", new Vector3(19.4f, .8f, gface - .4f), new Vector3(.6f, .3f, .6f), Mat("planter_leaf"));
+        PotPlant(g, new Vector3(19.4f, .6f, gface - .4f), .25f, .7f, Mat("roof_terra"));   // 葉のカードとふち（2026/12/08 #13）
         Box(g, "Ground door lamp", 21.3f, 21.5f, 1.9f, 2.2f, gface - .14f, gface, Mat("metal_dark"));
         Box(g, "Ground door lamp lens", 21.33f, 21.47f, 1.93f, 2.17f, gface - .15f, gface - .14f, Mat("bulb"));
         Box(g, "Mailbox", 19.55f, 19.85f, 1.2f, 1.55f, gface - .18f, gface, Mat("frame_h_navy"));
@@ -275,7 +275,7 @@ internal static partial class RoomiesTownRebuild
         foreach (var (x, z) in new[] { (StairX0 - .35f, StairZ0 - .45f), (StairX0 + 1.2f, StairZ0 - .45f) })
         {
             Cyl(g, "Stair pot", new Vector3(x, .25f, z), new Vector3(.45f, .25f, .45f), Mat("roof_terra"));
-            Cyl(g, "Stair pot plant", new Vector3(x, .65f, z), new Vector3(.5f, .22f, .5f), Mat("planter_leaf"));
+            PotPlant(g, new Vector3(x, .5f, z), .225f, .58f, Mat("roof_terra"));
         }
     }
 }

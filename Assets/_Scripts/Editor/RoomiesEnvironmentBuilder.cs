@@ -232,6 +232,7 @@ internal static class RoomiesEnvironmentBuilder
             Block(group,"Garden bed rim",p+V(0,.13f,1.19f),V(3.3f,.26f,.12f),"wood"); Block(group,"Garden bed rim",p+V(0,.13f,-1.19f),V(3.3f,.26f,.12f),"wood");
             Block(group,"Garden bed rim",p+V(1.59f,.13f,0),V(.12f,.26f,2.26f),"wood"); Block(group,"Garden bed rim",p+V(-1.59f,.13f,0),V(.12f,.26f,2.26f),"wood");
             Block(group,"Soil",p+V(0,.11f,0),V(3.08f,.22f,2.28f),"green");
+            { int k=0; foreach(var (at,yaw) in RoomiesGardenSoilFix.GrassSpots(p)) RoomiesPlantCards.GrassClump(group,at,k++,yaw); }   // 草のカード（2026/12/08 #13）
             var trunk=GameObject.CreatePrimitive(PrimitiveType.Cylinder); trunk.name="Tree trunk"; trunk.transform.SetParent(group,false); trunk.transform.localPosition=p+V(0,1,0); trunk.transform.localScale=V(.27f,1,.27f); trunk.GetComponent<Renderer>().sharedMaterial=Mat("wood"); Object.DestroyImmediate(trunk.GetComponent<Collider>());
             for(int i=0;i<3;i++)
             {

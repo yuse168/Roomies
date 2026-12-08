@@ -31,7 +31,7 @@ internal static partial class RoomiesArtLibraryBuilder
         ColorMat("blue", "7AA6C6"); ColorMat("paper", "FAF2DD"); ColorMat("screen", "66C6BD", .1f, true);
         var items = FurnitureCatalog.Items;
         foreach (var item in items) Bake(item.id, "Furniture", () => Furniture(item.id), item.placeholderSize, true);
-        Bake("planter", "Props", Planter);
+        Bake("planter", "Props", Planter); PlanterLeaves();
         Bake("drink_can", "Props", Can);
         Bake("tissue_box", "Props", Tissue);
         Bake("magazine_stack", "Props", Magazines);
@@ -260,7 +260,25 @@ internal static partial class RoomiesArtLibraryBuilder
     static void Planter()
     {
         Cylinder("Pot",V(0,.18f,0),.22f,.36f,"coral"); Ring("Lip",V(0,.3575f,0),.245f,.2f,.13f,"coral"); Cylinder("Soil",V(0,.383f,0),.205f,.018f,"wood");
-        for(int i=0;i<7;i++){float a=i*2.4f; Vector3 p=V(Mathf.Cos(a)*.19f,.68f+(i%3)*.12f,Mathf.Sin(a)*.19f); Line("Stem",V(0,.39f,0),p,.018f,"green"); Ellipsoid("Leaf",p,V(.23f,.33f,.12f),i%2==0?"green":"teal");}
+        // 葉は焼いたメッシュに入れず、焼いたあとにプレハブの子として置く（PlanterLeaves。焼くと絵の UV が消えるため）
+    }
+
+    /// <summary>
+    /// 鉢の葉（2026/12/08 #13）：前の丸い葉（Ellipsoid）をやめ、透明の絵の葉のカードを交差させる（RoomiesPlantCards）。
+    /// 焼いた planter プレハブの子「Pot leaves」として置く（土の上面 .39）。
+    /// </summary>
+    static void PlanterLeaves()
+    {
+        string path = $"{Root}/Props/planter.prefab";
+        var root = PrefabUtility.LoadPrefabContents(path);
+        try
+        {
+            foreach (Transform c in root.transform.Cast<Transform>().ToArray()) if (c.name == "Pot leaves") Object.DestroyImmediate(c.gameObject);
+            RoomiesPlantCards.PotLeaves(root.transform, V(0, .39f, 0), .78f);
+            foreach (var r in root.GetComponentsInChildren<MeshRenderer>()) if (r.name == "Pot leaves") r.gameObject.isStatic = false;
+            PrefabUtility.SaveAsPrefabAsset(root, path);
+        }
+        finally { PrefabUtility.UnloadPrefabContents(root); }
     }
 
     /// <summary>鉢の植木（planter）だけを焼き直す（家具や他の小物は焼き直さない）。</summary>
@@ -269,6 +287,7 @@ internal static partial class RoomiesArtLibraryBuilder
         // 素材は今あるものをそのまま使う（ColorMat は Material Finish で整えたつやを戻してしまうので呼ばない）
         foreach (var name in new[] { "coral", "wood", "green", "teal" }) Palette[name] = AssetDatabase.LoadAssetAtPath<Material>($"{Root}/Materials/{name}.mat");
         Bake("planter", "Props", Planter);
+        PlanterLeaves();
         AssetDatabase.SaveAssets();
     }
 

@@ -184,7 +184,7 @@ internal static partial class RoomiesTownRebuild
         Box(g, "Water cooler", 4.2f, 4.6f, JFloor, 1.0f, 16.0f, 16.4f, Mat("ac_unit"));
         Cyl(g, "Water bottle", new Vector3(4.4f, 1.25f, 16.2f), new Vector3(.28f, .25f, .28f), Mat("jail_frosted"));
         Cyl(g, "Lobby plant pot", new Vector3(4.25f, JFloor + .25f, 21.8f), new Vector3(.4f, .25f, .4f), Mat("roof_terra"));
-        Cyl(g, "Lobby plant", new Vector3(4.25f, JFloor + .8f, 21.8f), new Vector3(.55f, .35f, .55f), Mat("planter_leaf"));
+        PotPlant(g, new Vector3(4.25f, JFloor + .5f, 21.8f), .2f, .62f, Mat("roof_terra"));   // 葉のカードとふち（2026/12/08 #13。前は丸い円柱）
         // 奥の壁の時計と、警察の紋章
         Cyl(g, "Wall clock", new Vector3(1.9f, 2.6f, iz1 - .03f), new Vector3(.4f, .02f, .4f), Mat("flag_white")).transform.localRotation = Quaternion.Euler(90, 0, 0);
         Cyl(g, "Wall clock rim", new Vector3(1.9f, 2.6f, iz1 - .02f), new Vector3(.44f, .015f, .44f), Mat("metal_dark")).transform.localRotation = Quaternion.Euler(90, 0, 0);
