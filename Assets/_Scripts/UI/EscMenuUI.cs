@@ -437,6 +437,8 @@ public sealed class EscMenuUI : MonoBehaviour
         RefreshKeyBindings();
     }
 
+#endif
+
     void OpenKeyBindings()
     {
         waitingForBinding = null;
@@ -461,6 +463,7 @@ public sealed class EscMenuUI : MonoBehaviour
             pair.Value.text = GameSettings.GetKeyLabel(pair.Key);
     }
 
+#if UNITY_EDITOR
     void BuildConfirmation(Transform parent)
     {
         var shade = parent.gameObject.AddComponent<Image>();
