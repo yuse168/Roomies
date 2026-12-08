@@ -17,6 +17,7 @@ Material:
   - _EMISSION_COLOR_COLOR
   - _EMISSION_MAP_MODE_2D
   - _ENVIRONMENT_REFLECTIONS_ENABLED
+  - _METALLIC_MAP_ENABLED
   - _NORMAL_MAP_ENABLED
   - _PARALLAX_MAP_MODE_2D
   - _SMOOTHNESS_MAP_ENABLED
@@ -123,7 +124,7 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MetallicMap:
-        m_Texture: {fileID: 0}
+        m_Texture: {fileID: 2800000, guid: 614685ce23984eb7aa5e2767eb82a04f, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MetallicMap2DArray:
@@ -339,7 +340,7 @@ Material:
     - _LuminanceTransparencyProgressCoord: 0
     - _LuminanceTransparencySharpness: 0.5
     - _LuminanceTransparencySharpnessCoord: 0
-    - _Metallic: 0
+    - _Metallic: 1
     - _MetallicMapChannelsX: 0
     - _NormalMapBumpScale: 1
     - _OcclusionStrength: 1
@@ -372,7 +373,7 @@ Material:
     - _ShadowCasterAlphaTestEnabled: 0
     - _ShadowCasterApplyVertexDeformation: 0
     - _ShadowCasterEnabled: 0
-    - _Smoothness: 0.5
+    - _Smoothness: 0.9
     - _SmoothnessMapChannelsX: 3
     - _SmoothnessTextureChannel: 0
     - _SoftParticlesEnabled: 1
