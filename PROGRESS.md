@@ -1,3 +1,12 @@
+## 2026/12/08｜デザイン側の直し（#5・#2仕上げ・#13の土）。#13のカードと#12は画像待ち
+
+- Unity.exe 不在を確認して batchmode で作業（毎回起動前に確認）。前後の写真と比較ページは Roomies_save_reports/design_20261208/（index.html）。撮影用コード RoomiesDesignCapture はレポート側へ退避。
+- #5 店員（3ccd0f8）：体の縦の線を曲線で細かく、40角。蝶ネクタイを厚み・くびれのある羽と丸い結び目に。目・ほっぺ・ボタンを体に沿った丸い粒に。カジノとコンビニは同じ形（色だけ別）。メニュー Roomies/Casino/Rebuild Clerk Shapes。
+- #2 仕上げ（1d8e0c8）：警察の扉を元の扉の見た目（窓とカーテン・取っ手）で Pivot_Door/Visual の形に。外壁の動かない扉の板は表を Kind.Doorway にし、まとめたメッシュからも外した。Codex の仮の青い板（PoliceDoor backing）を外し、開けると中が見える。ゲートと集荷シュートは決まりの形のプレハブ（DeliveryGate・DeliveryChute）にして置き直し（トラックの gatePivot・受け台の当たり判定・箱の出る位置は前と同じ）。鍵メニューは家賃画面と同じ作りに。Codex 版は GraphicRaycaster が無くボタンを押せなかったので付けた。
+- #13 土（14fcbe9）：花壇8つをふち4本＋ふちより4cm低い土に。庭の木と鉢を土の上へ。小物の鉢のふちを輪にし、土を3cm下げた。鉢の焼き直しで ColorMat が4素材のつやを戻したので、控え（materials_before_revert.diff）を取って戻し、ColorMat を呼ばない形に直した。
+- 未確認：Play Mode（扉の開け閉め・ゲートの上下・箱の落下・鍵メニューのクリック）、複数人。草・枝のアルファカード（#13）と窓の室内（#12）は画像生成待ちで未着手。
+- 文書とコードの食い違い：AGENTS.md は「まとめたメッシュは手で直さない」だが、既存コード（Codex の #8）と今回の扉は、まとめたメッシュの三角形を道具で外している。ゲームUIのシーンには UITheme が作った絵と UIButtonJuice のスクリプトが埋め込まれている（前からある形に合わせた）。
+
 ## 2026/12/08｜既存ベッド5台の回転反映・撮影確認
 
 - Get-CimInstanceでUnity.exe不在を確認。GameRoomのgit diff --binaryと原本をfix_20261208へ退避。既存Bed 1〜5のlocalRotation.yだけ0.7071068→-0.7071068（Yaw90→-90）。5行のみ変更を照合。
