@@ -110,8 +110,10 @@ internal static class RoomiesEnvironmentBuilder
         // Low perimeter rails visually bound the compact play area without blocking job routes.
         foreach(int side in new[]{-1,1})
         {
-            Block(group,"Boundary rail",V(side*39.3f,.65f,0),V(.09f,.12f,48),"wood");
-            for(int z=-23;z<=23;z+=3) Block(group,"Fence post",V(side*39.3f,.4f,z),V(.14f,.8f,.14f),"wood");
+            if (side < 0)
+                foreach (int zside in new[] { -1, 1 }) Block(group,"Boundary rail",V(side*39.3f,.65f,zside*14.125f),V(.09f,.12f,19.75f),"wood");
+            else Block(group,"Boundary rail",V(side*39.3f,.65f,0),V(.09f,.12f,48),"wood");
+            for(int z=-23;z<=23;z+=3) if (side > 0 || Math.Abs(z) > 4.25f) Block(group,"Fence post",V(side*39.3f,.4f,z),V(.14f,.8f,.14f),"wood");
         }
     }
     static void House()

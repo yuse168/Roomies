@@ -31,7 +31,7 @@ public static class TruckRouteBuilder
             (new Vector3(-6f, start.y, 0f), -90f),
             (new Vector3(-27f, start.y, 0f), -90f),
             (new Vector3(-39f, start.y, 0f), -90f),
-            (new Vector3(-46f, start.y, 0f), -90f)
+            (new Vector3(-70f, start.y, 0f), -90f)
         };
         for (int i=0;i<poses.Length;i++)
         {
