@@ -57,6 +57,15 @@ public class SlotScreen : MonoBehaviour
     [SerializeField] private Vector2 coinOrigin = new Vector2(0f, -330f);
     [SerializeField] private float coinSpeed = 900f, coinGravity = 1500f;
 
+    // 追加：777のエフェクト設定
+    [Header("777のパーティクルエフェクト")]
+    [Tooltip("Project内の pfb_eff_slot_777 を割り当てる")]
+    [SerializeField] private GameObject jackpotEffectPrefab;
+    [Tooltip("Canvasの外に作ったエフェクトの発生位置・向き")]
+    [SerializeField] private Transform jackpotEffectPoint;
+    [Tooltip("生成から削除までの秒数。最後の粒子が消えるまでの長さにする")]
+    [SerializeField, Min(0.1f)] private float jackpotEffectLifetime = 5f;
+
     [Header("当たりの額（数字が回って増える）")]
     [SerializeField] private TextMeshProUGUI winCounter;
     [SerializeField] private Color counterIdleColor = new Color(0.55f, 0.5f, 0.45f);
@@ -272,6 +281,24 @@ public class SlotScreen : MonoBehaviour
     {
         float seconds = CelebrateSeconds(tier);
         bool big = tier >= Tier.Big, jackpot = tier == Tier.Jackpot;
+
+        // 追加：777が揃ったときに、エフェクトを1回生成する
+        if (jackpot && jackpotEffectPrefab != null)
+        {
+            if (jackpotEffectPoint != null)
+            {
+                GameObject effect = Instantiate(
+                    jackpotEffectPrefab,
+                    jackpotEffectPoint.position,
+                    jackpotEffectPoint.rotation);
+
+                Destroy(effect, jackpotEffectLifetime);
+            }
+            else
+            {
+                Debug.LogWarning("[SlotScreen] Jackpot Effect Pointを割り当ててください。", this);
+            }
+        }
 
         GameAudio.PlayAt(tier == Tier.Small ? "casino/slot_win_small" : tier == Tier.Mid ? "casino/slot_win_mid" : jackpot ? "casino/slot_jackpot" : "casino/slot_win_big", at,
             jackpot ? 1.2f : 1f);
