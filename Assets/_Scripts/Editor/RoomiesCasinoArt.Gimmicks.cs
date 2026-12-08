@@ -274,8 +274,8 @@ internal static partial class RoomiesCasinoArt
         // 目（縦長のまるい黒）とほっぺ（丸い）。体の面にのせる
         foreach (float x in new[] { -.14f, .14f })
         {
-            ClerkStud(lp, x, 1.14f, .032f, .012f, "black", 1.9f);
-            ClerkStud(lp, x * 1.75f, 1.02f, .04f, .006f, "pink_pale", .55f);
+            ClerkStud(lp, x, 1.14f, .032f, .016f, "black", 1.9f);
+            ClerkStud(lp, x * 1.75f, 1.02f, .04f, .009f, "pink_pale", .55f);
         }
         // ひさし（サンバイザー）：丸く巻いた帯と、ふちを丸めたつば
         lp.Lathe(new[] { (.30f, 1.27f), (.352f, 1.272f), (.368f, 1.285f), (.376f, 1.31f), (.377f, 1.34f), (.37f, 1.365f), (.352f, 1.385f), (.32f, 1.397f), (.29f, 1.4f) }, ClerkSides, visor, Mathf.PI / ClerkSides, true);
@@ -292,6 +292,8 @@ internal static partial class RoomiesCasinoArt
     });
 
     const int ClerkSides = 40;
+    /// <summary>目・ほっぺ・ボタンを体の面から浮かせる量（m）。</summary>
+    const float StudLift = .004f;
     /// <summary>店の人の体の縦の線（下から 半径, 高さ）。元の 8 点を曲線（Catmull-Rom）でつないで細かく分ける。</summary>
     static readonly (float r, float y)[] ClerkBodyKeys = { (.22f, 0f), (.36f, .08f), (.44f, .38f), (.45f, .72f), (.42f, 1.0f), (.34f, 1.24f), (.2f, 1.4f), (0f, 1.46f) };
     static (float r, float y)[] ClerkBodyRings()
@@ -344,9 +346,13 @@ internal static partial class RoomiesCasinoArt
     /// <summary>体の表面にのる、まるい粒（目・ほっぺ・ボタン）。stretch で縦長にする。</summary>
     static void ClerkStud(Lp lp, float x, float y, float radius, float height, string color, float stretch = 1f, float lift = 0f)
     {
-        float z = ClerkSurface(y, x) - .004f + lift;
+        // 2026/12/08（ゆせさん 18:17「店員の目が埋まってる」）：頭は上へいくほど細いので、まっすぐ立てた粒は上の半分が体に沈む。
+        // 粒を体の面の傾き（半径の変わり方）に合わせて上へ倒し、表面から少し浮かせる（StudLift）。
+        float slope = (ClerkRadius(y + .01f) - ClerkRadius(y - .01f)) / .02f;   // 高さ 1 あたりの半径の変わり方（細くなると負）
+        float tilt = Mathf.Atan(-slope) * Mathf.Rad2Deg;
+        float z = ClerkSurface(y, x) - .002f + StudLift + lift;
         float yaw = Mathf.Atan2(x, Mathf.Max(z, 1e-4f)) * Mathf.Rad2Deg;
-        lp.Push(new Vector3(x, y, z), new Vector3(90, yaw, 0), new Vector3(1f, 1f, stretch));
+        lp.Push(new Vector3(x, y, z), new Vector3(90 - tilt, yaw, 0), new Vector3(1f, 1f, stretch));
         // 回したあとの y が外向き。ふちを丸めた円盤
         lp.Lathe(new[] { (radius, 0f), (radius, height * .55f), (radius * .82f, height), (0f, height * 1.08f) }, 16, color, 0, false, false);
         lp.Pop();
