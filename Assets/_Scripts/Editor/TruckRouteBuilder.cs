@@ -38,13 +38,11 @@ public static class TruckRouteBuilder
             var point = new GameObject($"Waypoint {i+1}").transform;
             point.SetParent(root.transform,false); point.SetPositionAndRotation(poses[i].Item1,Quaternion.Euler(0,poses[i].Item2,0)); points[i]=point;
         }
-        var gate = new GameObject("Gate pivot").transform;
-        gate.SetParent(root.transform,false); gate.position = new Vector3(-30f,0f,0f);
-        var leaf = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        leaf.name="Gate leaf"; leaf.transform.SetParent(gate,false);
-        leaf.transform.localPosition = new Vector3(0f,2f,0f); leaf.transform.localScale = new Vector3(.25f,4f,7.6f);
-        var mat=AssetDatabase.LoadAssetAtPath<Material>("Assets/_Materials/Templates/Variants/PaintedMetal/Town/town_frame_h_navy.mat");
-        if(mat!=null) leaf.GetComponent<Renderer>().sharedMaterial=mat;
+        // ゲートは決まりの形のプレハブ（2026/12/08。見た目と当たり判定は RoomiesDeliveryFinishBuilder が作る）
+        var gateObj = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(RoomiesDeliveryFinishBuilder.GatePrefabPath), scene);
+        gateObj.transform.SetParent(root.transform,false); gateObj.transform.SetPositionAndRotation(new Vector3(-30f,0f,0f), Quaternion.Euler(0,90,0));
+        var gate = gateObj.transform.Find("Pivot_Gate");
+        var leaf = gate.GetComponent<BoxCollider>();
         var so = new SerializedObject(truck);
         var array=so.FindProperty("driveWaypoints"); array.arraySize=points.Length;
         for(int i=0;i<points.Length;i++) array.GetArrayElementAtIndex(i).objectReferenceValue=points[i];
@@ -53,7 +51,7 @@ public static class TruckRouteBuilder
         so.ApplyModifiedPropertiesWithoutUndo(); EditorUtility.SetDirty(truck);
         Physics.SyncTransforms();
         var lines=points.Select((p,i)=>$"point {i+1}: {p.position} yaw={p.eulerAngles.y}").ToList();
-        lines.Add($"gate={gate.position}, collider={leaf.GetComponent<BoxCollider>() != null}, network control=DeliveryTruck");
+        lines.Add($"gate={gate.position}, collider={leaf != null}, network control=DeliveryTruck");
         var boundary=scene.GetRootGameObjects().FirstOrDefault(g=>g.name=="Roomies_Boundary");
         lines.Add($"existing boundary={boundary != null}, colliders={(boundary != null ? boundary.GetComponentsInChildren<Collider>().Length : 0)}");
         File.WriteAllLines(@"D:\Bonchan\Roomies_save_reports\fix_20261208\truck_route_check.txt",lines);

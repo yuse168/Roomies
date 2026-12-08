@@ -34,7 +34,7 @@ internal static partial class RoomiesTownRebuild
         // 外壁（町の外壁と同じ作り：厚い板に窓と扉の開口）
         var front = new Facade { name = "Station front", wall = "police_brick", frame = "frame_h_navy", origin = new Vector3(PX1, 0, iz0), yaw = 180, width = PX1 - PX0, height = PTop, thick = PT, band = true, collider = false };
         float L(float worldX) => PX1 - worldX;   // 正面の外壁の左端（東）からの位置
-        front.openings.Add(new Opening(L(PDoorX1), L(PDoorX0), 0, PDoorH, Kind.Door, "glass_home_lit"));
+        front.openings.Add(new Opening(L(PDoorX1), L(PDoorX0), 0, PDoorH, Kind.Doorway));   // 扉の板は開く PoliceDoor（PoliceDoorBuilder）
         foreach (var (x0, x1) in new[] { (5.6f, 7.0f), (8.0f, 9.4f), (10.4f, 11.8f) }) front.openings.Add(new Opening(L(x1), L(x0), 1.15f, 2.45f, Kind.Window, "glass_home_lit"));
         front.openings.Add(new Opening(L(4.4f), L(3.9f), 1.15f, 2.45f, Kind.Window, "glass_home_lit"));
         Build(g, front);

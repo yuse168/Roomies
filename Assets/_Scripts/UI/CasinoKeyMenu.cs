@@ -12,6 +12,11 @@ public sealed class CasinoKeyMenu : MonoBehaviour
     private static int escapeFrame = -1;
     [SerializeField] private GameObject panel;
     [SerializeField] private TMP_Text floor2Text, floor3Text;
+    [Tooltip("状態の行（購入済み・お金が足りません など）。空なら名前の行に 2 行目として出す")]
+    [SerializeField] private TMP_Text floor2State, floor3State;
+    [SerializeField] private Color readyColor = new Color(0.55f, 0.95f, 0.55f);
+    [SerializeField] private Color ownedColor = new Color(1f, 0.82f, 0.35f);
+    [SerializeField] private Color blockedColor = new Color(1f, 1f, 1f, 0.6f);
     [SerializeField] private Button floor2Button, floor3Button, closeButton;
     private CasinoClerk clerk;
     private void Awake()
@@ -45,8 +50,8 @@ public sealed class CasinoKeyMenu : MonoBehaviour
         Refresh();
     }
     private void Buy(int floor) { if (clerk != null && clerk.IsSpawned) clerk.BuyKeyServerRpc(floor); }
-    private void Refresh() { UpdateRow(2, floor2Text, floor2Button); UpdateRow(3, floor3Text, floor3Button); }
-    private static void UpdateRow(int floor, TMP_Text label, Button button)
+    private void Refresh() { UpdateRow(2, floor2Text, floor2State, floor2Button); UpdateRow(3, floor3Text, floor3State, floor3Button); }
+    private void UpdateRow(int floor, TMP_Text label, TMP_Text stateLabel, Button button)
     {
         var access = CasinoAccess.Instance;
         int price = CasinoAccess.KeyPrice(floor);

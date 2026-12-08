@@ -20,7 +20,8 @@ internal static partial class RoomiesTownRebuild
     const string Workplaces = "Workplaces - facades and loading details";
     const string House = "Shared house - lounge and terrace";
 
-    enum Kind { Shop, Window, Door, Shutter }
+    // Doorway：枠と段だけ（扉の板は別の動くプレハブ。警察署の入口 PoliceDoor、2026/12/08）
+    enum Kind { Shop, Window, Door, Shutter, Doorway }
 
     struct Opening
     {
@@ -156,7 +157,7 @@ internal static partial class RoomiesTownRebuild
     {
         float fw = o.kind == Kind.Shop ? .08f : .07f;
         float x0 = o.x0, x1 = o.x1, y0 = o.y0, y1 = o.y1;
-        bool floor = o.kind == Kind.Door || o.kind == Kind.Shutter;
+        bool floor = o.kind == Kind.Door || o.kind == Kind.Shutter || o.kind == Kind.Doorway;
         // 枠（開口の内側。壁の面より少し奥）
         Box(t, "Window frame", x0, x0 + fw, y0, y1, .02f, .13f, frame);
         Box(t, "Window frame", x1 - fw, x1, y0, y1, .02f, .13f, frame);
@@ -176,6 +177,9 @@ internal static partial class RoomiesTownRebuild
                 Box(t, "Door", x0 + fw, x1 - fw, y0, y1 - fw, .02f, .07f, frame);
                 Box(t, "Window glazing", x0 + fw + .12f, x1 - fw - .12f, y0 + 1.0f, y1 - fw - .14f, .07f, .085f, Mat(o.glass));
                 Box(t, "Door handle", x1 - fw - .2f, x1 - fw - .15f, y0 + .95f, y0 + 1.2f, .07f, .14f, Mat("handle"));
+                Box(t, "Door step", x0 - .2f, x1 + .2f, 0, .1f, T, T + .45f, sill);
+                break;
+            case Kind.Doorway:
                 Box(t, "Door step", x0 - .2f, x1 + .2f, 0, .1f, T, T + .45f, sill);
                 break;
             case Kind.Shutter:
