@@ -1,3 +1,10 @@
+## 2026-12-09 試遊ビルドと家具調査
+
+- ハンマーを E でも持ち離しできるよう修正。家具の購入・配送・配置は実操作未確認。設置面検索は FurnitureSurface のみ。
+- Windows 64bit 非 Development ビルド成功、App ID 480 を同梱。タイトル実行は Computer Use の自動承認拒否で未確認。Steam 2 人接続も未確認。
+- GameRoomUI の欠落スクリプト警告あり。配布 ZIP とログ・配置画像は Roomies_save_reports/hammer_20261209 と Roomies_builds/playtest_20261209 に保存。
+- 全 EditMode は変更前に 310 成功、既知の ♠ 1 失敗、1 スキップ。ビルド向けコード変更後の全テストと Play Mode は未確認。
+
 ## 2026-12-09 ハンマー（配置段階）
 
 - Visual/Placeholder を差し替え可能なプレハブと配置メニューを作り、GameRoom の床に 1 本配置。編集時の配置画像を hammer_20261209 に保存。
