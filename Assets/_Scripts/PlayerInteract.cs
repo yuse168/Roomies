@@ -153,7 +153,13 @@ public class PlayerInteract : NetworkBehaviour
 
         if (GameSettings.WasPressedThisFrame(GameAction.Interact))
         {
-            TryUse();
+            if (heldObject != null && heldObject.GetComponent<PlayHammer>() != null)
+                DropObject();
+            else if (heldObject == null && heldFurniture == null && TryInteractionHit(out var hammerHit) &&
+                     hammerHit.collider.GetComponentInParent<PlayHammer>() != null)
+                TryPickup();
+            else
+                TryUse();
         }
 
         if (GameSettings.WasPressedThisFrame(GameAction.Rotate))
@@ -237,7 +243,7 @@ public class PlayerInteract : NetworkBehaviour
                 {
                     label = carryable.IsHeld
                         ? "ほかの人が運搬中"
-                        : Key(GameAction.Carry) + " 持つ";
+                        : (carryable.GetComponent<PlayHammer>() != null ? Key(GameAction.Interact) : Key(GameAction.Carry)) + " 持つ";
                 }
                 // 家具
                 else if (hit.collider.GetComponentInParent<NetworkFurniture>() is NetworkFurniture furniture)
