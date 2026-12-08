@@ -24,11 +24,11 @@ internal static class RoomiesInteriorMapping
     const string Report = @"D:\Bonchan\Roomies_save_reports\design_20261208\interior_check.txt";
 
     internal struct Room { public string key, tex; public Rect back; public float emission, albedo, depth; }
-    /// <summary>部屋の表。back = 絵の中の奥の壁の範囲（UV、下が 0）。生成した絵から測った値（中央の 25〜75% から少しずれる絵がある）。</summary>
+    /// <summary>部屋の表。back = 絵の中の奥の壁の範囲（UV、下が 0）。生成した絵から測った値（中央の 25〜75% から少しずれる絵がある）。警察署の 2 枚は 12/8 夜に描き込んだ版へ差し替え、測り直した。</summary>
     internal static readonly Room[] Rooms =
     {
-        new Room { key = "police_reception", tex = "C_01_police_reception", back = Rect.MinMaxRect(.257f, .254f, .743f, .717f), emission = .75f, albedo = .45f, depth = 3f },
-        new Room { key = "police_office",    tex = "C_02_police_office",    back = Rect.MinMaxRect(.255f, .288f, .746f, .737f), emission = .3f,  albedo = .4f,  depth = 3f },
+        new Room { key = "police_reception", tex = "C_01_police_reception", back = Rect.MinMaxRect(.254f, .295f, .748f, .738f), emission = .75f, albedo = .45f, depth = 3f },
+        new Room { key = "police_office",    tex = "C_02_police_office",    back = Rect.MinMaxRect(.254f, .280f, .748f, .739f), emission = .3f,  albedo = .4f,  depth = 3f },
         new Room { key = "living_room",      tex = "C_03_living_room",      back = Rect.MinMaxRect(.277f, .342f, .723f, .703f), emission = .75f, albedo = .45f, depth = 3.2f },
         new Room { key = "kitchen",          tex = "C_04_kitchen",          back = Rect.MinMaxRect(.237f, .288f, .766f, .734f), emission = .3f,  albedo = .4f,  depth = 3f },
         new Room { key = "shop",             tex = "C_05_shop",             back = Rect.MinMaxRect(.283f, .258f, .722f, .699f), emission = .9f,  albedo = .45f, depth = 3.5f },
