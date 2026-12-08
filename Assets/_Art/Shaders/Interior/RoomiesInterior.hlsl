@@ -27,7 +27,13 @@ void RoomiesInterior_float(float4 UV, float3 ViewTS, out float3 BaseColor, out f
     float2 lo = lerp(float2(0, 0), _BackRect.xy, f);
     float2 hi = lerp(float2(1, 1), _BackRect.zw, f);
     float2 ruv = lo + n * (hi - lo);
-    float3 c = SAMPLE_TEXTURE2D_GRAD(_RoomTex, sampler_RoomTex, ruv, ddx(uv) * 0.5, ddy(uv) * 0.5).rgb * _Tint.rgb;
+    // 絵の上での変わり方（ミップと異方性の決め手）。面の境目（壁と床のつなぎ目）では値が飛ぶので、そこだけ窓の UV の変わり方で代える
+    float2 gx = ddx(ruv), gy = ddy(ruv);
+    float2 wx = ddx(uv) * 0.5, wy = ddy(uv) * 0.5;
+    float lim = 4.0 * max(length(wx), length(wy)) + 1e-6;
+    if (length(gx) > lim) gx = wx;
+    if (length(gy) > lim) gy = wy;
+    float3 c = SAMPLE_TEXTURE2D_GRAD(_RoomTex, sampler_RoomTex, ruv, gx, gy).rgb * _Tint.rgb;
     BaseColor = c * _Albedo;
     Emission = c * _Emission;
 }

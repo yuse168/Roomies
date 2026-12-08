@@ -57,11 +57,34 @@ internal static class RoomiesInteriorMapping
         foreach (var msg in ShaderUtil.GetShaderMessages(shader)) log.Add($"  {msg.severity} {msg.message} ({msg.file}:{msg.line})");
         foreach (var room in Rooms)
         {
+            var t = AssetDatabase.LoadAssetAtPath<Texture2D>(TexDir + room.tex + ".png");
+            if (t != null) log.Add($"  before import {room.tex}: {t.width}x{t.height} {t.format} filter={t.filterMode} aniso={t.anisoLevel}");
+        }
+        foreach (var room in Rooms)
+        {
             string texPath = TexDir + room.tex + ".png";
+            // 取り込みの設定（2026/12/08 ゆせさん 18:17「質が低い」）：前は 1254 の絵が「近い 2 のべき乗」で 1024 に縮み、
+            // 普通の圧縮・バイリニア・異方性なしだった。いまは元の大きさのまま（2 のべき乗に直さない・上限 2048）、高品質の圧縮、
+            // トライリニア＋異方性 8（斜めから見る窓でぼけないように）、ミップマップあり、sRGB。
             var imp = (TextureImporter)AssetImporter.GetAtPath(texPath);
-            if (imp.maxTextureSize != 1024 || imp.wrapMode != TextureWrapMode.Clamp || !imp.mipmapEnabled)
+            var ps = imp.GetDefaultPlatformTextureSettings();
+            bool dirty = imp.maxTextureSize != 2048 || imp.npotScale != TextureImporterNPOTScale.None || imp.textureCompression != TextureImporterCompression.CompressedHQ
+                || imp.filterMode != FilterMode.Trilinear || imp.anisoLevel != 8 || imp.wrapMode != TextureWrapMode.Clamp || !imp.mipmapEnabled || !imp.sRGBTexture
+                || ps.maxTextureSize != 2048;
+            if (dirty)
             {
-                imp.maxTextureSize = 1024; imp.wrapMode = TextureWrapMode.Clamp; imp.mipmapEnabled = true; imp.sRGBTexture = true;
+                imp.textureType = TextureImporterType.Default;
+                imp.npotScale = TextureImporterNPOTScale.None;
+                imp.maxTextureSize = 2048;
+                imp.textureCompression = TextureImporterCompression.CompressedHQ;
+                imp.compressionQuality = 100;
+                imp.filterMode = FilterMode.Trilinear;
+                imp.anisoLevel = 8;
+                imp.wrapMode = TextureWrapMode.Clamp;
+                imp.mipmapEnabled = true;
+                imp.sRGBTexture = true;
+                ps.maxTextureSize = 2048; ps.textureCompression = TextureImporterCompression.CompressedHQ; ps.compressionQuality = 100;
+                imp.SetPlatformTextureSettings(ps);
                 imp.SaveAndReimport();
             }
             string path = MatDir + "M_Interior_" + room.key + ".mat";
@@ -76,7 +99,8 @@ internal static class RoomiesInteriorMapping
             m.SetFloat("_Emission", room.emission);
             m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
             EditorUtility.SetDirty(m);
-            log.Add($"{room.key}: {path}");
+            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
+            log.Add($"{room.key}: {path} tex {tex.width}x{tex.height} {tex.format} mips={tex.mipmapCount} filter={tex.filterMode} aniso={tex.anisoLevel}");
         }
         AssetDatabase.SaveAssets();
         File.WriteAllLines(Report, log);
