@@ -18,8 +18,7 @@ using UnityEngine;
 internal static class RoomiesInteriorMapping
 {
     const string TexDir = "Assets/_Art/Restyle/Interiors/";
-    const string MatDir = "Assets/_Materials/Interiors/";
-    const string GraphPath = "Assets/_Art/Shaders/Interior/RoomiesInterior.shadergraph";
+    const string MatDir = "Assets/_Materials/Interiors/";    const string GraphPath = "Assets/_Art/Shaders/Interior/RoomiesInterior.shadergraph";
     const string NeighborhoodPrefab = "Assets/_Prefabs/Environment/RoomiesNeighborhood.prefab";
     const string Report = @"D:\Bonchan\Roomies_save_reports\design_20261208\interior_check.txt";
 
@@ -64,28 +63,30 @@ internal static class RoomiesInteriorMapping
         {
             string texPath = TexDir + room.tex + ".png";
             // 取り込みの設定（2026/12/10 Leica「1 枚約 8MB は重い。なるべく圧縮」）：
-            // 12/8 は 1254 の絵を元の大きさのまま取り込んでいたが、4 の倍数でないので圧縮されず RGBA32（ミップ込み約 8MB）だった。
-            // いまは素材に、まわりを 1px ずつ足して 1256（4 の倍数）にし BC7 で圧縮したテクスチャ（T_〇〇.asset、ミップ込み約 2MB）を使う。
-            // 絵そのものは縮めない・描き直さない（足すのはふちの色をのばした 1px。奥の壁の範囲はその分だけずらす）。
-            // PNG はどの素材からも使わなくなるので、取り込みは軽く（1024・ミップなし・ふつうの圧縮）する。
+            // 12/8 は 1254 の絵を元の大きさのまま取り込んでいて、圧縮されず RGBA32（ミップ込み約 8MB）だった。
+            // この Unity では 2 のべき乗でない大きさ（4 の倍数の 1256 にしても）は、ミップ付きの BC7 にならず RGBA32 のままだった（12/10 に batchmode で確かめた）。
+            // いまは 2 のべき乗の 1024 に縮めて（範囲は比率なので変わらない）、高品質の圧縮（BC7）・ミップあり・トライリニア＋異方性 8（ミップ込み約 1.4MB）。
+            // 町の家と店の新しい絵（1024）と同じ大きさ。警察署以外の 5 枚の素材は、12/9 から町では使っていない（RoomiesInteriorVariety の配列）。
             var imp = (TextureImporter)AssetImporter.GetAtPath(texPath);
             var ps = imp.GetDefaultPlatformTextureSettings();
-            if (imp.maxTextureSize != 1024 || imp.mipmapEnabled || imp.textureCompression != TextureImporterCompression.Compressed || ps.maxTextureSize != 1024 || imp.npotScale != TextureImporterNPOTScale.ToNearest)
+            if (imp.maxTextureSize != 1024 || !imp.mipmapEnabled || imp.textureCompression != TextureImporterCompression.CompressedHQ || ps.maxTextureSize != 1024
+                || imp.npotScale != TextureImporterNPOTScale.ToNearest || imp.filterMode != FilterMode.Trilinear || imp.anisoLevel != 8 || imp.wrapMode != TextureWrapMode.Clamp)
             {
                 imp.textureType = TextureImporterType.Default;
                 imp.npotScale = TextureImporterNPOTScale.ToNearest;
                 imp.maxTextureSize = 1024;
-                imp.textureCompression = TextureImporterCompression.Compressed;
-                imp.mipmapEnabled = false;
+                imp.textureCompression = TextureImporterCompression.CompressedHQ;
+                imp.mipmapEnabled = true;
+                imp.filterMode = FilterMode.Trilinear;
+                imp.anisoLevel = 8;
+                imp.wrapMode = TextureWrapMode.Clamp;
                 imp.sRGBTexture = true;
-                ps.maxTextureSize = 1024; ps.textureCompression = TextureImporterCompression.Compressed;
+                ps.maxTextureSize = 1024; ps.textureCompression = TextureImporterCompression.CompressedHQ; ps.compressionQuality = 100;
                 imp.SetPlatformTextureSettings(ps);
                 imp.SaveAndReimport();
             }
-            var packed = RoomiesInteriorVariety.BuildPaddedBC7(texPath, TexDir + "T_" + room.tex + ".asset", log, out var src, out var dst);
-            Vector2 pad = (Vector2)(dst - src) / 2;
-            Rect back = Rect.MinMaxRect((room.back.xMin * src.x + pad.x) / dst.x, (room.back.yMin * src.y + pad.y) / dst.y,
-                                        (room.back.xMax * src.x + pad.x) / dst.x, (room.back.yMax * src.y + pad.y) / dst.y);
+            var packed = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
+            Rect back = room.back;
             string path = MatDir + "M_Interior_" + room.key + ".mat";
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (m == null) { m = new Material(shader); AssetDatabase.CreateAsset(m, path); }

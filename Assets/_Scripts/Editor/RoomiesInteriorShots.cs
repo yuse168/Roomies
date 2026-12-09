@@ -29,10 +29,11 @@ internal static class RoomiesInteriorShots
 
     static readonly (string name, string caption, Vector3 eye, Vector3 target, float fov)[] Shots =
     {
-        ("houses_overview", "家の並びを上から（部屋・カーテン・消灯の並び）",  new Vector3(0, 11, -11),       new Vector3(0, 3.2f, -27),     55),
-        ("houses_west",     "家の並び・西（斜めから）",                     new Vector3(-30, 1.7f, -16),    new Vector3(-18, 3.4f, -27),   50),
+        // 家の前は、カジノの裏の壁（z -19.6）と生け垣（z -24.4）の間が空いている（12/10 の 1 回目は z -11・-16 から撮ってカジノと配送の建物の中に入った）
+        ("houses_overview", "家の並びを少し上から（部屋・カーテン・消灯の並び）", new Vector3(-17, 6.5f, -22.5f), new Vector3(-1, 3.4f, -27),    60),
+        ("houses_west",     "家の並び・西（斜めから）",                     new Vector3(-22, 1.8f, -22.5f), new Vector3(-34, 3.6f, -27),   55),
         ("houses_mid",      "家の並び・真ん中（斜めから）",                  new Vector3(-12, 1.7f, -18),    new Vector3(-5, 3.6f, -27),    50),
-        ("houses_east",     "家の並び・東（斜めから）",                     new Vector3(30, 1.7f, -16.5f),  new Vector3(16, 3.6f, -27),    50),
+        ("houses_east",     "家の並び・東（斜めから）",                     new Vector3(14, 1.8f, -22.5f),  new Vector3(27, 3.6f, -27),    55),
         ("house_front",     "家 1 軒の正面（玄関のガラス・1 階・2 階）",      new Vector3(-1, 1.65f, -20.5f), new Vector3(-1, 3.2f, -27),    50),
         ("house_upper",     "3 階建ての家の上の窓を近くから",                new Vector3(6, 4.2f, -21.5f),   new Vector3(6, 5.2f, -27),     45),
         ("works_front",     "町工場 NEIGHBORHOOD WORKS の店先と明かり取り",  new Vector3(-8, 1.6f, -2.5f),   new Vector3(-8.2f, 2.3f, -9.2f), 55),

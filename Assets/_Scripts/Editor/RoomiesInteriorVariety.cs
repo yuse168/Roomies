@@ -17,7 +17,7 @@ using UnityEngine;
 /// ・まとめ直し（Town/9 Combine For Speed）では UV2・UV3 は残る。町を作り直した（1〜3）あとは「3 Houses And Shops」を押し直す
 /// ・消灯の窓は、描いた消灯の絵（〇〇_off.png → T_InteriorRoomsOff の同じ番号）を使う。消灯の絵が無い部屋だけシェーダーで暗くする（UV3.w に +16 で印）
 /// ・写真は「5 Capture Window Shots」（RoomiesInteriorShots）
-/// 警察署（2 Police Station）は前のまま（1 枚の絵の素材。12/10 から BC7 に圧縮した T_〇〇.asset を使う）。シェーダーは RoomiesInteriorVaried.shadergraph（中は RoomiesInteriorVaried.hlsl）。
+/// 警察署（2 Police Station）は前のまま（1 枚の絵の素材。12/10 から 1024・BC7 で取り込む）。シェーダーは RoomiesInteriorVaried.shadergraph（中は RoomiesInteriorVaried.hlsl）。
 /// </summary>
 internal static class RoomiesInteriorVariety
 {
@@ -390,41 +390,6 @@ internal static class RoomiesInteriorVariety
         AssetDatabase.WriteImportSettingsIfDirty(path);
         log.Add($"{path}: 作り直した（{files.Count} 枚）");
         return AssetDatabase.LoadAssetAtPath<Texture2DArray>(path);
-    }
-
-    /// <summary>
-    /// 1 枚の絵を、まわりにふちの色をのばして 4 の倍数の大きさにし（縮めない）、ミップを作って BC7 の Texture2D アセットにする（12/8 の版の素材用）。
-    /// 元の絵とサイズが同じなら作り直さない。src = 元の大きさ、dst = 足したあとの大きさ（足した分は左右・上下に半分ずつ）。
-    /// </summary>
-    internal static Texture2D BuildPaddedBC7(string png, string path, List<string> log, out Vector2Int src, out Vector2Int dst)
-    {
-        var img = new Texture2D(2, 2, TextureFormat.RGBA32, false, false);
-        img.LoadImage(File.ReadAllBytes(png));
-        int sw = img.width, sh = img.height, dw = (sw + 3) / 4 * 4, dh = (sh + 3) / 4 * 4;
-        src = new Vector2Int(sw, sh); dst = new Vector2Int(dw, dh);
-        var fi = new FileInfo(png);
-        string sig = $"pad v1 {fi.Length}:{fi.LastWriteTimeUtc.Ticks}";
-        var existing = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
-        if (existing != null && AssetImporter.GetAtPath(path)?.userData == sig) { Object.DestroyImmediate(img); log.Add($"{path}: 変わりなし"); return existing; }
-
-        var s = img.GetPixels32();
-        var d = new Color32[dw * dh];
-        int ox = (dw - sw) / 2, oy = (dh - sh) / 2;
-        for (int y = 0; y < dh; y++)
-            for (int x = 0; x < dw; x++)
-                d[y * dw + x] = s[Mathf.Clamp(y - oy, 0, sh - 1) * sw + Mathf.Clamp(x - ox, 0, sw - 1)];
-        var tex = new Texture2D(dw, dh, TextureFormat.RGBA32, true, false) { filterMode = FilterMode.Trilinear, anisoLevel = 8, wrapMode = TextureWrapMode.Clamp };
-        tex.SetPixels32(d);
-        tex.Apply(true, false);
-        EditorUtility.CompressTexture(tex, TextureFormat.BC7, TextureCompressionQuality.Best);
-        tex.Apply(false, false);
-        Object.DestroyImmediate(img);
-        AssetDatabase.DeleteAsset(path);
-        AssetDatabase.CreateAsset(tex, path);
-        AssetImporter.GetAtPath(path).userData = sig;
-        AssetDatabase.WriteImportSettingsIfDirty(path);
-        log.Add($"{path}: {sw}x{sh} -> {dw}x{dh} BC7（作り直した）");
-        return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
     }
 
     /// <summary>縮めるときは範囲の平均、広げるときは双線形。</summary>
