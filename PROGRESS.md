@@ -1,3 +1,18 @@
+## 2026/12/10｜窓の部屋の新しい絵を取り込み・撮影のメニュー（ゆせさん 00:43「部屋に実装して写真見せて」）
+
+- Unity のエディタが開いていた（PID 24288、Temp/UnityLockfile あり）。Unity MCP は「接続が取り消された」のまま。batchmode は使わず、コードとアセットの準備まで
+- 絵：Leica の写実寄りの絵（部屋 12 枚＋消灯 12 枚、1024×1024）を `Assets/_Art/Restyle/Interiors/D_*.png`、手前の透過の絵 8 枚を `Interiors/Overlays/O_*.png` に。
+  PNG の取り込みは軽く（1024・ミップなし・ふつうの圧縮。配列を作るときにファイルから読むだけ）。ゲームで使うのは配列（1024・BC7・ミップあり。1 枚約 1.4MB）
+- 奥の壁の範囲は back_wall_bounds.csv の概算（上から測った値を下が 0 に直した）。寝室だけ目で見て合っていた。ほかは撮った写真で確かめる
+- 消灯：描いた消灯の絵の配列 `T_InteriorRoomsOff` を足した。消灯の絵がある部屋は絵をそのまま（`_OffArtEmission` .35 で弱く光らせる）、無い部屋（12/8 の 5 枚）は前のとおりシェーダーで暗くする
+- 12/8 の版の素材（警察署など）：1254 の PNG をそのまま使っていて非圧縮（約 8MB）だったので、まわりに 1px ずつ足して 1256 にし BC7 にした `T_C_0〇_〇〇.asset`（約 2MB）に。
+  奥の壁の範囲は足した分だけずらす。`1 Build Materials` か `2 Police Station` を押したときに替わる
+- 撮影：`Roomies/Art/Interior/5 Capture Window Shots`（新しい `RoomiesInteriorShots`）。保存済みの GameRoom を開き、家の並び・町工場・配送の 9 か所を朝と夜で撮って、
+  PNG を `Roomies_save_reports/windows_variety_20261209/shots/`、スマホのページ（JPEG と index.html）を `D:/TK230088/Leica/brain/tmp_roomies_windows_ingame/` に書く。撮ったあとシーンを開き直して変更を捨てる。保存していないシーンがあれば撮らない
+- 押す順：`Roomies/Art/Interior/3 Houses And Shops` → `2 Police Station`（警察署の圧縮。任意）→ `5 Capture Window Shots`
+- 確認：dotnet の csc で 3 つの Editor スクリプトのコンパイルエラー 0（プロジェクトの Assembly-CSharp などを参照）。fxc で hlsl の文法エラー 0
+- 未確認：メニューを押していないので、配列・焼き込み・写真・確認ページはまだ無い。Unity での Shader Graph の読み込み、奥の壁の範囲の合い方、撮る場所が建物で隠れないか、夜の見え方
+
 ## 2026/12/09 夜｜町の窓の部屋を窓ごとに変える仕組み（ゆせさん 20:30「景色が同じすぎる・カーテンで差別化・電気の消えた部屋も」）
 
 - 調べた結果：部屋の絵を使う窓 120 枚に絵 7 種。家の窓 102 枚は居間 46・台所 56。玄関の扉のガラス 11 枚と 1 階正面 11 枚が全部同じ居間、2 階より上の正面 26 枚のうち 24 枚が台所。

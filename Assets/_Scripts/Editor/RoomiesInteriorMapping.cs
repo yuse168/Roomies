@@ -63,44 +63,42 @@ internal static class RoomiesInteriorMapping
         foreach (var room in Rooms)
         {
             string texPath = TexDir + room.tex + ".png";
-            // 取り込みの設定（2026/12/08 ゆせさん 18:17「質が低い」）：前は 1254 の絵が「近い 2 のべき乗」で 1024 に縮み、
-            // 普通の圧縮・バイリニア・異方性なしだった。いまは元の大きさのまま（2 のべき乗に直さない・上限 2048）、高品質の圧縮、
-            // トライリニア＋異方性 8（斜めから見る窓でぼけないように）、ミップマップあり、sRGB。
+            // 取り込みの設定（2026/12/10 Leica「1 枚約 8MB は重い。なるべく圧縮」）：
+            // 12/8 は 1254 の絵を元の大きさのまま取り込んでいたが、4 の倍数でないので圧縮されず RGBA32（ミップ込み約 8MB）だった。
+            // いまは素材に、まわりを 1px ずつ足して 1256（4 の倍数）にし BC7 で圧縮したテクスチャ（T_〇〇.asset、ミップ込み約 2MB）を使う。
+            // 絵そのものは縮めない・描き直さない（足すのはふちの色をのばした 1px。奥の壁の範囲はその分だけずらす）。
+            // PNG はどの素材からも使わなくなるので、取り込みは軽く（1024・ミップなし・ふつうの圧縮）する。
             var imp = (TextureImporter)AssetImporter.GetAtPath(texPath);
             var ps = imp.GetDefaultPlatformTextureSettings();
-            bool dirty = imp.maxTextureSize != 2048 || imp.npotScale != TextureImporterNPOTScale.None || imp.textureCompression != TextureImporterCompression.CompressedHQ
-                || imp.filterMode != FilterMode.Trilinear || imp.anisoLevel != 8 || imp.wrapMode != TextureWrapMode.Clamp || !imp.mipmapEnabled || !imp.sRGBTexture
-                || ps.maxTextureSize != 2048;
-            if (dirty)
+            if (imp.maxTextureSize != 1024 || imp.mipmapEnabled || imp.textureCompression != TextureImporterCompression.Compressed || ps.maxTextureSize != 1024 || imp.npotScale != TextureImporterNPOTScale.ToNearest)
             {
                 imp.textureType = TextureImporterType.Default;
-                imp.npotScale = TextureImporterNPOTScale.None;
-                imp.maxTextureSize = 2048;
-                imp.textureCompression = TextureImporterCompression.CompressedHQ;
-                imp.compressionQuality = 100;
-                imp.filterMode = FilterMode.Trilinear;
-                imp.anisoLevel = 8;
-                imp.wrapMode = TextureWrapMode.Clamp;
-                imp.mipmapEnabled = true;
+                imp.npotScale = TextureImporterNPOTScale.ToNearest;
+                imp.maxTextureSize = 1024;
+                imp.textureCompression = TextureImporterCompression.Compressed;
+                imp.mipmapEnabled = false;
                 imp.sRGBTexture = true;
-                ps.maxTextureSize = 2048; ps.textureCompression = TextureImporterCompression.CompressedHQ; ps.compressionQuality = 100;
+                ps.maxTextureSize = 1024; ps.textureCompression = TextureImporterCompression.Compressed;
                 imp.SetPlatformTextureSettings(ps);
                 imp.SaveAndReimport();
             }
+            var packed = RoomiesInteriorVariety.BuildPaddedBC7(texPath, TexDir + "T_" + room.tex + ".asset", log, out var src, out var dst);
+            Vector2 pad = (Vector2)(dst - src) / 2;
+            Rect back = Rect.MinMaxRect((room.back.xMin * src.x + pad.x) / dst.x, (room.back.yMin * src.y + pad.y) / dst.y,
+                                        (room.back.xMax * src.x + pad.x) / dst.x, (room.back.yMax * src.y + pad.y) / dst.y);
             string path = MatDir + "M_Interior_" + room.key + ".mat";
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (m == null) { m = new Material(shader); AssetDatabase.CreateAsset(m, path); }
             m.shader = shader;
-            m.SetTexture("_RoomTex", AssetDatabase.LoadAssetAtPath<Texture2D>(texPath));
-            m.SetVector("_BackRect", new Vector4(room.back.xMin, room.back.yMin, room.back.xMax, room.back.yMax));
+            m.SetTexture("_RoomTex", packed);
+            m.SetVector("_BackRect", new Vector4(back.xMin, back.yMin, back.xMax, back.yMax));
             m.SetFloat("_RoomDepth", room.depth);
             m.SetColor("_Tint", Color.white);
             m.SetFloat("_Albedo", room.albedo);
             m.SetFloat("_Emission", room.emission);
             m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
             EditorUtility.SetDirty(m);
-            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
-            log.Add($"{room.key}: {path} tex {tex.width}x{tex.height} {tex.format} mips={tex.mipmapCount} filter={tex.filterMode} aniso={tex.anisoLevel}");
+            log.Add($"{room.key}: {path} tex {packed.width}x{packed.height} {packed.format} mips={packed.mipmapCount} back {back}");
         }
         AssetDatabase.SaveAssets();
         File.WriteAllLines(Report, log);

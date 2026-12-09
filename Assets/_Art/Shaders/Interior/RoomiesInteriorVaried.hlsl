@@ -4,9 +4,11 @@
 //   ・手前の層：1 カーテン（開き）・2 カーテン（片側）・3 カーテン（閉め）・4 ブラインド・5 レース・6 すりガラス、8 以上は _OverlayArray の絵（8 = 1 枚目）
 //   ・消灯：窓ごとの乱数が、場所ごとの割合（_OffRatioDay / _OffRatioNight の x 家・y 店・z 事務所・w 倉庫）より小さければ消灯
 //     朝と夜は、RoomTimeOfDayLighting が配る _RoomiesNightAmount（0 = 朝、1 = 夜。エディタでは 0）で混ぜる
+//     消灯の部屋は、描いた消灯の絵（_RoomOffArray の同じ番号。12/10）を使う。その部屋に消灯の絵が無ければ、点灯の絵を _OffColor で暗くする（予備）
 // 窓ごとの値は配置ツール Roomies/Art/Interior/3 Houses And Shops が焼く（RoomiesInteriorVariety.cs）。
 //   Room（UV2）= 奥の壁の範囲（xMin, yMin, xMax, yMax。UV で下が 0）
-//   Look（UV3）= x：±（絵の番号 + 0.5。負なら左右反転）、y：層の番号 + 種（0〜1）、z：消灯の乱数（0〜1）、w：場所 × 4 + 元の窓の種類
+//   Look（UV3）= x：±（絵の番号 + 0.5。負なら左右反転）、y：層の番号 + 種（0〜1）、z：消灯の乱数（0〜1）、
+//                w：場所 × 4 + 元の窓の種類（0〜15）。消灯の絵があれば + 16
 #ifndef ROOMIES_INTERIOR_VARIED_INCLUDED
 #define ROOMIES_INTERIOR_VARIED_INCLUDED
 
@@ -79,7 +81,8 @@ void RoomiesInteriorVaried_float(float4 UV, float3 ViewTS, float4 Room, float4 L
     bool flip = Look.x < 0;
     int layer = (int)floor(Look.y + 1e-4);
     float seed = frac(Look.y);
-    int place = (int)floor(Look.w / 4 + 1e-3);
+    bool hasOffArt = Look.w > 15.5;
+    int place = (int)floor(fmod(Look.w + 1e-3, 16) / 4);
 
     // ---- 部屋（元の RoomiesInterior と同じ一点透視。左右反転は視線ごと反転する）
     float3 o = float3(uv * 2 - 1, 0);
@@ -105,27 +108,43 @@ void RoomiesInteriorVaried_float(float4 UV, float3 ViewTS, float4 Room, float4 L
     float lim = 4.0 * max(length(wx), length(wy)) + 1e-6;
     if (length(gx) > lim) gx = wx;
     if (length(gy) > lim) gy = wy;
-    float3 c = SAMPLE_TEXTURE2D_ARRAY_GRAD(_RoomArray, sampler_RoomArray, ruv, slice, gx, gy).rgb;
-    if (layer == 6)
-    {
-        // すりガラス：ぼかした部屋に白いもや
-        float3 blur = SAMPLE_TEXTURE2D_ARRAY_LOD(_RoomArray, sampler_RoomArray, ruv, slice, 6).rgb;
-        c = lerp(blur, float3(.85, .87, .9), .35);
-    }
-    c *= _Tint.rgb;
-
     // ---- 明かり（消灯の判定と、窓ごとの電球の色・明るさ）
     float night = saturate(_RoomiesNightAmount);
     float4 ratios = lerp(_OffRatioDay, _OffRatioNight, night);
     float ratio = place == 0 ? ratios.x : (place == 1 ? ratios.y : (place == 2 ? ratios.z : ratios.w));
     float on = Look.z >= ratio ? 1 : 0;
+    bool offArt = on < .5 && hasOffArt;
     float hue = frac(seed * 13.7);
     float bright = lerp(.8, 1.15, frac(seed * 29.3));
     float3 lightCol = lerp(_LightWarm.rgb, _LightCool.rgb, step(.62, hue)) * bright;
     float3 offCol = lerp(_OffColor.rgb, float3(1, 1, 1), on);
 
-    BaseColor = c * _Albedo * offCol;
-    Emission = c * _Emission * lightCol * on;
+    float3 c;
+    if (offArt)
+    {
+        c = layer == 6 ? SAMPLE_TEXTURE2D_ARRAY_LOD(_RoomOffArray, sampler_RoomOffArray, ruv, slice, 6).rgb
+                       : SAMPLE_TEXTURE2D_ARRAY_GRAD(_RoomOffArray, sampler_RoomOffArray, ruv, slice, gx, gy).rgb;
+    }
+    else
+    {
+        c = layer == 6 ? SAMPLE_TEXTURE2D_ARRAY_LOD(_RoomArray, sampler_RoomArray, ruv, slice, 6).rgb
+                       : SAMPLE_TEXTURE2D_ARRAY_GRAD(_RoomArray, sampler_RoomArray, ruv, slice, gx, gy).rgb;
+    }
+    // すりガラス：ぼかした部屋に白いもや（消灯なら暗いもや）
+    if (layer == 6) c = lerp(c, offArt ? float3(.12, .14, .2) : float3(.85, .87, .9), .35);
+    c *= _Tint.rgb;
+
+    if (offArt)
+    {
+        // 描いた消灯の絵：そのまま見せる（夜でも少し見えるように弱く光らせる）
+        BaseColor = c * _Albedo;
+        Emission = c * _OffArtEmission;
+    }
+    else
+    {
+        BaseColor = c * _Albedo * offCol;
+        Emission = c * _Emission * lightCol * on;
+    }
 
     // ---- 手前の層
     if (layer >= 1 && layer <= 5)

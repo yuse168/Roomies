@@ -15,13 +15,16 @@ using UnityEngine;
 /// ・選び方は Seed で固定（同じ窓は何度押しても同じ）。場所ごとの部屋と層の重みは下の表
 /// ・絵が足りない部屋は表から外す（今ある絵だけで回る）。新しい絵を置いたら「3 Houses And Shops」を押し直す
 /// ・まとめ直し（Town/9 Combine For Speed）では UV2・UV3 は残る。町を作り直した（1〜3）あとは「3 Houses And Shops」を押し直す
-/// 警察署（2 Police Station）は前のまま（1 枚の絵の素材）。シェーダーは RoomiesInteriorVaried.shadergraph（中は RoomiesInteriorVaried.hlsl）。
+/// ・消灯の窓は、描いた消灯の絵（〇〇_off.png → T_InteriorRoomsOff の同じ番号）を使う。消灯の絵が無い部屋だけシェーダーで暗くする（UV3.w に +16 で印）
+/// ・写真は「5 Capture Window Shots」（RoomiesInteriorShots）
+/// 警察署（2 Police Station）は前のまま（1 枚の絵の素材。12/10 から BC7 に圧縮した T_〇〇.asset を使う）。シェーダーは RoomiesInteriorVaried.shadergraph（中は RoomiesInteriorVaried.hlsl）。
 /// </summary>
 internal static class RoomiesInteriorVariety
 {
     const string TexDir = "Assets/_Art/Restyle/Interiors/";
     const string OverlayDir = TexDir + "Overlays/";
     const string RoomArrayPath = TexDir + "T_InteriorRooms.asset";
+    const string RoomOffArrayPath = TexDir + "T_InteriorRoomsOff.asset";
     const string OverlayArrayPath = TexDir + "T_InteriorOverlays.asset";
     const string MatPath = "Assets/_Materials/Interiors/M_Interior_Town.mat";
     const string GraphPath = "Assets/_Art/Shaders/Interior/RoomiesInteriorVaried.shadergraph";
@@ -39,11 +42,10 @@ internal static class RoomiesInteriorVariety
     // 層の番号（シェーダーと同じ）
     const int None = 0, Open = 1, Half = 2, Closed = 3, Blinds = 4, Lace = 5, Frosted = 6, Image = 8;
 
-    static readonly Rect Std = Rect.MinMaxRect(.25f, .25f, .75f, .75f);
-
     /// <summary>
     /// 部屋の絵の表。back = 奥の壁の範囲（UV、下が 0）。C_ は 12/8 の絵（測った値は RoomiesInteriorMapping.Rooms）。
-    /// D_ は 12/9 の依頼の絵（image_brief.md）。奥の壁を 25〜75% に描く約束なので Std。届いたら測って直す。
+    /// D_ は 12/10 に届いた写実寄りの絵（1024×1024。消灯の絵は同じ名前に _off）。範囲は Leica の概算
+    /// （Roomies_save_reports/windows_variety_20261209/back_wall_bounds.csv。左・上・右・下を絵の上から測った値）を TopDown で下が 0 に直した物。寝室は目で見て合っていた。
     /// </summary>
     static readonly (string key, string tex, Rect back)[] Rooms =
     {
@@ -52,19 +54,25 @@ internal static class RoomiesInteriorVariety
         ("shop",         "C_05_shop",         Rect.zero),
         ("office",       "C_06_office",       Rect.zero),
         ("warehouse",    "C_07_warehouse",    Rect.zero),
-        ("dining",       "D_01_dining",       Std),
-        ("washitsu",     "D_02_washitsu",     Std),
-        ("entry_hall",   "D_03_entry_hall",   Std),
-        ("bedroom",      "D_04_bedroom",      Std),
-        ("kids_room",    "D_05_kids_room",    Std),
-        ("study",        "D_06_study",        Std),
-        ("teen_room",    "D_07_teen_room",    Std),
-        ("attic",        "D_08_attic",        Std),
-        ("workshop",     "D_09_workshop",     Std),
-        ("stockroom",    "D_10_stockroom",    Std),
-        ("break_room",   "D_11_break_room",   Std),
-        ("sorting_room", "D_12_sorting_room", Std),
+        ("dining",       "D_01_dining",       TopDown(.218f, .28f,  .782f, .71f)),
+        ("washitsu",     "D_02_washitsu",     TopDown(.208f, .265f, .792f, .68f)),
+        ("entry_hall",   "D_03_entry_hall",   TopDown(.24f,  .27f,  .76f,  .67f)),
+        ("bedroom",      "D_04_bedroom",      TopDown(.208f, .285f, .792f, .69f)),
+        ("kids_room",    "D_05_kids_room",    TopDown(.19f,  .27f,  .81f,  .70f)),
+        ("study",        "D_06_study",        TopDown(.18f,  .28f,  .82f,  .72f)),
+        ("teen_room",    "D_07_teen_room",    TopDown(.21f,  .27f,  .79f,  .69f)),
+        ("attic",        "D_08_attic",        TopDown(.285f, .305f, .715f, .70f)),
+        ("workshop",     "D_09_workshop",     TopDown(.21f,  .295f, .79f,  .75f)),
+        ("stockroom",    "D_10_stockroom",    TopDown(.255f, .285f, .745f, .72f)),
+        ("break_room",   "D_11_break_room",   TopDown(.22f,  .295f, .78f,  .69f)),
+        ("sorting_room", "D_12_sorting_room", TopDown(.21f,  .30f,  .79f,  .69f)),
     };
+
+    /// <summary>絵の上から測った範囲（左・上・右・下）を、UV（下が 0）の範囲にする。</summary>
+    static Rect TopDown(float left, float top, float right, float bottom) => Rect.MinMaxRect(left, 1 - bottom, right, 1 - top);
+
+    /// <summary>消灯の絵の名前（点灯の絵の名前 + これ）。無い部屋はシェーダーで暗くする。</summary>
+    const string OffSuffix = "_off";
 
     /// <summary>手前の絵の層の表（透過 PNG。Overlays/ に置く）。</summary>
     static readonly (string key, string tex)[] Overlays =
@@ -131,9 +139,9 @@ internal static class RoomiesInteriorVariety
     {
         Directory.CreateDirectory(ReportDir);
         var log = new List<string>();
-        var rooms = BuildRoomArray(log, out var roomArray);
+        var rooms = BuildRoomArray(log, out var roomArray, out var roomOffArray);
         var overlays = BuildOverlayArray(log, out var overlayArray);
-        var mat = BuildMaterial(roomArray, overlayArray, overlays.Count, log);
+        var mat = BuildMaterial(roomArray, roomOffArray, overlayArray, overlays.Count, log);
 
         var root = PrefabUtility.LoadPrefabContents(NeighborhoodPrefab);
         var wins = new List<Win>();
@@ -229,7 +237,7 @@ internal static class RoomiesInteriorVariety
     }
 
     // ================================================================ 選ぶ（種で固定。同じ建物・同じ高さの隣と同じ部屋にならないように）
-    static void Choose(List<Win> wins, List<(string key, Rect back)> rooms, List<string> overlays)
+    static void Choose(List<Win> wins, List<(string key, Rect back, bool hasOff)> rooms, List<string> overlays)
     {
         var roomIndex = rooms.Select((r, i) => (r.key, i)).ToDictionary(x => x.key, x => x.i);
         var last = new Dictionary<string, (string room, int layer)>();
@@ -289,7 +297,7 @@ internal static class RoomiesInteriorVariety
     }
 
     // ================================================================ 焼く（UV2 = 奥の壁の範囲、UV3 = 絵・層・消灯・場所）
-    static void Bake(List<Win> wins, List<(string key, Rect back)> rooms, Material mat, List<string> log)
+    static void Bake(List<Win> wins, List<(string key, Rect back, bool hasOff)> rooms, Material mat, List<string> log)
     {
         foreach (var g in wins.GroupBy(w => w.renderer))
         {
@@ -301,7 +309,8 @@ internal static class RoomiesInteriorVariety
             {
                 var back = rooms[w.slice].back;
                 var a = new Vector4(back.xMin, back.yMin, back.xMax, back.yMax);
-                var b = new Vector4((w.slice + .5f) * (w.flip ? -1 : 1), w.layer + w.seed, w.off, (int)RoomPools[w.spot].place * 4 + w.kind);
+                int code = (int)RoomPools[w.spot].place * 4 + w.kind + (rooms[w.slice].hasOff ? 16 : 0);
+                var b = new Vector4((w.slice + .5f) * (w.flip ? -1 : 1), w.layer + w.seed, w.off, code);
                 foreach (int i in w.verts) { uv2[i] = a; uv3[i] = b; }
             }
             mesh.SetUVs(2, uv2);
@@ -314,19 +323,25 @@ internal static class RoomiesInteriorVariety
 
     // ================================================================ 絵の配列と素材
     /// <summary>部屋の絵を Texture2DArray に。今ある絵だけを表の順に入れる。返り値 = 入れた部屋（配列の順）。</summary>
-    static List<(string key, Rect back)> BuildRoomArray(List<string> log, out Texture2DArray array)
+    static List<(string key, Rect back, bool hasOff)> BuildRoomArray(List<string> log, out Texture2DArray array, out Texture2DArray offArray)
     {
-        var list = new List<(string key, Rect back)>();
+        var list = new List<(string key, Rect back, bool hasOff)>();
         var files = new List<string>();
+        var offFiles = new List<string>();
         foreach (var (key, tex, back) in Rooms)
         {
             string path = TexDir + tex + ".png";
             if (!File.Exists(path)) { log.Add($"room {key}: {path} が無い（表から外す）"); continue; }
+            string off = TexDir + tex + OffSuffix + ".png";
+            bool hasOff = File.Exists(off);
             var b = back == Rect.zero ? RoomiesInteriorMapping.Rooms.First(x => x.key == key).back : back;
-            list.Add((key, b));
+            list.Add((key, b, hasOff));
             files.Add(path);
+            offFiles.Add(hasOff ? off : path);   // 消灯の絵が無い部屋は点灯の絵を入れておく（シェーダーは読まない）
+            log.Add($"room {key}: 消灯の絵 {(hasOff ? "あり" : "なし（シェーダーで暗くする）")}");
         }
         array = BuildArray(files, RoomArrayPath, log);
+        offArray = list.Any(r => r.hasOff) ? BuildArray(offFiles, RoomOffArrayPath, log) : null;
         return list;
     }
 
@@ -377,6 +392,41 @@ internal static class RoomiesInteriorVariety
         return AssetDatabase.LoadAssetAtPath<Texture2DArray>(path);
     }
 
+    /// <summary>
+    /// 1 枚の絵を、まわりにふちの色をのばして 4 の倍数の大きさにし（縮めない）、ミップを作って BC7 の Texture2D アセットにする（12/8 の版の素材用）。
+    /// 元の絵とサイズが同じなら作り直さない。src = 元の大きさ、dst = 足したあとの大きさ（足した分は左右・上下に半分ずつ）。
+    /// </summary>
+    internal static Texture2D BuildPaddedBC7(string png, string path, List<string> log, out Vector2Int src, out Vector2Int dst)
+    {
+        var img = new Texture2D(2, 2, TextureFormat.RGBA32, false, false);
+        img.LoadImage(File.ReadAllBytes(png));
+        int sw = img.width, sh = img.height, dw = (sw + 3) / 4 * 4, dh = (sh + 3) / 4 * 4;
+        src = new Vector2Int(sw, sh); dst = new Vector2Int(dw, dh);
+        var fi = new FileInfo(png);
+        string sig = $"pad v1 {fi.Length}:{fi.LastWriteTimeUtc.Ticks}";
+        var existing = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        if (existing != null && AssetImporter.GetAtPath(path)?.userData == sig) { Object.DestroyImmediate(img); log.Add($"{path}: 変わりなし"); return existing; }
+
+        var s = img.GetPixels32();
+        var d = new Color32[dw * dh];
+        int ox = (dw - sw) / 2, oy = (dh - sh) / 2;
+        for (int y = 0; y < dh; y++)
+            for (int x = 0; x < dw; x++)
+                d[y * dw + x] = s[Mathf.Clamp(y - oy, 0, sh - 1) * sw + Mathf.Clamp(x - ox, 0, sw - 1)];
+        var tex = new Texture2D(dw, dh, TextureFormat.RGBA32, true, false) { filterMode = FilterMode.Trilinear, anisoLevel = 8, wrapMode = TextureWrapMode.Clamp };
+        tex.SetPixels32(d);
+        tex.Apply(true, false);
+        EditorUtility.CompressTexture(tex, TextureFormat.BC7, TextureCompressionQuality.Best);
+        tex.Apply(false, false);
+        Object.DestroyImmediate(img);
+        AssetDatabase.DeleteAsset(path);
+        AssetDatabase.CreateAsset(tex, path);
+        AssetImporter.GetAtPath(path).userData = sig;
+        AssetDatabase.WriteImportSettingsIfDirty(path);
+        log.Add($"{path}: {sw}x{sh} -> {dw}x{dh} BC7（作り直した）");
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+    }
+
     /// <summary>縮めるときは範囲の平均、広げるときは双線形。</summary>
     static Color32[] Resample(Texture2D src, int size)
     {
@@ -408,7 +458,7 @@ internal static class RoomiesInteriorVariety
     }
 
     /// <summary>素材 M_Interior_Town。絵の配列と枚数だけを入れる（ほかの値はインスペクターで直した値を残す。初めて作るときはシェーダーの既定値）。</summary>
-    static Material BuildMaterial(Texture2DArray rooms, Texture2DArray overlays, int overlayCount, List<string> log)
+    static Material BuildMaterial(Texture2DArray rooms, Texture2DArray roomsOff, Texture2DArray overlays, int overlayCount, List<string> log)
     {
         var shader = AssetDatabase.LoadAssetAtPath<Shader>(GraphPath);
         if (shader == null) throw new System.Exception("RoomiesInteriorVaried.shadergraph が読めない");
@@ -418,6 +468,7 @@ internal static class RoomiesInteriorVariety
         if (m == null) { m = new Material(shader); AssetDatabase.CreateAsset(m, MatPath); }
         m.shader = shader;
         m.SetTexture("_RoomArray", rooms);
+        m.SetTexture("_RoomOffArray", roomsOff != null ? roomsOff : rooms);
         m.SetTexture("_OverlayArray", overlays);
         m.SetFloat("_OverlayCount", overlayCount);
         m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
@@ -426,7 +477,7 @@ internal static class RoomiesInteriorVariety
     }
 
     // ================================================================ 報告（窓ごとの表と、くり返しの数）
-    static void WriteReport(List<Win> wins, List<(string key, Rect back)> rooms, List<string> overlays, Material mat, List<string> log)
+    static void WriteReport(List<Win> wins, List<(string key, Rect back, bool hasOff)> rooms, List<string> overlays, Material mat, List<string> log)
     {
         Vector4 day = mat.GetVector("_OffRatioDay"), night = mat.GetVector("_OffRatioNight");
         float Ratio(Vector4 v, Place p) => p == Place.Home ? v.x : p == Place.Shop ? v.y : p == Place.Office ? v.z : v.w;
@@ -442,7 +493,9 @@ internal static class RoomiesInteriorVariety
         sum.Add("層ごと: " + string.Join(", ", wins.GroupBy(w => w.layerName).OrderByDescending(g => g.Count()).Select(g => $"{g.Key} {g.Count()}")));
         var looks = wins.GroupBy(w => (w.room, w.flip, w.layerName)).OrderByDescending(g => g.Count()).ToList();
         sum.Add($"見た目の組み合わせ（部屋・反転・層）: {looks.Count} 種、いちばん多い組み合わせ {looks[0].Key} が {looks[0].Count()} 枚");
-        sum.Add($"消灯: 朝 {wins.Count(w => w.off < Ratio(day, RoomPools[w.spot].place))} 枚・夜 {wins.Count(w => w.off < Ratio(night, RoomPools[w.spot].place))} 枚");
+        sum.Add($"消灯: 朝 {wins.Count(w => w.off < Ratio(day, RoomPools[w.spot].place))} 枚・夜 {wins.Count(w => w.off < Ratio(night, RoomPools[w.spot].place))} 枚" +
+                $"（そのうち描いた消灯の絵を使う窓 朝 {wins.Count(w => rooms[w.slice].hasOff && w.off < Ratio(day, RoomPools[w.spot].place))}・夜 {wins.Count(w => rooms[w.slice].hasOff && w.off < Ratio(night, RoomPools[w.spot].place))}）");
+        sum.Add("消灯の絵のある部屋: " + string.Join(", ", rooms.Where(r => r.hasOff).Select(r => r.key)));
         File.WriteAllLines(ReportDir + "bake_summary.txt", sum.Concat(new[] { "" }).Concat(log), new UTF8Encoding(true));
     }
 }
