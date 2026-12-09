@@ -41,6 +41,10 @@ public class RoomiesSaveData
     /// <summary>最後に出発した館の依頼日。既存セーブの 0 は「未参加」と同じ。</summary>
     public int mansionJobUsedDay;
 
+    public bool fridgeStocked;
+    public bool fridgeBroken;
+    public bool fridgePenaltyPending;
+
     [Header("カジノ")]
     /// <summary>買った鍵の数（0〜2）。項目を足しただけなので、前のセーブでは 0 になる（版は上げない）。</summary>
     public int casinoKeysBought;

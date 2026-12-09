@@ -44,6 +44,13 @@ public class NightFridge : HomeAppliance
     /// <summary>壊れているか。</summary>
     public bool IsBroken => broken.Value;
 
+    public void ServerRestore(bool savedStocked, bool savedBroken)
+    {
+        if (!IsServer) return;
+        broken.Value = savedBroken;
+        stocked.Value = savedStocked && !savedBroken;
+    }
+
     private void Awake()
     {
         if (Instance == null) Instance = this;

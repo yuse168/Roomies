@@ -121,6 +121,7 @@ public class RunSaveManager : MonoBehaviour
     private static string BuildSignature(RoomiesSaveData data) =>
         $"{data.day}/{data.time}/{data.sharedMoney}/{data.rentSurcharge}" +
         $"/{data.casinoKeysBought}/{data.casinoKeysUsed}/{data.mansionJobUsedDay}" +
+        $"/{data.fridgeStocked}/{data.fridgeBroken}/{data.fridgePenaltyPending}" +
         $"/{string.Join(",", data.stockHoldings)}" +
         $"/{JsonUtility.ToJson(new PlayerSaveSignature { players = data.players })}" +
         $"/{JsonUtility.ToJson(new FurnitureSaveSignature { furniture = data.furniture })}";
@@ -167,6 +168,8 @@ public class RunSaveManager : MonoBehaviour
         // 株の市場（シーンにあれば）も準備ができるまで待つ
         StockMarket stocks = StockMarket.Instance;
         if (stocks != null && !stocks.IsSpawned) return;
+        NightFridge fridge = NightFridge.Instance;
+        if (fridge != null && !fridge.IsSpawned) return;
 
         RoomiesSaveData data = SaveSystem.PendingLoad;
         applied = true;
@@ -187,6 +190,8 @@ public class RunSaveManager : MonoBehaviour
         MansionJob.Instance?.ServerRestoreUsedDay(data.mansionJobUsedDay);
         if (casino != null) casino.ServerRestore(data.casinoKeysBought, data.casinoKeysUsed);
         if (stocks != null) stocks.ServerRestore(data.stockPrices, data.stockHoldings, data.stockCostBasis);
+        if (fridge != null) fridge.ServerRestore(data.fridgeStocked, data.fridgeBroken);
+        NightEventManager.Instance?.ServerRestoreFridgePenalty(data.fridgePenaltyPending);
 
         int spawned = 0;
         foreach (SavedFurniture saved in data.furniture)
@@ -281,6 +286,13 @@ public class RunSaveManager : MonoBehaviour
         if (stocks != null && stocks.IsSpawned) stocks.ServerCapture(data);
 
         data.mansionJobUsedDay = MansionJob.Instance != null ? MansionJob.Instance.UsedDay : 0;
+        var fridge = NightFridge.Instance;
+        if (fridge != null && fridge.IsSpawned)
+        {
+            data.fridgeStocked = fridge.IsStocked;
+            data.fridgeBroken = fridge.IsBroken;
+        }
+        data.fridgePenaltyPending = NightEventManager.Instance != null && NightEventManager.Instance.FridgePenaltyPending;
 
         foreach (NetworkFurniture furniture in FindObjectsByType<NetworkFurniture>(FindObjectsSortMode.None))
         {

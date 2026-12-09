@@ -208,6 +208,37 @@ public class RoomiesRegressionTests
         }
     }
 
+    [Test]
+    public void FridgeStockAndPendingPenaltySurviveSaveAndRestore()
+    {
+        Spawn("SharedMoneyManager");
+        var day = Spawn("DayManager");
+        var fridge = Spawn("NightFridge");
+        var nightGo = NewObject("NightEventManager");
+        var night = nightGo.AddComponent(GameType("NightEventManager"));
+        Wake(nightGo);
+        try
+        {
+            Call(fridge, "ServerRestore", true, false);
+            Call(night, "ServerRestoreFridgePenalty", true);
+            var manager = NewObject("SaveManager").AddComponent(GameType("RunSaveManager"));
+            var data = Call(manager, "Capture", day);
+            Assert.That(data.GetType().GetField("fridgeStocked").GetValue(data), Is.EqualTo(true));
+            Assert.That(data.GetType().GetField("fridgePenaltyPending").GetValue(data), Is.EqualTo(true));
+            Call(fridge, "ServerRestore", false, true);
+            Call(night, "ServerRestoreFridgePenalty", false);
+            GameType("SaveSystem").GetMethod("SetPendingLoad").Invoke(null, new[] { data });
+            Call(manager, "TryApplyPendingLoad");
+            Assert.That(Value<bool>(fridge, "stocked"), Is.True);
+            Assert.That(Value<bool>(fridge, "broken"), Is.False);
+            Assert.That(Field(night, "fridgeBroken"), Is.EqualTo(true));
+        }
+        finally
+        {
+            GameType("NightEventManager").GetField("<Instance>k__BackingField", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, null);
+        }
+    }
+
     // EditMode では、MonoBehaviour の Awake が動かない。ゲームも NGO の部品（NetworkTransform・NetworkRigidbody）も、Awake で中身を用意するので、
     // テストで作った物には、ここで Awake を呼ぶ（Play Mode で起きることを、同じ順でなぞる）。
     private static void Wake(GameObject go)

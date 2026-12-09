@@ -95,6 +95,8 @@ public class NightEventManager : MonoBehaviour
     // サーバー側の持ち越し状態
     private NightEventType lastEvent = NightEventType.Peace;
     private bool fridgeBroken;      // 次の食費請求が2倍になる
+    public bool FridgePenaltyPending => fridgeBroken;
+    public void ServerRestoreFridgePenalty(bool pending) { if (IsServer) fridgeBroken = pending; }
     private bool serverBlackoutActive;
 
     // 各クライアントの持ち越し状態
