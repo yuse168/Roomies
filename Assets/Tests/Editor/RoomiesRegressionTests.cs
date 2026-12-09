@@ -239,6 +239,21 @@ public class RoomiesRegressionTests
     }
 
     [Test]
+    public void ComicAdvanceIsBlockedWhilePauseIsOpen()
+    {
+        var pause = GameType("EscMenuUI").GetProperty("IsOpen");
+        var blocked = GameType("IntroComicUI").GetProperty("AdvanceBlocked", BindingFlags.Static | BindingFlags.NonPublic);
+        try
+        {
+            pause.SetValue(null, true);
+            Assert.That(blocked.GetValue(null), Is.EqualTo(true));
+            pause.SetValue(null, false);
+            Assert.That(blocked.GetValue(null), Is.EqualTo(false));
+        }
+        finally { pause.SetValue(null, false); }
+    }
+
+    [Test]
     public void SaveUsesLastPlacedPositionWhileFurnitureIsHeld()
     {
         Spawn("SharedMoneyManager");

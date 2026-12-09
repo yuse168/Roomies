@@ -225,6 +225,7 @@ public sealed class IntroComicUI : MonoBehaviour
 
     private bool WantsNext()
     {
+        if (AdvanceBlocked) return false;
         if (Time.unscaledTime - stepShownAt < minReadSeconds) return false;
         var keyboard = Keyboard.current;
         var mouse = Mouse.current;
@@ -246,6 +247,8 @@ public sealed class IntroComicUI : MonoBehaviour
         }
         return false;
     }
+
+    private static bool AdvanceBlocked => EscMenuUI.IsOpen;
 
     private void OnNext()
     {
