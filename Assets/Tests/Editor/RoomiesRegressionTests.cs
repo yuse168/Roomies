@@ -254,6 +254,28 @@ public class RoomiesRegressionTests
     }
 
     [Test]
+    public void SavedPlayersMatchSteamIdBeforeNameAndKeepLegacyFallback()
+    {
+        var data = Activator.CreateInstance(GameType("RoomiesSaveData"));
+        var players = (IList)data.GetType().GetField("players").GetValue(data);
+        foreach (ulong id in new[] { 111UL, 222UL, 0UL })
+        {
+            var player = Activator.CreateInstance(GameType("SavedPlayerMoney"));
+            player.GetType().GetField("name").SetValue(player, "same");
+            player.GetType().GetField("steamId").SetValue(player, id);
+            players.Add(player);
+        }
+        string json = JsonUtility.ToJson(data);
+        data = JsonUtility.FromJson(json, GameType("RoomiesSaveData"));
+        players = (IList)data.GetType().GetField("players").GetValue(data);
+        var find = GameType("RunSaveManager").GetMethod("FindSavedPlayer", BindingFlags.Static | BindingFlags.NonPublic);
+        Assert.That(find.Invoke(null, new object[] { players, 222UL, "renamed" }), Is.EqualTo(1));
+        Assert.That(find.Invoke(null, new object[] { players, 111UL, "same" }), Is.EqualTo(0));
+        Assert.That(find.Invoke(null, new object[] { players, 333UL, "same" }), Is.EqualTo(2));
+        Assert.That(find.Invoke(null, new object[] { players, 333UL, "other" }), Is.EqualTo(-1));
+    }
+
+    [Test]
     public void SaveUsesLastPlacedPositionWhileFurnitureIsHeld()
     {
         Spawn("SharedMoneyManager");

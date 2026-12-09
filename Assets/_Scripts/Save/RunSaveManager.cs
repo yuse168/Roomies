@@ -237,15 +237,14 @@ public class RunSaveManager : MonoBehaviour
         string name = display.PlayerName;
         if (string.IsNullOrEmpty(name)) return;
 
-        for (int i = 0; i < pendingPlayerMoney.Count; i++)
+        int match = FindSavedPlayer(pendingPlayerMoney, display.ServerSteamId, name);
+        if (match >= 0)
         {
-            if (pendingPlayerMoney[i].name != name) continue;
-
-            SavedPlayerMoney saved = pendingPlayerMoney[i];
+            SavedPlayerMoney saved = pendingPlayerMoney[match];
             int amount = Mathf.Max(0, saved.earning);
             var earning = display.GetComponent<PlayerEarning>();
             if (earning == null) return;
-            pendingPlayerMoney.RemoveAt(i);
+            pendingPlayerMoney.RemoveAt(match);
 
             // 所持金は「稼いだ」に数えずに戻す。結果画面の数（稼いだ・使った）もそのまま戻す
             earning.ServerRestoreSaved(amount, saved.earned, saved.spent);
@@ -264,6 +263,16 @@ public class RunSaveManager : MonoBehaviour
             currentDay.ServerSetDayStart(display.NetworkObjectId, display.GetComponent<PlayerEarning>()?.GetEarning() ?? 0);
         if (TryCapturePlayer(display.NetworkObject, out var current))
             connectedPlayerMoney[display.OwnerClientId] = current;
+    }
+
+    private static int FindSavedPlayer(List<SavedPlayerMoney> saved, ulong steamId, string name)
+    {
+        if (steamId != 0)
+            for (int i = 0; i < saved.Count; i++)
+                if (saved[i].steamId == steamId) return i;
+        for (int i = 0; i < saved.Count; i++)
+            if (saved[i].steamId == 0 && saved[i].name == name) return i;
+        return -1;
     }
 
     // ---- いまの状態を集める ----
@@ -338,7 +347,7 @@ public class RunSaveManager : MonoBehaviour
         var display = player.GetComponent<PlayerNameDisplay>();
         var earning = player.GetComponent<PlayerEarning>();
         if (display == null || earning == null || string.IsNullOrEmpty(display.PlayerName)) return false;
-        saved = new SavedPlayerMoney { name = display.PlayerName, earning = earning.GetEarning(), earned = earning.RunEarned, spent = earning.RunSpent };
+        saved = new SavedPlayerMoney { name = display.PlayerName, steamId = display.ServerSteamId, earning = earning.GetEarning(), earned = earning.RunEarned, spent = earning.RunSpent };
         var day = DayManager.Instance;
         if (day != null && day.ServerTryGetDayStart(player.NetworkObjectId, out int baseline))
         {

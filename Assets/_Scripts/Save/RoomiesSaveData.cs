@@ -90,6 +90,7 @@ public class SavedFurniture
 public class SavedPlayerMoney
 {
     public string name = "";
+    public ulong steamId;
     public int earning;
 
     /// <summary>結果画面用：この回に稼いだ合計（古いセーブには無いので 0 から）。</summary>

@@ -55,7 +55,7 @@ public class PlayerNameDisplay : NetworkBehaviour
             string steamName = GetLocalSteamName();
             if (!string.IsNullOrWhiteSpace(steamName))
             {
-                SubmitNameServerRpc(TruncateForFixedString(steamName));
+                SubmitNameServerRpc(TruncateForFixedString(steamName), GetLocalSteamId());
             }
 
             int savedColor = Mathf.Clamp(
@@ -67,6 +67,12 @@ public class PlayerNameDisplay : NetworkBehaviour
 
         UpdateNameText(playerName.Value.ToString());
         ApplyCharacterColor(characterColorIndex.Value);
+    }
+
+    private static ulong GetLocalSteamId()
+    {
+        try { return SteamManager.Initialized ? SteamUser.GetSteamID().m_SteamID : 0; }
+        catch { return 0; }
     }
 
     /// <summary>自分のSteam表示名（Steam未初期化ならnull）。</summary>
@@ -84,6 +90,7 @@ public class PlayerNameDisplay : NetworkBehaviour
 
     /// <summary>同期されている表示名。セーブの突き合わせなどに使う。</summary>
     public string PlayerName => playerName.Value.ToString();
+    public ulong ServerSteamId { get; private set; }
 
     /// <summary>
     /// サーバーで表示名が決まった瞬間に発火する（サーバーのみ）。
@@ -92,9 +99,10 @@ public class PlayerNameDisplay : NetworkBehaviour
     public static event System.Action<PlayerNameDisplay> ServerPlayerNamed;
 
     [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
-    private void SubmitNameServerRpc(string name)
+    private void SubmitNameServerRpc(string name, ulong steamId)
     {
         if (string.IsNullOrWhiteSpace(name)) return;
+        ServerSteamId = steamId;
         playerName.Value = TruncateForFixedString(name);
         ServerPlayerNamed?.Invoke(this);
     }
