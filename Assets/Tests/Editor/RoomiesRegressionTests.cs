@@ -158,6 +158,35 @@ public class RoomiesRegressionTests
         Assert.That(saved.GetType().GetField("yaw").GetValue(saved), Is.EqualTo(45f));
     }
 
+    [Test]
+    public void TimedOutPickupCanOnlyBeCancelledByItsHolder()
+    {
+        var carry = Spawn("CarryableObject");
+        SetValue(carry, "isHeld", true);
+        SetValue(carry, "holderClientId", 123UL);
+        Call(carry, "ServerCancelPickup", 456UL);
+        Assert.That(Value<bool>(carry, "isHeld"), Is.True);
+        Call(carry, "ServerCancelPickup", 123UL);
+        Assert.That(Value<bool>(carry, "isHeld"), Is.False);
+
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Prefabs/NetworkFurniture.prefab");
+        network.AddNetworkPrefab(prefab);
+        var go = Object.Instantiate(prefab); objects.Add(go);
+        foreach (var nt in go.GetComponentsInChildren<Unity.Netcode.Components.NetworkTransform>(true)) nt.Interpolate = false;
+        Wake(go); go.GetComponent<NetworkObject>().Spawn();
+        var furniture = go.GetComponent(GameType("NetworkFurniture"));
+        SetField(furniture, "lastSafePosition", new Vector3(2, 0, 3));
+        SetField(furniture, "lastSafeYaw", 45f);
+        SetValue(furniture, "holderClientId", 123UL);
+        SetValue(furniture, "isHeld", true);
+        go.transform.position = Vector3.up;
+        Call(furniture, "ServerCancelPickup", 456UL);
+        Assert.That(Value<bool>(furniture, "isHeld"), Is.True);
+        Call(furniture, "ServerCancelPickup", 123UL);
+        Assert.That(Value<bool>(furniture, "isHeld"), Is.False);
+        Assert.That(go.transform.position, Is.EqualTo(new Vector3(2, 0, 3)));
+    }
+
     // EditMode では、MonoBehaviour の Awake が動かない。ゲームも NGO の部品（NetworkTransform・NetworkRigidbody）も、Awake で中身を用意するので、
     // テストで作った物には、ここで Awake を呼ぶ（Play Mode で起きることを、同じ順でなぞる）。
     private static void Wake(GameObject go)

@@ -177,6 +177,17 @@ public class CarryableObject : NetworkBehaviour
     }
 
     [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+    public void CancelPickupServerRpc(RpcParams rpcParams = default)
+    {
+        ServerCancelPickup(rpcParams.Receive.SenderClientId);
+    }
+
+    private void ServerCancelPickup(ulong clientId)
+    {
+        if (IsServer && IsHeldBy(clientId)) ReleaseHolder();
+    }
+
+    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
     public void UpdateHeldPositionServerRpc(Vector3 position, Quaternion rotation, RpcParams rpcParams = default)
     {
         if (!isHeld.Value) return;

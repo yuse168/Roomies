@@ -125,6 +125,22 @@ public class NetworkFurniture : NetworkBehaviour
     }
 
     [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+    public void CancelPickupServerRpc(RpcParams rpcParams = default)
+    {
+        ServerCancelPickup(rpcParams.Receive.SenderClientId);
+    }
+
+    private void ServerCancelPickup(ulong clientId)
+    {
+        if (!IsServer || !IsHeldBy(clientId)) return;
+        transform.SetPositionAndRotation(lastSafePosition, Quaternion.Euler(0f, lastSafeYaw, 0f));
+        isHeld.Value = false;
+        holderClientId.Value = ulong.MaxValue;
+        holderPlayerObjectId.Value = ulong.MaxValue;
+        ApplyHeldState(false);
+    }
+
+    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
     public void UpdateHeldTransformServerRpc(
         Vector3 requestedPosition,
         float requestedYaw,

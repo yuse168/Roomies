@@ -573,7 +573,10 @@ public class PlayerInteract : NetworkBehaviour
         if (!heldFurniture.IsHeldBy(OwnerClientId))
         {
             if (Time.unscaledTime >= furniturePickupPendingUntil)
+            {
+                heldFurniture.CancelPickupServerRpc();
                 heldFurniture = null;
+            }
             return;
         }
 
@@ -631,7 +634,10 @@ public class PlayerInteract : NetworkBehaviour
         if (!heldObject.IsHeldBy(OwnerClientId))
         {
             if (Time.unscaledTime >= objectPickupPendingUntil)
+            {
+                heldObject.CancelPickupServerRpc();
                 heldObject = null;
+            }
             return;
         }
 
