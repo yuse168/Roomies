@@ -1,3 +1,13 @@
+## 2026/12/09 16時｜ハンマーをピコピコハンマーの見た目に（ゆせさん 15:59「もっとポップなおっきいピコピコハンマーみたいな見た目にして」）
+
+- 形：`ArtSource/Hammer/blender/build_hammer.py` を作り直し（金づちの版は 16941f1）。輪郭を回した形で、白い蛇腹の円柱（山 8 つ）・赤いカップと黄色の輪・少しふくらんだ赤い打つ面、
+  青い太い持ち手・黄色のゴムの握り（みぞ付き）・赤い端の玉。全長 0.6m、頭は横 34cm・太さ 12cm。Blender 6,483 頂点（Unity 9,893）・12,766 三角形・材質 5 枠
+- 頭の太さは当たり判定の箱の高さ（12cm）で決まる。箱は変えず、収まるいちばん大きな太さにした（判定を大きくするかはゆせさん待ち）
+- 材質：テンプレの子のプラスチック 4 色（赤・黄・白・青）とゴム（黄）。`Templates/Variants/{Plastic,Rubber}/Props/piko_*`。金づちの材質 4 つは消した
+- Unity：`Roomies/Hammer/3 Rebuild Look` で Visual の中だけ入れ替え（Unity.exe とロックが無いのを確かめて batchmode）。当たり判定・ルート・スクリプト・シーンは変えていない
+- 確認：床に置いた・持った（1 人称）・振った・横からの写真を `Roomies_save_reports/hammer_art_20261209/`（金づちの版は `claw/`）。EditMode 312 件中 310 成功・既知の ♠ 1 件失敗・1 スキップ
+- 未確認：Play Mode で実際に拾って振る見た目・2 人・夜
+
 ## 2026/12/09｜ハンマーの見た目を完成品の形に（ゆせさん 15:23「ハンマーローポリすぎない？」）
 
 - 形：`ArtSource/Hammer/blender/build_hammer.py`（Blender 5.3 をコマンドで。家具の道具 `furniture_common.py` を使い、書き出しの設定も同じ）→ `hammer.blend` と `Assets/_Art/Props/Hammer/hammer.fbx`。

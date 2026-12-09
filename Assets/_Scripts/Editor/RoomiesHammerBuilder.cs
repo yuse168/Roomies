@@ -47,27 +47,29 @@ public static class RoomiesHammerBuilder
         AssetDatabase.SaveAssets();
     }
 
-    // ================================================================ 見た目（2026/12/09 ゆせさん「ハンマーローポリすぎない？」）
+    // ================================================================ 見た目（2026/12/09 ゆせさん 15:23「ハンマーローポリすぎない？」→ 15:59「ポップなおっきいピコピコハンマー」）
     // 形は ArtSource/Hammer/blender/build_hammer.py（Blender 5.3 をコマンドで。家具と同じ書き出し設定）→ Assets/_Art/Props/Hammer/hammer.fbx。
     // 形の原点はルートと同じ所で、当たり判定の箱の中に収めてある（底 = 箱の底）。ここでは位置も大きさも変えずに置くだけ。
-    // 材質は形の材質の枠の名前（fx_〇〇）→ 下の表。部屋・家具と同じテンプレの子（Templates/Variants/<型>/Props/）。
+    // 材質は形の材質の枠の名前（fx_〇〇）→ 下の表。部屋・家具と同じテンプレの子（Templates/Variants/<型>/Props/）。プラスチックとゴム
     private const string ModelPath = "Assets/_Art/Props/Hammer/hammer.fbx";
     private const string ModelName = "Model";
 
     private static Color Hex(string h) { ColorUtility.TryParseHtmlString("#" + h, out var c); return c; }
 
+    private static Material Plastic(string name, string hex, float smooth) =>
+        RoomiesMaterialFinishBuilder.Variant(RoomiesMaterialFinishBuilder.Tpl.Plastic, name, Hex(hex),
+            m => { m.SetFloat("_Smoothness", smooth); m.SetFloat("_TileSize", .3f); }, "Props");
+
     private static Material MatFor(string slot)
     {
         switch (slot.Replace("fx_", ""))
         {
-            case "hammer_wood": return RoomiesMaterialFinishBuilder.Variant(RoomiesMaterialFinishBuilder.Tpl.Wood, "hammer_wood", Hex("C98E55"),
-                m => { m.SetFloat("_Smoothness", .32f); m.SetFloat("_TileSize", .35f); }, "Props");
-            case "hammer_paint": return RoomiesMaterialFinishBuilder.Variant(RoomiesMaterialFinishBuilder.Tpl.PaintedMetal, "hammer_paint", Hex("D8453B"),
-                m => { m.SetFloat("_Smoothness", .45f); m.SetFloat("_Metallic", 0f); m.SetFloat("_TileSize", .4f); }, "Props");
-            case "hammer_steel": return RoomiesMaterialFinishBuilder.Variant(RoomiesMaterialFinishBuilder.Tpl.Metal, "hammer_steel", Hex("5A5F68"),
-                m => { m.SetFloat("_Smoothness", .55f); m.SetFloat("_Metallic", .9f); m.SetFloat("_TileSize", .25f); }, "Props");
-            case "hammer_polish": return RoomiesMaterialFinishBuilder.Variant(RoomiesMaterialFinishBuilder.Tpl.Metal, "hammer_polish", Hex("D9DCE1"),
-                m => { m.SetFloat("_Smoothness", .8f); m.SetFloat("_Metallic", 1f); m.SetFloat("_TileSize", .25f); }, "Props");
+            case "piko_red": return Plastic("piko_red", "E8413A", .55f);
+            case "piko_yellow": return Plastic("piko_yellow", "FFC21F", .55f);
+            case "piko_white": return Plastic("piko_white", "F4F1EA", .4f);   // 蛇腹（やわらかいビニール）
+            case "piko_blue": return Plastic("piko_blue", "2F7DF0", .55f);
+            case "piko_grip": return RoomiesMaterialFinishBuilder.Variant(RoomiesMaterialFinishBuilder.Tpl.Rubber, "piko_grip", Hex("FFB81C"),
+                m => { m.SetFloat("_Smoothness", .25f); m.SetFloat("_TileSize", .2f); }, "Props");
         }
         Debug.LogWarning("[Hammer] 材質の表に無い枠：" + slot);
         return RoomiesMaterialFinishBuilder.Variant(RoomiesMaterialFinishBuilder.Tpl.Plastic, "hammer_unknown", Color.gray, null, "Props");
