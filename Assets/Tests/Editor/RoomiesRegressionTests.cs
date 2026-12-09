@@ -212,6 +212,23 @@ public class RoomiesRegressionTests
     }
 
     [Test]
+    public void UnrelatedSceneLoadDoesNotResetOpenPauseMenu()
+    {
+        var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+        Assert.That(scene.name, Is.Not.EqualTo("GameRoomUI"));
+        var type = GameType("EscMenuUI");
+        var property = type.GetProperty("IsOpen");
+        property.SetValue(null, true);
+        try
+        {
+            type.GetMethod("HandleSceneLoaded", BindingFlags.Static | BindingFlags.NonPublic)
+                .Invoke(null, new object[] { scene, UnityEngine.SceneManagement.LoadSceneMode.Additive });
+            Assert.That(property.GetValue(null), Is.EqualTo(true));
+        }
+        finally { property.SetValue(null, false); }
+    }
+
+    [Test]
     public void SaveUsesLastPlacedPositionWhileFurnitureIsHeld()
     {
         Spawn("SharedMoneyManager");
