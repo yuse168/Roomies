@@ -1,3 +1,15 @@
+## 2026/12/09｜ハンマーの見た目を完成品の形に（ゆせさん 15:23「ハンマーローポリすぎない？」）
+
+- 形：`ArtSource/Hammer/blender/build_hammer.py`（Blender 5.3 をコマンドで。家具の道具 `furniture_common.py` を使い、書き出しの設定も同じ）→ `hammer.blend` と `Assets/_Art/Props/Hammer/hammer.fbx`。
+  家にある釘抜き付きの金づち：だ円で首が細く握りが太い木の持ち手、赤く塗った端とひもの穴、八角の首と面取りした丸い打つ面、二股に曲がる釘抜き、上の面の木口とくさび。
+  全長 54cm（実物大で作って 1.3 倍。持つと 2m 先に浮かぶため）。3,947 頂点（Unity では 5,792）・7,858 三角形・材質 4 枠
+- Unity：`Roomies/Hammer/3 Rebuild Look`（`RoomiesHammerBuilder`）が `Visual` の中だけを入れ替える（`Placeholder` を消して子 `Model`）。`1 Build Prefab` も同じ形を置く。
+  材質は部屋・家具と同じテンプレの子（`Templates/Variants/{Wood,PaintedMetal,Metal}/Props/hammer_*`）。当たり判定・ルート・PlayHammer・CarryableObject・ネットワークは変えていない。シーンは変えていない
+- 形は当たり判定の箱の中（底は箱の底と同じ高さ）。寝かせた向きのまま持つ（持つ向き・振る処理は前のまま）
+- 確認：Unity.exe・ロックファイルが無いことを毎回確かめて batchmode。床に置いた状態・手に持った状態（1 人称・振りの途中と頂点・横から）の写真を `Roomies_save_reports/hammer_art_20261209/`（Blender の絵も同じ所）。
+  EditMode 312 件中 310 成功・既知の ♠ 1 件失敗・1 スキップ。撮影用の一時コードはレポートのフォルダへ移した
+- 未確認：Play Mode で実際に拾って振る見た目・2 人での見え方・夜の明るさ
+
 ## 2026-12-09 起動と家具設置の確認
 
 - 元ビルドは MainMenuSteam 読込時に level1 破損でクラッシュ。UI 演出3種類の不正なシーン内スクリプト参照を独立スクリプトに修正し、再ビルドで欠落警告が消えた。

@@ -36,10 +36,7 @@ public static class RoomiesHammerBuilder
             var hammer = root.AddComponent<PlayHammer>();
             var visual = new GameObject("Visual").transform;
             visual.SetParent(root.transform, false);
-            var placeholder = new GameObject("Placeholder").transform;
-            placeholder.SetParent(visual, false);
-            Part(placeholder, "Handle", new Vector3(0f, 0f, -0.06f), new Vector3(.085f, .085f, .52f), "Assets/_Materials/Templates/T_Wood.mat");
-            Part(placeholder, "Head", new Vector3(0f, 0f, .25f), new Vector3(.34f, .12f, .13f), "Assets/_Materials/Templates/T_Metal.mat");
+            PutModel(visual);
             var settings = new SerializedObject(hammer);
             settings.FindProperty("visual").objectReferenceValue = visual;
             settings.ApplyModifiedPropertiesWithoutUndo();
@@ -50,15 +47,80 @@ public static class RoomiesHammerBuilder
         AssetDatabase.SaveAssets();
     }
 
-    private static void Part(Transform parent, string name, Vector3 position, Vector3 scale, string materialPath)
+    // ================================================================ 見た目（2026/12/09 ゆせさん「ハンマーローポリすぎない？」）
+    // 形は ArtSource/Hammer/blender/build_hammer.py（Blender 5.3 をコマンドで。家具と同じ書き出し設定）→ Assets/_Art/Props/Hammer/hammer.fbx。
+    // 形の原点はルートと同じ所で、当たり判定の箱の中に収めてある（底 = 箱の底）。ここでは位置も大きさも変えずに置くだけ。
+    // 材質は形の材質の枠の名前（fx_〇〇）→ 下の表。部屋・家具と同じテンプレの子（Templates/Variants/<型>/Props/）。
+    private const string ModelPath = "Assets/_Art/Props/Hammer/hammer.fbx";
+    private const string ModelName = "Model";
+
+    private static Color Hex(string h) { ColorUtility.TryParseHtmlString("#" + h, out var c); return c; }
+
+    private static Material MatFor(string slot)
     {
-        var part = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        part.name = name;
-        Object.DestroyImmediate(part.GetComponent<Collider>());
-        part.transform.SetParent(parent, false);
-        part.transform.localPosition = position;
-        part.transform.localScale = scale;
-        part.GetComponent<Renderer>().sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>(materialPath);
+        switch (slot.Replace("fx_", ""))
+        {
+            case "hammer_wood": return RoomiesMaterialFinishBuilder.Variant(RoomiesMaterialFinishBuilder.Tpl.Wood, "hammer_wood", Hex("C98E55"),
+                m => { m.SetFloat("_Smoothness", .32f); m.SetFloat("_TileSize", .35f); }, "Props");
+            case "hammer_paint": return RoomiesMaterialFinishBuilder.Variant(RoomiesMaterialFinishBuilder.Tpl.PaintedMetal, "hammer_paint", Hex("D8453B"),
+                m => { m.SetFloat("_Smoothness", .45f); m.SetFloat("_Metallic", 0f); m.SetFloat("_TileSize", .4f); }, "Props");
+            case "hammer_steel": return RoomiesMaterialFinishBuilder.Variant(RoomiesMaterialFinishBuilder.Tpl.Metal, "hammer_steel", Hex("5A5F68"),
+                m => { m.SetFloat("_Smoothness", .55f); m.SetFloat("_Metallic", .9f); m.SetFloat("_TileSize", .25f); }, "Props");
+            case "hammer_polish": return RoomiesMaterialFinishBuilder.Variant(RoomiesMaterialFinishBuilder.Tpl.Metal, "hammer_polish", Hex("D9DCE1"),
+                m => { m.SetFloat("_Smoothness", .8f); m.SetFloat("_Metallic", 1f); m.SetFloat("_TileSize", .25f); }, "Props");
+        }
+        Debug.LogWarning("[Hammer] 材質の表に無い枠：" + slot);
+        return RoomiesMaterialFinishBuilder.Variant(RoomiesMaterialFinishBuilder.Tpl.Plastic, "hammer_unknown", Color.gray, null, "Props");
+    }
+
+    private static GameObject ImportModel()
+    {
+        AssetDatabase.ImportAsset(ModelPath, ImportAssetOptions.ForceSynchronousImport);
+        var imp = AssetImporter.GetAtPath(ModelPath) as ModelImporter;
+        if (imp == null) throw new System.InvalidOperationException("Hammer model not found: " + ModelPath);
+        if (imp.importAnimation || imp.addCollider || imp.isReadable || imp.meshCompression != ModelImporterMeshCompression.Off || imp.importCameras || imp.importLights)
+        {
+            imp.importAnimation = false; imp.addCollider = false; imp.isReadable = false; imp.importCameras = false; imp.importLights = false;
+            imp.meshCompression = ModelImporterMeshCompression.Off;
+            imp.animationType = ModelImporterAnimationType.None;
+            imp.SaveAndReimport();
+        }
+        return AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath);
+    }
+
+    /// <summary>Visual の中を Blender の形 1 つ（子「Model」）にする。仮の形（Placeholder）は消す。Visual の外には触らない。</summary>
+    private static void PutModel(Transform visual)
+    {
+        var model = ImportModel();
+        var mf = model.GetComponentInChildren<MeshFilter>();
+        var mr = model.GetComponentInChildren<MeshRenderer>();
+        if (mf == null || mr == null) throw new System.InvalidOperationException("Hammer model has no mesh");
+        foreach (Transform child in visual.Cast<Transform>().ToArray())
+            if (child.name == "Placeholder" || child.name == ModelName) Object.DestroyImmediate(child.gameObject);
+        var go = new GameObject(ModelName, typeof(MeshFilter), typeof(MeshRenderer));
+        go.transform.SetParent(visual, false);
+        go.GetComponent<MeshFilter>().sharedMesh = mf.sharedMesh;
+        var r = go.GetComponent<MeshRenderer>();
+        r.sharedMaterials = mr.sharedMaterials.Select(m => MatFor(m != null ? m.name : "")).ToArray();
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+        Bounds b = mf.sharedMesh.bounds;
+        Debug.Log($"[Hammer] model {mf.sharedMesh.vertexCount} verts, {Enumerable.Range(0, mf.sharedMesh.subMeshCount).Sum(i => (long)mf.sharedMesh.GetIndexCount(i)) / 3} tris, bounds min {b.min:F3} max {b.max:F3}");
+    }
+
+    [MenuItem("Roomies/Hammer/3 Rebuild Look")]
+    public static void RebuildLook()
+    {
+        var root = PrefabUtility.LoadPrefabContents(PrefabPath);
+        try
+        {
+            var visual = root.transform.Find("Visual");
+            if (visual == null) throw new System.InvalidOperationException("PlayHammer has no Visual");
+            PutModel(visual);
+            PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
+        }
+        finally { PrefabUtility.UnloadPrefabContents(root); }
+        AssetDatabase.SaveAssets();
+        Debug.Log("[Hammer] LOOK OK");
     }
 
     [MenuItem("Roomies/Hammer/2 Place In Open Scene")]
