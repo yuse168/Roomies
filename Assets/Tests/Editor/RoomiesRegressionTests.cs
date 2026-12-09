@@ -88,6 +88,36 @@ public class RoomiesRegressionTests
         Assert.That(Value<ulong>(bed, "sleeper"), Is.EqualTo(ulong.MaxValue));
     }
 
+    [Test]
+    public void SavedFurnitureRestoresEachEffectState()
+    {
+        Spawn("SharedMoneyManager");
+        var day = Spawn("DayManager");
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Prefabs/NetworkFurniture.prefab");
+        var template = EditModeTemplate(prefab);
+        network.AddNetworkPrefab(template);
+        SetField(day, "networkFurniturePrefab", template);
+        var data = Activator.CreateInstance(GameType("RoomiesSaveData"));
+        var list = (IList)data.GetType().GetField("furniture").GetValue(data);
+        for (int i = 0; i < 2; i++)
+        {
+            var item = Activator.CreateInstance(GameType("SavedFurniture"));
+            item.GetType().GetField("catalogIndex").SetValue(item, 0);
+            item.GetType().GetField("position").SetValue(item, new Vector3(i * 3, 0, 0));
+            item.GetType().GetField("effectActive").SetValue(item, i == 0);
+            list.Add(item);
+        }
+        GameType("SaveSystem").GetMethod("SetPendingLoad").Invoke(null, new[] { data });
+        var manager = NewObject("SaveManager").AddComponent(GameType("RunSaveManager"));
+        Call(manager, "TryApplyPendingLoad");
+        var furniture = Spawned(Object.FindObjectsByType(GameType("NetworkFurniture")));
+        foreach (var f in furniture) objects.Add(f.transform.root.gameObject);
+        Assert.That(furniture.Length, Is.EqualTo(2));
+        int active = 0;
+        foreach (var f in furniture) if (Value<bool>(f, "effectActive")) active++;
+        Assert.That(active, Is.EqualTo(1));
+    }
+
     // EditMode では、MonoBehaviour の Awake が動かない。ゲームも NGO の部品（NetworkTransform・NetworkRigidbody）も、Awake で中身を用意するので、
     // テストで作った物には、ここで Awake を呼ぶ（Play Mode で起きることを、同じ順でなぞる）。
     private static void Wake(GameObject go)

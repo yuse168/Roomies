@@ -75,6 +75,7 @@ public class SavedFurniture
 {
     public int catalogIndex;
     public Vector3 position;
+    public bool effectActive;
 
     /// <summary>向き（Y軸の角度）。家具は立っているので他の軸は覚えない。</summary>
     public float yaw;

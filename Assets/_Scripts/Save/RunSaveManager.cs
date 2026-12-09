@@ -185,7 +185,10 @@ public class RunSaveManager : MonoBehaviour
         int spawned = 0;
         foreach (SavedFurniture saved in data.furniture)
         {
-            if (day.ServerSpawnFurniture(saved.catalogIndex, saved.position, saved.yaw) != null) spawned++;
+            var furniture = day.ServerSpawnFurniture(saved.catalogIndex, saved.position, saved.yaw);
+            if (furniture == null) continue;
+            if (saved.effectActive) furniture.ServerActivateEffect();
+            spawned++;
         }
 
         pendingPlayerMoney.Clear();
@@ -283,6 +286,7 @@ public class RunSaveManager : MonoBehaviour
                 catalogIndex = furniture.CatalogIndex,
                 position = furniture.transform.position,
                 yaw = furniture.transform.eulerAngles.y,
+                effectActive = furniture.EffectActive,
             });
         }
 

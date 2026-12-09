@@ -38,6 +38,7 @@ public class NetworkFurniture : NetworkBehaviour
 
     public bool IsHeld => isHeld.Value;
     public int CatalogIndex => catalogIndex.Value;
+    public bool EffectActive => effectActive.Value;
     public string DisplayName
     {
         get
