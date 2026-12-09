@@ -62,5 +62,9 @@ public class RoomTimeOfDayLighting : MonoBehaviour
         if (nightVolume != null) nightVolume.weight = nightAmount;
         if (morningVolume != null) morningVolume.weight = 1f - nightAmount;
         if (applyFogColor) RenderSettings.fogColor = Color.Lerp(morningFogColor, nightFogColor, nightAmount);
+        // 町の窓の部屋（RoomiesInteriorVaried）：朝と夜で消灯の割合を変える。割合は素材 M_Interior_Town のインスペクター
+        Shader.SetGlobalFloat(NightAmountId, nightAmount);
     }
+
+    private static readonly int NightAmountId = Shader.PropertyToID("_RoomiesNightAmount");
 }

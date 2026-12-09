@@ -13,7 +13,7 @@ using UnityEngine;
 /// 本物の室内がある建物（カジノ・コンビニ・メインの家）には使わない。
 ///  1 Build Materials   … 絵の取り込みと素材
 ///  2 Police Station    … 警察署のまとめたメッシュの窓（明るい窓 = 受付、暗い窓 = 事務室）
-///  3 Houses And Shops  … 町の家（明るい = 居間、暗い = 台所）・店の並び（店のガラス = 店、家の窓 = 事務所）・配送の建物（倉庫）
+///  3 Houses And Shops  … 町の家・店の並び・配送の建物。12/9 から窓ごとに部屋・カーテン・消灯を変える（RoomiesInteriorVariety）
 /// </summary>
 internal static class RoomiesInteriorMapping
 {
@@ -112,8 +112,14 @@ internal static class RoomiesInteriorMapping
         { "Town jail", ("police_reception", "police_office", null) },
     });
 
+    /// <summary>
+    /// 町の家と店の並びの窓。2026/12/09 から窓ごとに部屋・カーテン・消灯を変える版（RoomiesInteriorVariety。素材は M_Interior_Town 1 つ）。
+    /// 12/8 の版（明るい窓 = 居間、暗い窓 = 台所 のように素材で分ける）に戻すときは ApplyOthersSingle。
+    /// </summary>
     [MenuItem("Roomies/Art/Interior/3 Houses And Shops")]
-    internal static void ApplyOthers() => Apply(new Dictionary<string, (string lit, string dark, string shop)>
+    internal static void ApplyOthers() => RoomiesInteriorVariety.Apply();
+
+    internal static void ApplyOthersSingle() => Apply(new Dictionary<string, (string lit, string dark, string shop)>
     {
         { "Town houses", ("living_room", "kitchen", "shop") },
         { "Town facades", ("office", "office", "shop") },

@@ -1,3 +1,19 @@
+## 2026/12/09 夜｜町の窓の部屋を窓ごとに変える仕組み（ゆせさん 20:30「景色が同じすぎる・カーテンで差別化・電気の消えた部屋も」）
+
+- 調べた結果：部屋の絵を使う窓 120 枚に絵 7 種。家の窓 102 枚は居間 46・台所 56。玄関の扉のガラス 11 枚と 1 階正面 11 枚が全部同じ居間、2 階より上の正面 26 枚のうち 24 枚が台所。
+  配送の建物の 2 階の事務所の窓 4 枚のうち 2 枚が倉庫の絵。並べた図と数は `Roomies_save_reports/windows_variety_20261209/`（now_repetition.png・survey_windows_20261209.json。まとめたメッシュの YAML を外で読んだ）
+- 新しいシェーダー `RoomiesInteriorVaried.shadergraph`（中は `RoomiesInteriorVaried.hlsl`）。12/8 の `RoomiesInterior` と警察署の素材は変えていない。
+  部屋の絵は Texture2DArray（`T_InteriorRooms.asset`、1 枚 1024・BC7）。窓ごとに：何枚目の絵か・左右反転・手前の層（カーテン開き/片側/閉め・ブラインド・レース・すりガラスはシェーダーで描く。植木・ネコ・障子などは `T_InteriorOverlays` の絵）・消灯の乱数・場所（家/店/事務所/倉庫）
+- 窓ごとの値はまとめたメッシュの窓の頂点の UV2・UV3 に焼く（`RoomiesInteriorVariety.cs`。種 20261209 で固定。同じ建物・同じ高さの隣と同じ部屋にしない）。素材は `M_Interior_Town` 1 つ
+- 場所ごとの部屋：玄関＝玄関の中、1 階＝居間・食堂・和室・台所、2 階より上＝寝室・子ども部屋・書斎・若い人の部屋、屋根の小窓＝屋根裏、町工場＝店・作業場・バックヤード、配送＝事務所・休憩室・仕分け場・倉庫。
+  絵が無い部屋は選ばない（いまは 12/8 の 5 枚だけで回る。2 階は居間と台所を半々に、配送の 2 階は事務所だけに）
+- 消灯：素材の `_OffRatioDay`（家 .45・店 .1・事務所 .2・倉庫 .4）と `_OffRatioNight`（家 .3・店 .45・事務所 .65・倉庫 .7）。全体で朝 4 割・夜 3.5 割ほど。消灯の窓は発光 0・`_OffColor` で青っぽく暗く。
+  朝夜は `RoomTimeOfDayLighting` が全体の値 `_RoomiesNightAmount` を配る（変わるときだけ。エディタでは 0 = 朝の割合）
+- メニュー：`Roomies/Art/Interior/3 Houses And Shops` が新しい版になった（前の版は `ApplyOthersSingle` に残した）。押すのはゆせさんか Leica（エディタが開いているので batchmode なし・未実行）
+- 新しい絵の依頼は `Roomies_save_reports/windows_variety_20261209/image_brief.md`（部屋 12 枚・手前の絵 8 枚）
+- 確認：dotnet の csc で RoomiesInteriorVariety・RoomiesInteriorMapping・RoomTimeOfDayLighting のコンパイルエラー 0。fxc（ps_5_0）で hlsl の文法エラー 0（Shader Graph の宣言をまねた包みで）
+- 未確認：Unity での Shader Graph の読み込み、メニューの実行、配列の作成、見た目（撮影なし）、夜の切り替え、性能。Unity MCP は接続が取り消されていて使えなかった
+
 ## 2026/12/09 17時｜漫画の吹き出し・遊び方のメーター・警察署の正面の窓（ゆせさん 16:52）
 
 - エディタが開いているので batchmode は使わず、コードだけ直した。シーン・プレハブ・メッシュは、ゆせさんがメニューを押して直す（下）
