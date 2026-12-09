@@ -1,3 +1,11 @@
+## 2026/12/09｜日本語の文字崩れを修正
+
+- 原因：MainMenuSteam のタイトル・帯は MPLUSU-Black（静的8192、ClearDynamicDataOnBuild=0、Source=null、MultiAtlas=0、fallback空）だが、m_fontMaterial は LiberationSans の1024アトラスを参照。TMP の SetOutlineThickness が古い個別材質を再利用する。
+- MPLUSU-Bold も静的。LogoSerif/Alt は動的・元フォント参照あり。ビルド resources.assets から MPLUSU の8192アトラスを抽出し、文字画像の同梱を確認。player_boot*.log にフォント欠落の警告なし。
+- UITextOutline と UITheme の縁取り前に TMP の個別材質を同期。ビルド用シーン複製では全 TMP（非表示の説明カード・HUD・PC も対象）の不一致キャッシュを除去する。保存シーンと既存フォントYAMLは変更しない。
+- 静的調査：MainMenuSteam の参照不一致2件。GameRoom は45 TMP/個別材質0、GameRoomUI は362 TMP/個別材質1。再ビルドは Roomies/Build/Windows Playtest（Game_fixed/Roomies.exe）。
+- 確認：フォント座標からタイトル文を画像化し正常、既存ビルドのアトラスも正常。Unity は操作・起動・終了せず、batchmode不使用。コンパイル、Editor Play、修正ビルドの実表示は未確認。
+- 文書との不一致：MenuThemer の概要コメントは「上半分にはUIを置かない」とあるが、現行のタイトル配置は上部。配置は現行コードに従い変更なし。
 ## 2026/12/09 16時｜ハンマーをピコピコハンマーの見た目に（ゆせさん 15:59「もっとポップなおっきいピコピコハンマーみたいな見た目にして」）
 
 - 形：`ArtSource/Hammer/blender/build_hammer.py` を作り直し（金づちの版は 16941f1）。輪郭を回した形で、白い蛇腹の円柱（山 8 つ）・赤いカップと黄色の輪・少しふくらんだ赤い打つ面、

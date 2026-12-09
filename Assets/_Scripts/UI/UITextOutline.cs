@@ -24,7 +24,18 @@ public class UITextOutline : MonoBehaviour
         if (text == null || !isActiveAndEnabled || !text.gameObject.activeInHierarchy) return;
         if (text.font == null || text.fontSharedMaterial == null) return;
 
+        RepairMaterial(text);
         text.outlineWidth = width;
         text.outlineColor = color;
+    }
+
+    // A font change can leave a serialized outline instance using the old atlas.
+    // TMP's outline setter reuses that instance even when the shared material is correct.
+    public static void RepairMaterial(TMP_Text text)
+    {
+        if (text.fontSharedMaterial.mainTexture != text.font.atlasTexture)
+            text.fontSharedMaterial = text.font.material;
+        // GetMaterial(shared) replaces a stale cached instance before the outline setter uses it.
+        _ = text.fontMaterial;
     }
 }

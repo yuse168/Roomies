@@ -537,6 +537,7 @@ public static class UITheme
         // 非表示パネル内のTMPは初期化前でMaterialがまだ無い場合がある。
         if (text == null || !text.gameObject.activeInHierarchy ||
             text.font == null || text.fontSharedMaterial == null) return;
+        UITextOutline.RepairMaterial(text);
         text.outlineWidth = width;
         text.outlineColor = new Color32(0, 0, 0, 200);
     }
