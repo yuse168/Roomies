@@ -43,6 +43,8 @@ public class RunSaveManager : MonoBehaviour
     private bool applied;
     private bool deletedForThisRun;
     private readonly List<SavedPlayerMoney> pendingPlayerMoney = new List<SavedPlayerMoney>();
+    private readonly Dictionary<ulong, SavedPlayerMoney> connectedPlayerMoney = new Dictionary<ulong, SavedPlayerMoney>();
+    private NetworkManager observedNetwork;
 
     private void OnEnable()
     {
@@ -52,11 +54,19 @@ public class RunSaveManager : MonoBehaviour
     private void OnDisable()
     {
         PlayerNameDisplay.ServerPlayerNamed -= OnServerPlayerNamed;
+        if (observedNetwork != null) observedNetwork.OnClientDisconnectCallback -= OnClientDisconnected;
+        observedNetwork = null;
     }
 
     private void Update()
     {
         if (!IsServer) return;
+
+        if (observedNetwork == null)
+        {
+            observedNetwork = NetworkManager.Singleton;
+            observedNetwork.OnClientDisconnectCallback += OnClientDisconnected;
+        }
 
         if (!applied)
         {
@@ -94,7 +104,8 @@ public class RunSaveManager : MonoBehaviour
         // 中身が変わっていないときは書かない（ディスクを触る回数を減らす）
         string signature = $"{data.day}/{data.time}/{data.sharedMoney}/{data.rentSurcharge}/{data.furniture.Count}" +
                            $"/{data.casinoKeysBought}/{data.casinoKeysUsed}/{data.mansionJobUsedDay}" +
-                           $"/{string.Join(",", data.stockHoldings)}";   // 株の値段は毎回動くので、持ち株が変わったときだけ（値段はときどき書く保存で残る）
+                           $"/{string.Join(",", data.stockHoldings)}" +
+                           $"/{JsonUtility.ToJson(new PlayerSaveSignature { players = data.players })}";
         bool forced = forceSaveInterval > 0f && Time.time >= nextForceSaveTime;
         if (signature == lastSignature && !forced) return;
 
@@ -102,6 +113,23 @@ public class RunSaveManager : MonoBehaviour
         {
             lastSignature = signature;
             nextForceSaveTime = Time.time + forceSaveInterval;
+        }
+    }
+
+    [System.Serializable]
+    private sealed class PlayerSaveSignature { public List<SavedPlayerMoney> players; }
+
+    private void OnClientDisconnected(ulong clientId)
+    {
+        if (!IsServer || !applied) return;
+        if (observedNetwork != null && observedNetwork.ConnectedClients.TryGetValue(clientId, out var client) &&
+            TryCapturePlayer(client.PlayerObject, out var current))
+            connectedPlayerMoney[clientId] = current;
+        if (connectedPlayerMoney.TryGetValue(clientId, out var saved))
+        {
+            pendingPlayerMoney.Add(saved);
+            connectedPlayerMoney.Remove(clientId);
+            lastSignature = null;
         }
     }
 
@@ -190,7 +218,6 @@ public class RunSaveManager : MonoBehaviour
     private void OnServerPlayerNamed(PlayerNameDisplay display)
     {
         if (!IsServer || !applied || display == null) return;
-        if (pendingPlayerMoney.Count == 0) return;
 
         string name = display.PlayerName;
         if (string.IsNullOrEmpty(name)) return;
@@ -201,16 +228,20 @@ public class RunSaveManager : MonoBehaviour
 
             SavedPlayerMoney saved = pendingPlayerMoney[i];
             int amount = Mathf.Max(0, saved.earning);
-            pendingPlayerMoney.RemoveAt(i);
-
             var earning = display.GetComponent<PlayerEarning>();
             if (earning == null) return;
+            pendingPlayerMoney.RemoveAt(i);
 
             // 所持金は「稼いだ」に数えずに戻す。結果画面の数（稼いだ・使った）もそのまま戻す
             earning.ServerRestoreSaved(amount, saved.earned, saved.spent);
+            if (TryCapturePlayer(display.NetworkObject, out var restored))
+                connectedPlayerMoney[display.OwnerClientId] = restored;
             Debug.Log($"[Save] {name} の所持金 ¥{amount} を戻しました");
             return;
         }
+
+        if (TryCapturePlayer(display.NetworkObject, out var current))
+            connectedPlayerMoney[display.OwnerClientId] = current;
     }
 
     // ---- いまの状態を集める ----
@@ -255,31 +286,30 @@ public class RunSaveManager : MonoBehaviour
             });
         }
 
+        data.players.AddRange(pendingPlayerMoney);
         NetworkManager nm = NetworkManager.Singleton;
         if (nm != null)
         {
             foreach (var client in nm.ConnectedClientsList)
             {
-                if (client.PlayerObject == null) continue;
-
-                var display = client.PlayerObject.GetComponent<PlayerNameDisplay>();
-                var earning = client.PlayerObject.GetComponent<PlayerEarning>();
-                if (display == null || earning == null) continue;
-
-                string name = display.PlayerName;
-                if (string.IsNullOrEmpty(name)) continue;
-
-                data.players.Add(new SavedPlayerMoney
-                {
-                    name = name,
-                    earning = earning.GetEarning(),
-                    earned = earning.RunEarned,
-                    spent = earning.RunSpent,
-                });
+                if (!TryCapturePlayer(client.PlayerObject, out var saved)) continue;
+                connectedPlayerMoney[client.ClientId] = saved;
+                data.players.Add(saved);
             }
         }
 
         return data;
+    }
+
+    private static bool TryCapturePlayer(NetworkObject player, out SavedPlayerMoney saved)
+    {
+        saved = null;
+        if (player == null) return false;
+        var display = player.GetComponent<PlayerNameDisplay>();
+        var earning = player.GetComponent<PlayerEarning>();
+        if (display == null || earning == null || string.IsNullOrEmpty(display.PlayerName)) return false;
+        saved = new SavedPlayerMoney { name = display.PlayerName, earning = earning.GetEarning(), earned = earning.RunEarned, spent = earning.RunSpent };
+        return true;
     }
 
     private static string LocalPlayerName()

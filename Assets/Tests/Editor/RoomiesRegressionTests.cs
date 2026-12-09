@@ -44,6 +44,39 @@ public class RoomiesRegressionTests
         return behaviour;
     }
 
+    [Test]
+    public void SaveCapturePreservesPlayersWhoHaveNotRejoined()
+    {
+        var day = Spawn("DayManager");
+        Spawn("SharedMoneyManager");
+        var manager = NewObject("SaveManager").AddComponent(GameType("RunSaveManager"));
+        var pending = (IList)Field(manager, "pendingPlayerMoney");
+        object saved = Activator.CreateInstance(GameType("SavedPlayerMoney"));
+        saved.GetType().GetField("name").SetValue(saved, "absent");
+        saved.GetType().GetField("earning").SetValue(saved, 1234);
+        pending.Add(saved);
+
+        object data = Call(manager, "Capture", day);
+        var players = (IList)data.GetType().GetField("players").GetValue(data);
+        Assert.That(players.Count, Is.EqualTo(1));
+        Assert.That(players[0].GetType().GetField("earning").GetValue(players[0]), Is.EqualTo(1234));
+        Assert.That(pending.Count, Is.EqualTo(1), "Capturing must not consume the pending record.");
+    }
+
+    [Test]
+    public void DisconnectMovesCachedPlayerToPendingRecords()
+    {
+        var manager = NewObject("SaveManager").AddComponent(GameType("RunSaveManager"));
+        SetField(manager, "applied", true);
+        var cache = (IDictionary)Field(manager, "connectedPlayerMoney");
+        object saved = Activator.CreateInstance(GameType("SavedPlayerMoney"));
+        saved.GetType().GetField("name").SetValue(saved, "departed");
+        cache.Add((ulong)123, saved);
+        Call(manager, "OnClientDisconnected", (ulong)123);
+        Assert.That(cache.Count, Is.Zero);
+        Assert.That(((IList)Field(manager, "pendingPlayerMoney")).Count, Is.EqualTo(1));
+    }
+
     // EditMode では、MonoBehaviour の Awake が動かない。ゲームも NGO の部品（NetworkTransform・NetworkRigidbody）も、Awake で中身を用意するので、
     // テストで作った物には、ここで Awake を呼ぶ（Play Mode で起きることを、同じ順でなぞる）。
     private static void Wake(GameObject go)
