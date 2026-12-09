@@ -276,6 +276,23 @@ public class RoomiesRegressionTests
     }
 
     [Test]
+    public void HammerCannotHitThroughWall()
+    {
+        var attacker = NewObject("Attacker");
+        var victim = NewObject("Victim");
+        Vector3 start = new Vector3(1000, 5, 1000), end = start + Vector3.forward * 2;
+        attacker.transform.position = start; victim.transform.position = end;
+        var sight = GameType("PlayHammer").GetMethod("HasLineOfSight", BindingFlags.Static | BindingFlags.NonPublic);
+        var args = new object[] { start, end, attacker.transform, victim.transform };
+        Physics.SyncTransforms();
+        Assert.That(sight.Invoke(null, args), Is.EqualTo(true));
+        var wall = GameObject.CreatePrimitive(PrimitiveType.Cube); objects.Add(wall);
+        wall.transform.position = start + Vector3.forward;
+        Physics.SyncTransforms();
+        Assert.That(sight.Invoke(null, args), Is.EqualTo(false));
+    }
+
+    [Test]
     public void SaveUsesLastPlacedPositionWhileFurnitureIsHeld()
     {
         Spawn("SharedMoneyManager");

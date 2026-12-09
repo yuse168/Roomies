@@ -51,6 +51,8 @@ public class PlayHammer : NetworkBehaviour
             if (protectedUntil.TryGetValue(candidate.NetworkObjectId, out double until) && now < until) continue;
             Vector3 offset = candidate.transform.position - origin;
             if (!IsInReach(offset, forward, reach, halfAngle)) continue;
+            if (!HasLineOfSight(origin + Vector3.up, candidate.transform.position + Vector3.up,
+                    attacker.transform, candidate.transform)) continue;
             float distance = offset.sqrMagnitude;
             if (distance >= nearestDistance) continue;
             nearestDistance = distance;
@@ -99,6 +101,16 @@ public class PlayHammer : NetworkBehaviour
     }
 
     public static bool CanSwing(double now, double nextTime) => now >= nextTime;
+
+    private static bool HasLineOfSight(Vector3 origin, Vector3 target, Transform attacker, Transform victim)
+    {
+        foreach (var hit in Physics.RaycastAll(origin, target - origin, Vector3.Distance(origin, target), ~0, QueryTriggerInteraction.Ignore))
+        {
+            if (hit.collider == null || hit.collider.transform.IsChildOf(attacker) || hit.collider.transform.IsChildOf(victim)) continue;
+            return false;
+        }
+        return true;
+    }
 
     public static bool IsInReach(Vector3 offset, Vector3 forward, float reach, float halfAngle)
     {
