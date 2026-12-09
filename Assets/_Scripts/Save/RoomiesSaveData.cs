@@ -97,4 +97,8 @@ public class SavedPlayerMoney
 
     /// <summary>結果画面用：この回に使った合計（古いセーブには無いので 0 から）。</summary>
     public int spent;
+
+    /// <summary>当日の収支の基準（古いセーブは dayStartDay が 0）。</summary>
+    public int dayStartEarning;
+    public int dayStartDay;
 }

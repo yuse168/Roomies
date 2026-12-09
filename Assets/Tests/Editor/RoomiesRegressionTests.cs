@@ -162,6 +162,32 @@ public class RoomiesRegressionTests
     }
 
     [Test]
+    public void RejoinedPlayerKeepsTodayEarningBaseline()
+    {
+        var day = Spawn("DayManager");
+        SetValue(day, "currentDay", 2);
+        var go = NewObject("ReturningPlayer");
+        var no = go.AddComponent<NetworkObject>();
+        var earning = go.AddComponent(GameType("PlayerEarning"));
+        var display = go.AddComponent(GameType("PlayerNameDisplay"));
+        Wake(go); no.Spawn();
+        string name = (string)display.GetType().GetProperty("PlayerName").GetValue(display);
+        var saved = Activator.CreateInstance(GameType("SavedPlayerMoney"));
+        saved.GetType().GetField("name").SetValue(saved, name);
+        saved.GetType().GetField("earning").SetValue(saved, 150);
+        saved.GetType().GetField("dayStartEarning").SetValue(saved, 100);
+        saved.GetType().GetField("dayStartDay").SetValue(saved, 2);
+        var manager = NewObject("SaveManager").AddComponent(GameType("RunSaveManager"));
+        SetField(manager, "applied", true);
+        ((IList)Field(manager, "pendingPlayerMoney")).Add(saved);
+        Call(manager, "OnServerPlayerNamed", display);
+        object[] args = { 0 };
+        string result = (string)Call(day, "BuildResultData", args);
+        Assert.That(result, Does.Contain("|50"));
+        Assert.That(Call(earning, "GetEarning"), Is.EqualTo(150));
+    }
+
+    [Test]
     public void SaveUsesLastPlacedPositionWhileFurnitureIsHeld()
     {
         Spawn("SharedMoneyManager");

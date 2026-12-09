@@ -249,12 +249,19 @@ public class RunSaveManager : MonoBehaviour
 
             // 所持金は「稼いだ」に数えずに戻す。結果画面の数（稼いだ・使った）もそのまま戻す
             earning.ServerRestoreSaved(amount, saved.earned, saved.spent);
+            var day = DayManager.Instance;
+            if (day != null)
+                day.ServerSetDayStart(display.NetworkObjectId,
+                    saved.dayStartDay == day.CurrentDay ? saved.dayStartEarning : earning.GetEarning());
             if (TryCapturePlayer(display.NetworkObject, out var restored))
                 connectedPlayerMoney[display.OwnerClientId] = restored;
             Debug.Log($"[Save] {name} の所持金 ¥{amount} を戻しました");
             return;
         }
 
+        var currentDay = DayManager.Instance;
+        if (currentDay != null && !currentDay.ServerTryGetDayStart(display.NetworkObjectId, out _))
+            currentDay.ServerSetDayStart(display.NetworkObjectId, display.GetComponent<PlayerEarning>()?.GetEarning() ?? 0);
         if (TryCapturePlayer(display.NetworkObject, out var current))
             connectedPlayerMoney[display.OwnerClientId] = current;
     }
@@ -332,6 +339,12 @@ public class RunSaveManager : MonoBehaviour
         var earning = player.GetComponent<PlayerEarning>();
         if (display == null || earning == null || string.IsNullOrEmpty(display.PlayerName)) return false;
         saved = new SavedPlayerMoney { name = display.PlayerName, earning = earning.GetEarning(), earned = earning.RunEarned, spent = earning.RunSpent };
+        var day = DayManager.Instance;
+        if (day != null && day.ServerTryGetDayStart(player.NetworkObjectId, out int baseline))
+        {
+            saved.dayStartEarning = baseline;
+            saved.dayStartDay = day.CurrentDay;
+        }
         return true;
     }
 

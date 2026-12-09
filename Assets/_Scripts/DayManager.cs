@@ -536,6 +536,17 @@ public class DayManager : NetworkBehaviour
         }
     }
 
+    public bool ServerTryGetDayStart(ulong playerObjectId, out int amount)
+    {
+        amount = 0;
+        return IsServer && dayStartEarning.TryGetValue(playerObjectId, out amount);
+    }
+
+    public void ServerSetDayStart(ulong playerObjectId, int amount)
+    {
+        if (IsServer) dayStartEarning[playerObjectId] = amount;
+    }
+
     // 今日の収支ランキングを "名前|金額" 改行区切り（降順）で作る
     private string BuildResultData(out int playerCount)
     {
