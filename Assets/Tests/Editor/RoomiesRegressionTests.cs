@@ -77,6 +77,17 @@ public class RoomiesRegressionTests
         Assert.That(((IList)Field(manager, "pendingPlayerMoney")).Count, Is.EqualTo(1));
     }
 
+    [Test]
+    public void DisconnectingSleeperReleasesBed()
+    {
+        var bed = Spawn("Bed");
+        SetValue(bed, "sleeper", 123UL);
+        Call(bed, "OnClientDisconnected", 456UL);
+        Assert.That(Value<ulong>(bed, "sleeper"), Is.EqualTo(123UL));
+        Call(bed, "OnClientDisconnected", 123UL);
+        Assert.That(Value<ulong>(bed, "sleeper"), Is.EqualTo(ulong.MaxValue));
+    }
+
     // EditMode では、MonoBehaviour の Awake が動かない。ゲームも NGO の部品（NetworkTransform・NetworkRigidbody）も、Awake で中身を用意するので、
     // テストで作った物には、ここで Awake を呼ぶ（Play Mode で起きることを、同じ順でなぞる）。
     private static void Wake(GameObject go)

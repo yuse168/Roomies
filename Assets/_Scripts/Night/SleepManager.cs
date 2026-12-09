@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Collections;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -39,13 +40,29 @@ public class SleepManager : NetworkBehaviour
         Instance = this;
         sleeping.Clear();
         DayManager.OnNightArrived += OnNightArrived;
+        if (IsServer) NetworkManager.OnClientDisconnectCallback += OnClientDisconnected;
     }
 
     public override void OnNetworkDespawn()
     {
         DayManager.OnNightArrived -= OnNightArrived;
+        if (IsServer && NetworkManager != null) NetworkManager.OnClientDisconnectCallback -= OnClientDisconnected;
         if (Instance == this) Instance = null;
         sleeping.Clear();
+    }
+
+    private void OnClientDisconnected(ulong clientId)
+    {
+        sleeping.Remove(clientId);
+        StartCoroutine(RecheckAfterDisconnect());
+    }
+
+    private IEnumerator RecheckAfterDisconnect()
+    {
+        // 切断処理で接続一覧が更新されてから、残った人だけで判定する。
+        yield return null;
+        if (!IsSpawned || !IsServer) yield break;
+        morningAtTime = AllAsleep() ? Time.time + allAsleepDelay : -1f;
     }
 
     private void OnNightArrived()
