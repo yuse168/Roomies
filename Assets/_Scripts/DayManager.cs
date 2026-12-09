@@ -37,6 +37,10 @@ public class DayManager : NetworkBehaviour
     private DayTransitionUI transitionUI;
     private DayResultUI resultUI;
     private RentPaymentUI rentPaymentUI;
+    private bool gameOverResultReady;
+    private bool gameOverDisplayPending;
+    private int resultRent, resultDays, resultTopEarned, resultTopSpent;
+    private string resultTopEarner, resultTopSpender;
 
     [Header("家具のマルチ同期")]
     [Tooltip("NetworkObject + NetworkFurniture を付けた家具プレハブ。NetworkManagerのNetworkPrefabにも登録すること。")]
@@ -220,6 +224,7 @@ public class DayManager : NetworkBehaviour
         isGameOver.OnValueChanged += OnGameOverChanged;
         if (IsServer)
         {
+            if (NetworkManager.SceneManager != null) NetworkManager.SceneManager.OnSceneEvent += OnGameOverSceneEvent;
             remainingTime.Value = turnDuration;
             SnapshotDayStartEarnings();
         }
@@ -232,6 +237,8 @@ public class DayManager : NetworkBehaviour
     public override void OnNetworkDespawn()
     {
         StopAllCoroutines();
+        if (IsServer && NetworkManager != null && NetworkManager.SceneManager != null)
+            NetworkManager.SceneManager.OnSceneEvent -= OnGameOverSceneEvent;
         currentDay.OnValueChanged -= OnDayChanged;
         currentTime.OnValueChanged -= OnTimeChanged;
         isGameOver.OnValueChanged -= OnGameOverChanged;
@@ -258,6 +265,7 @@ public class DayManager : NetworkBehaviour
 
     private void Update()
     {
+        ShowPendingGameOver();
         if (!IsSpawned || isGameOver.Value) return;
 
         UpdateTimerUI();
@@ -699,6 +707,7 @@ public class DayManager : NetworkBehaviour
     {
         if (!IsServer) return;
 
+        gameOverResultReady = false;
         isGameOver.Value = true;
 
         // 2 人以上なら、ゲームオーバーの画面の前に貧乏神ずもう。終わったら BinbouSumoManager が ServerShowGameOver を呼ぶ
@@ -744,6 +753,7 @@ public class DayManager : NetworkBehaviour
         string topSpender = RunResult.PickTop(names, spent, out int topSpent);
         Debug.Log($"[Result] {CurrentDay}日 暮らした / 稼いだ {topEarner} ¥{topEarned} / 使った {topSpender} ¥{topSpent}");
 
+        RememberGameOver(rent, CurrentDay, topEarner, topEarned, topSpender, topSpent);
         ShowGameOverClientRpc(rent, CurrentDay, topEarner, topEarned, topSpender, topSpent);
     }
 
@@ -752,8 +762,37 @@ public class DayManager : NetworkBehaviour
                                        string topEarner, int topEarned,
                                        string topSpender, int topSpent)
     {
-        if (GameOverScreen.Instance != null)
-            GameOverScreen.Instance.Show(rent, daysLived, topEarner, topEarned, topSpender, topSpent);
+        RememberGameOver(rent, daysLived, topEarner, topEarned, topSpender, topSpent);
+        ShowPendingGameOver();
+    }
+
+    private void RememberGameOver(int rent, int days, string earner, int earned, string spender, int spent)
+    {
+        resultRent = rent; resultDays = days; resultTopEarner = earner; resultTopEarned = earned;
+        resultTopSpender = spender; resultTopSpent = spent;
+        gameOverResultReady = true;
+        gameOverDisplayPending = true;
+    }
+
+    private void ShowPendingGameOver()
+    {
+        if (!gameOverDisplayPending || GameOverScreen.Instance == null) return;
+        GameOverScreen.Instance.Show(resultRent, resultDays, resultTopEarner, resultTopEarned, resultTopSpender, resultTopSpent);
+        gameOverDisplayPending = false;
+    }
+
+    private void OnGameOverSceneEvent(SceneEvent sceneEvent)
+    {
+        if (!IsServer || !gameOverResultReady || sceneEvent.SceneEventType != SceneEventType.SynchronizeComplete) return;
+        ShowGameOverToClientRpc(resultRent, resultDays, resultTopEarner, resultTopEarned, resultTopSpender, resultTopSpent,
+            RpcTarget.Single(sceneEvent.ClientId, RpcTargetUse.Temp));
+    }
+
+    [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
+    private void ShowGameOverToClientRpc(int rent, int days, string earner, int earned, string spender, int spent, RpcParams rpcParams = default)
+    {
+        RememberGameOver(rent, days, earner, earned, spender, spent);
+        ShowPendingGameOver();
     }
 
     /// <summary>
@@ -846,6 +885,9 @@ public class DayManager : NetworkBehaviour
 
         StopAllCoroutines();
 
+        gameOverResultReady = false;
+        gameOverDisplayPending = false;
+
         isGameOver.Value = false;
         isTransitioning.Value = false;
         rentSurcharge.Value = 0;
@@ -866,6 +908,8 @@ public class DayManager : NetworkBehaviour
     [Rpc(SendTo.ClientsAndHost)]
     private void HideGameOverClientRpc()
     {
+        gameOverResultReady = false;
+        gameOverDisplayPending = false;
         if (GameOverScreen.Instance != null) GameOverScreen.Instance.Hide();
     }
 

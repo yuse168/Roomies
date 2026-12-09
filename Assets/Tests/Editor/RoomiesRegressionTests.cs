@@ -188,6 +188,30 @@ public class RoomiesRegressionTests
     }
 
     [Test]
+    public void GameOverResultWaitsForUiToBecomeAvailable()
+    {
+        var day = Spawn("DayManager");
+        Call(day, "RememberGameOver", 500, 3, "A", 100, "B", 50);
+        Call(day, "ShowPendingGameOver");
+        Assert.That(Field(day, "gameOverDisplayPending"), Is.EqualTo(true));
+        var screenGo = NewObject("GameOverScreen");
+        var screen = screenGo.AddComponent(GameType("GameOverScreen"));
+        Wake(screenGo);
+        try
+        {
+            var root = NewObject("GameOverRoot"); root.SetActive(false);
+            SetField(screen, "root", root);
+            Call(day, "ShowPendingGameOver");
+            Assert.That(root.activeSelf, Is.True);
+            Assert.That(Field(day, "gameOverDisplayPending"), Is.EqualTo(false));
+        }
+        finally
+        {
+            GameType("GameOverScreen").GetField("<Instance>k__BackingField", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, null);
+        }
+    }
+
+    [Test]
     public void SaveUsesLastPlacedPositionWhileFurnitureIsHeld()
     {
         Spawn("SharedMoneyManager");
