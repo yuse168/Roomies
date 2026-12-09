@@ -307,6 +307,19 @@ public class RoomiesRegressionTests
     }
 
     [Test]
+    public void CompletedCheckoutIsNotCancelledAfterBuyerIsCleared()
+    {
+        var type = GameType("StoreShop");
+        var phase = type.GetNestedType("Phase", BindingFlags.Public | BindingFlags.NonPublic);
+        var shouldCancel = type.GetMethod("ShouldCancelDisconnectedCheckout", BindingFlags.Static | BindingFlags.NonPublic);
+        var idle = Enum.Parse(phase, "Idle");
+        var bag = Enum.Parse(phase, "Bag");
+        Assert.That(shouldCancel.Invoke(null, new[] { idle, (object)false }), Is.EqualTo(false));
+        Assert.That(shouldCancel.Invoke(null, new[] { bag, (object)false }), Is.EqualTo(true));
+        Assert.That(shouldCancel.Invoke(null, new[] { bag, (object)true }), Is.EqualTo(false));
+    }
+
+    [Test]
     public void SaveUsesLastPlacedPositionWhileFurnitureIsHeld()
     {
         Spawn("SharedMoneyManager");

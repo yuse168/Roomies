@@ -439,12 +439,14 @@ public partial class StoreShop : CasinoGame
                 ServerHandOver(chest);
             }
             // お会計中の人がいなくなった
-            if (p != Phase.Idle && !ConnectedNow(buyer.Value)) ServerCancel(false);
+            if (ShouldCancelDisconnectedCheckout((Phase)phase.Value, ConnectedNow(buyer.Value))) ServerCancel(false);
             JobServerUpdate();
         }
         JobClientUpdate();
         UpdatePop();
     }
+
+    private static bool ShouldCancelDisconnectedCheckout(Phase current, bool connected) => current != Phase.Idle && !connected;
 
     private static bool ConnectedNow(ulong clientId)
     {
