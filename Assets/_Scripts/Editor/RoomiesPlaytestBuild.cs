@@ -9,7 +9,7 @@ public static class RoomiesPlaytestBuild
     [MenuItem("Roomies/Build/Windows Playtest")]
     public static void Build()
     {
-        const string output = "D:/Bonchan/Roomies_builds/playtest_20261209/Game/Roomies.exe";
+        const string output = "D:/Bonchan/Roomies_builds/playtest_20261209/Game_fixed/Roomies.exe";
         System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(output));
         string[] scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
         var options = new BuildPlayerOptions
