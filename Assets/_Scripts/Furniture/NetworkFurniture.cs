@@ -31,6 +31,7 @@ public class NetworkFurniture : NetworkBehaviour
 
     [SerializeField] private LayerMask placementSurfaceMask = 1 << 7;
     private Vector3 lastSafePosition;
+    private float lastSafeYaw;
     private bool built;
     private PlacedFurniture placed;
     private Collider[] furnitureColliders;
@@ -39,6 +40,8 @@ public class NetworkFurniture : NetworkBehaviour
     public bool IsHeld => isHeld.Value;
     public int CatalogIndex => catalogIndex.Value;
     public bool EffectActive => effectActive.Value;
+    public Vector3 SavePosition => isHeld.Value ? lastSafePosition : transform.position;
+    public float SaveYaw => isHeld.Value ? lastSafeYaw : transform.eulerAngles.y;
     public string DisplayName
     {
         get
@@ -64,7 +67,7 @@ public class NetworkFurniture : NetworkBehaviour
 
     public override void OnNetworkSpawn()
     {
-        if (IsServer) lastSafePosition = transform.position;
+        if (IsServer) { lastSafePosition = transform.position; lastSafeYaw = transform.eulerAngles.y; }
         catalogIndex.OnValueChanged += OnIndexChanged;
         effectActive.OnValueChanged += OnActiveChanged;
         isHeld.OnValueChanged += OnHeldChanged;
@@ -114,6 +117,7 @@ public class NetworkFurniture : NetworkBehaviour
         }
 
         lastSafePosition = transform.position;
+        lastSafeYaw = transform.eulerAngles.y;
         holderClientId.Value = rpcParams.Receive.SenderClientId;
         holderPlayerObjectId.Value = playerObjectId;
         isHeld.Value = true;

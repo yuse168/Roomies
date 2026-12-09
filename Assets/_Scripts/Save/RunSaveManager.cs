@@ -290,8 +290,8 @@ public class RunSaveManager : MonoBehaviour
             data.furniture.Add(new SavedFurniture
             {
                 catalogIndex = furniture.CatalogIndex,
-                position = furniture.transform.position,
-                yaw = furniture.transform.eulerAngles.y,
+                position = furniture.SavePosition,
+                yaw = furniture.SaveYaw,
                 effectActive = furniture.EffectActive,
             });
         }

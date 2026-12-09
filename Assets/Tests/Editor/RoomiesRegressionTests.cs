@@ -134,6 +134,30 @@ public class RoomiesRegressionTests
         Assert.That(rotated, Is.Not.EqualTo(moved));
     }
 
+    [Test]
+    public void SaveUsesLastPlacedPositionWhileFurnitureIsHeld()
+    {
+        Spawn("SharedMoneyManager");
+        var day = Spawn("DayManager");
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Prefabs/NetworkFurniture.prefab");
+        network.AddNetworkPrefab(prefab);
+        var furniture = Object.Instantiate(prefab); objects.Add(furniture);
+        foreach (var nt in furniture.GetComponentsInChildren<Unity.Netcode.Components.NetworkTransform>(true)) nt.Interpolate = false;
+        Wake(furniture); furniture.GetComponent<NetworkObject>().Spawn();
+        var component = furniture.GetComponent(GameType("NetworkFurniture"));
+        Call(component, "ServerSetIndex", 0);
+        SetField(component, "lastSafePosition", new Vector3(2, 0, 3));
+        SetField(component, "lastSafeYaw", 45f);
+        SetValue(component, "isHeld", true);
+        furniture.transform.position = new Vector3(8, 3, 9);
+        furniture.transform.rotation = Quaternion.Euler(0, 90, 0);
+        var manager = NewObject("SaveManager").AddComponent(GameType("RunSaveManager"));
+        var data = Call(manager, "Capture", day);
+        var saved = ((IList)data.GetType().GetField("furniture").GetValue(data))[0];
+        Assert.That(saved.GetType().GetField("position").GetValue(saved), Is.EqualTo(new Vector3(2, 0, 3)));
+        Assert.That(saved.GetType().GetField("yaw").GetValue(saved), Is.EqualTo(45f));
+    }
+
     // EditMode では、MonoBehaviour の Awake が動かない。ゲームも NGO の部品（NetworkTransform・NetworkRigidbody）も、Awake で中身を用意するので、
     // テストで作った物には、ここで Awake を呼ぶ（Play Mode で起きることを、同じ順でなぞる）。
     private static void Wake(GameObject go)
