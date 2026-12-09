@@ -319,7 +319,7 @@ public class NetworkFurniture : NetworkBehaviour
             origin,
             Vector3.down,
             8f,
-            placementSurfaceMask,
+            placementSurfaceMask | (1 << 0),
             QueryTriggerInteraction.Ignore);
         System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
 
@@ -330,6 +330,13 @@ public class NetworkFurniture : NetworkBehaviour
             if (playerObject != null &&
                 hit.collider.transform.IsChildOf(playerObject.transform))
                 continue;
+            // Default レイヤーは購入家具だけを受け入れる。プレイヤーや小物を床と誤認しない。
+            if ((placementSurfaceMask.value & (1 << hit.collider.gameObject.layer)) == 0)
+            {
+                var supportingFurniture = hit.collider.GetComponentInParent<NetworkFurniture>();
+                if (supportingFurniture == null || supportingFurniture == this || supportingFurniture.IsHeld)
+                    continue;
+            }
             if (Vector3.Dot(hit.normal, Vector3.up) < 0.45f) continue;
 
             lastSafePosition = new Vector3(
