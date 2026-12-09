@@ -118,6 +118,8 @@ public class NightEventManager : MonoBehaviour
 
         DayManager.OnNightArrived += OnNight;
         DayManager.OnMorningArrived += OnMorning;
+        if (HouseBreaker.Instance != null && HouseBreaker.Instance.IsSpawned)
+            SyncBlackout(HouseBreaker.Instance.IsTripped);
     }
 
     private void OnGameUIReady(GameUIRefs ui)
@@ -558,6 +560,12 @@ public class NightEventManager : MonoBehaviour
     }
 
     // ---- 停電（ローカル演出） ----
+
+    public void SyncBlackout(bool active)
+    {
+        if (active) ApplyBlackout();
+        else RestoreBlackout();
+    }
 
     private void ApplyBlackout()
     {

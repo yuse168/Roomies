@@ -34,6 +34,7 @@ public class HouseBreaker : HomeAppliance
     {
         tripped.OnValueChanged += OnTrippedChanged;
         ApplyLever(tripped.Value, instant: true);
+        NightEventManager.Instance?.SyncBlackout(tripped.Value);
     }
 
     public override void OnNetworkDespawn()
@@ -84,7 +85,11 @@ public class HouseBreaker : HomeAppliance
         tripped.Value = false;
     }
 
-    private void OnTrippedChanged(bool oldValue, bool newValue) => ApplyLever(newValue, instant: false);
+    private void OnTrippedChanged(bool oldValue, bool newValue)
+    {
+        ApplyLever(newValue, instant: false);
+        NightEventManager.Instance?.SyncBlackout(newValue);
+    }
 
     private void ApplyLever(bool isTripped, bool instant)
     {

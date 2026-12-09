@@ -187,6 +187,27 @@ public class RoomiesRegressionTests
         Assert.That(go.transform.position, Is.EqualTo(new Vector3(2, 0, 3)));
     }
 
+    [Test]
+    public void BreakerStateAppliesAndRestoresBlackout()
+    {
+        var managerGo = NewObject("NightEventManager");
+        var manager = managerGo.AddComponent(GameType("NightEventManager"));
+        Wake(managerGo);
+        try
+        {
+            var breaker = Spawn("HouseBreaker");
+            Call(breaker, "OnTrippedChanged", false, true);
+            Assert.That(Field(manager, "blackoutActive"), Is.EqualTo(true));
+            Call(breaker, "OnTrippedChanged", true, false);
+            Assert.That(Field(manager, "blackoutActive"), Is.EqualTo(false));
+        }
+        finally
+        {
+            Call(manager, "SyncBlackout", false);
+            GameType("NightEventManager").GetField("<Instance>k__BackingField", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, null);
+        }
+    }
+
     // EditMode では、MonoBehaviour の Awake が動かない。ゲームも NGO の部品（NetworkTransform・NetworkRigidbody）も、Awake で中身を用意するので、
     // テストで作った物には、ここで Awake を呼ぶ（Play Mode で起きることを、同じ順でなぞる）。
     private static void Wake(GameObject go)
