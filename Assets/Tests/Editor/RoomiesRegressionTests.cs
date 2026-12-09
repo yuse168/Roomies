@@ -335,6 +335,18 @@ public class RoomiesRegressionTests
     }
 
     [Test]
+    public void SteamNameTruncationDoesNotSplitEmoji()
+    {
+        var truncate = GameType("PlayerNameDisplay").GetMethod("TruncateForFixedString", BindingFlags.Static | BindingFlags.NonPublic);
+        string fits = new string('あ', 8) + "😀x";
+        Assert.That(truncate.Invoke(null, new object[] { fits }), Is.EqualTo(fits));
+        string tooLong = new string('あ', 9) + "😀";
+        string result = (string)truncate.Invoke(null, new object[] { tooLong });
+        Assert.That(result, Is.EqualTo(new string('あ', 9)));
+        Assert.That(System.Text.Encoding.UTF8.GetByteCount(result), Is.LessThanOrEqualTo(29));
+    }
+
+    [Test]
     public void SaveUsesLastPlacedPositionWhileFurnitureIsHeld()
     {
         Spawn("SharedMoneyManager");

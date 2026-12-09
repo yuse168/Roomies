@@ -114,11 +114,13 @@ public class PlayerNameDisplay : NetworkBehaviour
         const int maxBytes = 29;
         var sb = new System.Text.StringBuilder();
         int bytes = 0;
-        foreach (char c in s)
+        var elements = System.Globalization.StringInfo.GetTextElementEnumerator(s);
+        while (elements.MoveNext())
         {
-            int b = System.Text.Encoding.UTF8.GetByteCount(c.ToString());
+            string element = elements.GetTextElement();
+            int b = System.Text.Encoding.UTF8.GetByteCount(element);
             if (bytes + b > maxBytes) break;
-            sb.Append(c);
+            sb.Append(element);
             bytes += b;
         }
         return sb.ToString();
