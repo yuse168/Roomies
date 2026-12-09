@@ -52,7 +52,7 @@ internal static class RoomiesComicArt
         Halftone = Make("comic_halftone.png", 64, 0, false, HalftonePixel, repeat: true);
         Frame = Make("comic_frame.png", 64, 14, true, FramePixel);
         Balloon = Make("comic_balloon.png", 128, 54, true, BalloonPixel);
-        Tail = Make("comic_tail.png", 64, 0, true, TailPixel);
+        Tail = Make("comic_tail.png", 64, 0, true, TailPixel, version: TailVersion);
         Bubble = Make("comic_bubble.png", 64, 0, true, BubblePixel);
         Caption = Make("comic_caption.png", 64, 14, true, CaptionPixel);
         Shade = Make("comic_shade.png", 64, 0, false, ShadePixel);
@@ -117,10 +117,16 @@ internal static class RoomiesComicArt
     // ================================================================ 絵を作る
     delegate Color Pixel(float x, float y, int size);
 
-    static Sprite Make(string file, int size, int border, bool alpha, Pixel pixel, bool repeat = false)
+    /// <summary>
+    /// version を付けた絵は、取り込みの userData に書いた版と違えば描き直す（同じファイルに書くので GUID と参照はそのまま）。
+    /// 版の無い絵は、ファイルが無いときだけ描く（前のまま）。
+    /// </summary>
+    static Sprite Make(string file, int size, int border, bool alpha, Pixel pixel, bool repeat = false, string version = null)
     {
         string path = $"{Dir}/{file}";
-        if (!File.Exists(path))
+        var current = AssetImporter.GetAtPath(path);
+        bool stale = version != null && (current == null || current.userData != version);
+        if (!File.Exists(path) || stale)
         {
             var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
             var px = new Color[size * size];
@@ -131,7 +137,13 @@ internal static class RoomiesComicArt
             tex.Apply();
             File.WriteAllBytes(path, tex.EncodeToPNG());
             Object.DestroyImmediate(tex);
-            AssetDatabase.ImportAsset(path);
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+            if (version != null)
+            {
+                var vi = AssetImporter.GetAtPath(path);
+                vi.userData = version;
+                vi.SaveAndReimport();
+            }
         }
         var imp = (TextureImporter)AssetImporter.GetAtPath(path);
         if (imp != null && (imp.textureType != TextureImporterType.Sprite || (int)imp.spriteBorder.x != border))
@@ -200,6 +212,9 @@ internal static class RoomiesComicArt
         return Fill(d, 4f, Color.white, Color.black);
     }
 
+    // しっぽの絵の版（変えたら描き直す）。tail2：12/9 ゆせさん「枠と▽の間に線」→ 吹き出しの上に重ね、上の白い所で枠の下のふちを隠す
+    const string TailVersion = "tail2";
+
     static Color TailPixel(float x, float y, int s)
     {
         // 上の辺が広く、下の先がとがった三角（上の辺はふち無しで吹き出しにつながる）
@@ -209,7 +224,10 @@ internal static class RoomiesComicArt
         float d = Mathf.Abs(x - cx) - halfW;
         if (y < 2f) d = Mathf.Max(d, 2f - y);
         Color c = Fill(d, 4f, Color.white, Color.black);
-        if (y > s - 6f && c.a > 0f) c = new Color(1, 1, 1, c.a);    // つなぎ目は白
+        // つなぎ目は白。しっぽ（42×48、下へ 34 はみ出す）は吹き出しの上に重ねるので、吹き出しの枠の下のふち
+        // （吹き出しの下から 1.5〜5.0。Balloon の線 2〜6.5px ÷ 1.3）より上を白で塗り、ふちの線を切る。
+        // 64px の絵で 52px より上 = 吹き出しの下から 5.0 より上。左右の線はそこで枠の線につながる
+        if (y > s - 12f && c.a > 0f) c = new Color(1, 1, 1, c.a);
         return c;
     }
 

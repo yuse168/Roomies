@@ -119,6 +119,57 @@ internal static class RoomiesInteriorMapping
         { "Town facades", ("office", "office", "shop") },
     });
 
+    // 警察署の正面の窓の範囲（Town jail の中の座標。RoomiesTownRebuild.JailStation の正面の窓 x 3.9〜11.8・y 1.15〜2.45、
+    // ガラスの板は正面の壁の内側の面 z 13.5 から 3〜5cm 外）。枠・格子は別の素材なので、ここではガラスの板の三角形だけが入る
+    static readonly Bounds PoliceFrontGlass = new Bounds(new Vector3(7.85f, 1.8f, 13.46f), new Vector3(8.2f, 1.4f, .12f));
+
+    /// <summary>
+    /// 警察署の正面の窓のガラス（部屋の絵の板）を、まとめたメッシュから外す（12/9 ゆせさん「正面からの格子は警察署の外から覗きたいからテクスチャいらない」）。
+    /// 格子の窓の奥は面会の廊下、入口の横の細い窓の奥は待合室（どちらも本物の室内）。横と裏の窓、ほかの建物の窓は変えない。
+    /// メッシュのアセットをその場で書き換える（町のプレハブとシーンの参照は変わらない）。何度押しても同じ結果。
+    /// 表（JailStation の正面の窓）も glass 無しにしたので、Rebuild/1 Jail で作り直したときも同じになる。
+    /// </summary>
+    [MenuItem("Roomies/Art/Interior/4 Police Front Windows See-Through")]
+    internal static void PoliceFrontSeeThrough()
+    {
+        var root = PrefabUtility.LoadPrefabContents(NeighborhoodPrefab);
+        try
+        {
+            var jail = root.transform.Find("Town jail");
+            var combined = jail != null ? jail.Find("Combined") : null;
+            if (combined == null) { Debug.LogWarning("[Interior] Town jail/Combined が無い"); return; }
+            int total = 0;
+            var done = new HashSet<Mesh>();
+            foreach (var mf in combined.GetComponentsInChildren<MeshFilter>(true))
+            {
+                var r = mf.GetComponent<MeshRenderer>();
+                var mesh = mf.sharedMesh;
+                if (r == null || mesh == null || r.sharedMaterial == null || !r.sharedMaterial.name.StartsWith("M_Interior_police")) continue;
+                if (!done.Add(mesh)) continue;
+                var m = jail.worldToLocalMatrix * mf.transform.localToWorldMatrix;
+                var local = mesh.vertices.Select(p => m.MultiplyPoint3x4(p)).ToArray();
+                int removed = 0;
+                for (int sub = 0; sub < mesh.subMeshCount; sub++)
+                {
+                    var tris = mesh.GetTriangles(sub);
+                    var keep = new List<int>(tris.Length);
+                    for (int i = 0; i + 2 < tris.Length; i += 3)
+                    {
+                        if (PoliceFrontGlass.Contains(local[tris[i]]) && PoliceFrontGlass.Contains(local[tris[i + 1]]) && PoliceFrontGlass.Contains(local[tris[i + 2]])) { removed++; continue; }
+                        keep.Add(tris[i]); keep.Add(tris[i + 1]); keep.Add(tris[i + 2]);
+                    }
+                    if (keep.Count != tris.Length) mesh.SetTriangles(keep, sub, false);
+                }
+                if (removed > 0) { mesh.RecalculateBounds(); EditorUtility.SetDirty(mesh); }
+                total += removed;
+                Debug.Log($"[Interior] {mf.name} ({r.sharedMaterial.name}): mesh {AssetDatabase.GetAssetPath(mesh)} から正面の窓の三角形 {removed} を外した");
+            }
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[Interior] 警察署の正面の窓：{total} 三角形を外した（0 ならもう外してある）");
+        }
+        finally { PrefabUtility.UnloadPrefabContents(root); }
+    }
+
     /// <summary>
     /// 町のプレハブの、まとめたメッシュ（グループ/Combined）の窓の素材を部屋の素材に替える。
     /// 窓は town_home_window_lit・town_home_window_dark・town_shop_interior_lit の物。何度実行しても同じ結果。

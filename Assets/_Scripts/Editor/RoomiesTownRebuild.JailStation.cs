@@ -35,8 +35,10 @@ internal static partial class RoomiesTownRebuild
         var front = new Facade { name = "Station front", wall = "police_brick", frame = "frame_h_navy", origin = new Vector3(PX1, 0, iz0), yaw = 180, width = PX1 - PX0, height = PTop, thick = PT, band = true, collider = false };
         float L(float worldX) => PX1 - worldX;   // 正面の外壁の左端（東）からの位置
         front.openings.Add(new Opening(L(PDoorX1), L(PDoorX0), 0, PDoorH, Kind.Doorway));   // 扉の板は開く PoliceDoor（PoliceDoorBuilder）
-        foreach (var (x0, x1) in new[] { (5.6f, 7.0f), (8.0f, 9.4f), (10.4f, 11.8f) }) front.openings.Add(new Opening(L(x1), L(x0), 1.15f, 2.45f, Kind.Window, "interior_police_reception"));
-        front.openings.Add(new Opening(L(4.4f), L(3.9f), 1.15f, 2.45f, Kind.Window, "interior_police_reception"));
+        // 正面の窓はガラス無し（12/9 ゆせさん「正面からの格子は警察署の外から覗きたいからテクスチャいらない」）。
+        // 格子の窓の奥は面会の廊下、入口の横の細い窓の奥は待合室で、どちらも本物の室内。横と裏の窓は部屋の絵（interior mapping）のまま
+        foreach (var (x0, x1) in new[] { (5.6f, 7.0f), (8.0f, 9.4f), (10.4f, 11.8f) }) front.openings.Add(new Opening(L(x1), L(x0), 1.15f, 2.45f, Kind.Window, null));
+        front.openings.Add(new Opening(L(4.4f), L(3.9f), 1.15f, 2.45f, Kind.Window, null));
         Build(g, front);
         var left = new Facade { name = "Station west", wall = "police_brick", frame = "frame_h_navy", origin = new Vector3(ix0, 0, PZ0), yaw = -90, width = PZ1 - PZ0, height = PTop, thick = PT, band = true, collider = false };
         left.openings.Add(new Opening(3.0f, 4.2f, 1.15f, 2.45f, Kind.Window, "interior_police_reception"));

@@ -47,6 +47,44 @@ internal static class RoomiesTutorialBuilder
 
     static TMP_FontAsset font;
 
+    // ================================================================ メーター（進み具合の棒）の端
+    // 棒は丸い絵（pc_circle。64px・9 スライスのふち 31px）を横に伸ばしている。高さ 8 にふち 31 のままだと、Unity は縦だけふちを
+    // 縮めるので、端の丸が横長のだ円になって左右がとがって見えた（12/9 ゆせさん）。絵の 1px を小さく数え（pixelsPerUnitMultiplier）、
+    // ふちを高さの半分にすると、端はきれいな半円のまま横に伸びる。
+    const float MeterHeight = 8f;
+
+    static void RoundMeterEnds(Image img, float height = MeterHeight)
+    {
+        img.type = Image.Type.Sliced;
+        float border = img.sprite != null ? Mathf.Max(img.sprite.border.x, img.sprite.border.z) : 0f;
+        img.pixelsPerUnitMultiplier = border > 0f && height > 0f ? border / (height / 2f) : 1f;
+    }
+
+    /// <summary>
+    /// 開いている GameRoomUI の説明のカードのメーター（Card/Progress と Fill）だけを直す。カードの作り直しはしない。
+    /// 押したあと、GameRoomUI を保存する（自動では保存しない）。何度押しても同じ結果。
+    /// </summary>
+    [MenuItem("Roomies/Tutorial/Fix Meter Ends In Open UI Scene")]
+    internal static void FixMeterEnds()
+    {
+        Scene scene = SceneManager.GetSceneByName("GameRoomUI");
+        if (!scene.IsValid() || !scene.isLoaded) { Debug.LogWarning("[Tutorial] GameRoomUI を開いて実行する"); return; }
+        var guide = scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<TutorialGuide>(true)).FirstOrDefault();
+        var track = guide != null ? guide.transform.Find("Card/Progress") : null;
+        if (track == null) { Debug.LogWarning("[Tutorial] Card/Progress が無い（Build Tutorial UI を実行する）"); return; }
+        int n = 0;
+        foreach (var img in new[] { track.GetComponent<Image>(), track.Find("Fill")?.GetComponent<Image>() })
+        {
+            if (img == null) continue;
+            Undo.RecordObject(img, "Fix meter ends");
+            RoundMeterEnds(img, ((RectTransform)track).rect.height);
+            EditorUtility.SetDirty(img);
+            n++;
+        }
+        EditorSceneManager.MarkSceneDirty(scene);
+        Debug.Log($"[Tutorial] meter ends fixed ({n} images, pixelsPerUnitMultiplier {track.GetComponent<Image>()?.pixelsPerUnitMultiplier:0.##}). GameRoomUI を保存する");
+    }
+
     [MenuItem("Roomies/Tutorial/Build Tutorial UI")]
     internal static void Build()
     {
@@ -108,11 +146,12 @@ internal static class RoomiesTutorialBuilder
         Place(body.rectTransform, new Vector2(0, 1), new Vector2(24, -92), new Vector2(472, 84));
         body.enableAutoSizing = true; body.fontSizeMin = 15; body.fontSizeMax = 21;
 
-        var track = R.Rect(cardRect, "Progress", new Vector2(0, 0), new Vector2(24, 22), new Vector2(300, 8), new Vector2(0, 0));
-        Panel(track, new Color(Ink.r, Ink.g, Ink.b, .12f), pill);
+        var track = R.Rect(cardRect, "Progress", new Vector2(0, 0), new Vector2(24, 22), new Vector2(300, MeterHeight), new Vector2(0, 0));
+        var trackImg = Panel(track, new Color(Ink.r, Ink.g, Ink.b, .12f), pill);
         var fill = R.Stretch(track, "Fill");
         fill.anchorMax = new Vector2(0, 1);
         var fillImg = Panel(fill, Pink, pill);
+        RoundMeterEnds(trackImg); RoundMeterEnds(fillImg);
         var close = Text(cardRect, "Close", "H で説明をとじる", 16, new Color(Ink.r, Ink.g, Ink.b, .5f), TextAlignmentOptions.Right);
         Place(close.rectTransform, new Vector2(1, 0), new Vector2(-24, 14), new Vector2(200, 24), new Vector2(1, 0));
 

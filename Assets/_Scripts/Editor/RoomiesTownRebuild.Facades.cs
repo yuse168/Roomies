@@ -168,7 +168,8 @@ internal static partial class RoomiesTownRebuild
         {
             case Kind.Shop:
             case Kind.Window:
-                Box(t, "Window glazing", x0 + fw, x1 - fw, y0 + fw, y1 - fw, .03f, .05f, Mat(o.glass));
+                // glass が null の窓はガラスを置かない（外から本物の室内が見える。警察署の正面。12/9）
+                if (o.glass != null) Box(t, "Window glazing", x0 + fw, x1 - fw, y0 + fw, y1 - fw, .03f, .05f, Mat(o.glass));
                 if (x1 - x0 > 1.4f) Box(t, "Window mullion", (x0 + x1) / 2 - .03f, (x0 + x1) / 2 + .03f, y0 + fw, y1 - fw, .04f, .1f, frame);
                 if (o.kind == Kind.Shop) Box(t, "Window transom", x0 + fw, x1 - fw, y1 - .48f, y1 - .42f, .04f, .1f, frame);
                 Box(t, "Window sill", x0 - .06f, x1 + .06f, y0 - .07f, y0 + .01f, 0, T + .07f, sill);

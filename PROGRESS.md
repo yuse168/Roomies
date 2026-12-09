@@ -1,3 +1,15 @@
+## 2026/12/09 17時｜漫画の吹き出し・遊び方のメーター・警察署の正面の窓（ゆせさん 16:52）
+
+- エディタが開いているので batchmode は使わず、コードだけ直した。シーン・プレハブ・メッシュは、ゆせさんがメニューを押して直す（下）
+- 吹き出し（`RoomiesIntroComicBuilder`・`RoomiesComicArt`）：しっぽを枠の上に重ね、しっぽの上の白い所で枠の下のふちを隠した（絵は版 tail2 で描き直す。GUID はそのまま）。
+  同じ行の吹き出しの高さをそろえた（前は 1 つおきに 26 下げていた）。話す人の色の丸を枠の線の上から内側へ。→ `Roomies/Story/Build Intro Comic`
+- メーター（`RoomiesTutorialBuilder`）：丸い絵（ふち 31px）を高さ 8 に伸ばしていたので端が横長のだ円になっていた。pixelsPerUnitMultiplier でふちを高さの半分に。
+  → `Roomies/Tutorial/Fix Meter Ends In Open UI Scene`（メーターだけ直す。押したあと GameRoomUI を保存）。Build Tutorial UI も同じ値で作る
+- 警察署の正面の窓：表（`JailStation`）を glass 無しに（`Facades` は glass が null ならガラスを置かない）。すでにまとめたメッシュからは
+  `Roomies/Art/Interior/4 Police Front Windows See-Through` で正面の窓の板だけ外す（town_jail.asset を外で読んで、範囲に入るのは正面の 4 枚 48 三角形だけと確かめた）。横・裏・ほかの建物は変えない
+- 確認：dotnet で Editor のコンパイルエラー 0。吹き出しとメーターは Unity の 9 スライスをまねた絵で前後を確かめた（`Roomies_save_reports/fix_20261209_ui/`）
+- 未確認：エディタでの実際の見た目（メニュー未実行）、警察署の外から格子の奥の室内が見えるか、Play Mode
+
 ## 2026/12/09｜日本語の文字崩れを修正
 
 - 原因：MainMenuSteam のタイトル・帯は MPLUSU-Black（静的8192、ClearDynamicDataOnBuild=0、Source=null、MultiAtlas=0、fallback空）だが、m_fontMaterial は LiberationSans の1024アトラスを参照。TMP の SetOutlineThickness が古い個別材質を再利用する。

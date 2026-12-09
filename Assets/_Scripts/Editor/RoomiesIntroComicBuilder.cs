@@ -306,7 +306,8 @@ internal static class RoomiesIntroComicBuilder
                     // 横に並べる（話す順に左から）。ナレーションの下から。前の吹き出しと重なるなら、その下へずらす（細いコマでは縦に並ぶ）
                     float slot = (balloonIndex + .5f) / Mathf.Max(1, balloons);
                     float x = Mathf.Lerp(b.sizeDelta.x * .5f + 20, r.width - b.sizeDelta.x * .5f - 20, balloons == 1 ? .55f : slot);
-                    float y = captionTop - 14 - (balloonIndex % 2) * 26;
+                    // 同じ行の吹き出しは上をそろえる（12/9 ゆせさん「吹き出しがずれてる」：前は 1 つおきに 26 下げていた）
+                    float y = captionTop - 14;
                     var box = new Rect(x - b.sizeDelta.x * .5f, y - b.sizeDelta.y, b.sizeDelta.x, b.sizeDelta.y + 40);   // 下のしっぽの分も
                     for (int guard = 0; guard < 8; guard++)
                     {
@@ -389,7 +390,13 @@ internal static class RoomiesIntroComicBuilder
         Vector2 pref = Measure(text, size, maxWidth - 70, true);
         box.sizeDelta = new Vector2(Mathf.Max(120, pref.x + 70), pref.y + 50);
 
+        var body = Stretch(box, "Body");
+        var img = body.gameObject.AddComponent<Image>();
+        img.sprite = RoomiesComicArt.Balloon; img.type = Image.Type.Sliced; img.pixelsPerUnitMultiplier = think ? 1f : 1.3f;
+        img.color = Color.white; img.raycastTarget = false;
         // しっぽ（下へ）。考えているときは小さな丸 2 つ
+        // しっぽは吹き出しの上に重ねる（12/9 ゆせさん「枠と▽の間に線」：前は下に置いたので、枠の下のふちがしっぽの口を横切っていた）。
+        // しっぽの上の白い所（RoomiesComicArt.TailPixel）が枠の下のふちを隠して、枠としっぽが一続きの線になる
         if (think)
         {
             for (int i = 0; i < 2; i++)
@@ -403,14 +410,10 @@ internal static class RoomiesIntroComicBuilder
             var tail = Rect(box, "Tail", new Vector2(.4f, 0), new Vector2(0, -34), new Vector2(42, 48), new Vector2(.5f, 0));
             var ti = tail.gameObject.AddComponent<Image>(); ti.sprite = RoomiesComicArt.Tail; ti.raycastTarget = false;
         }
-        var body = Stretch(box, "Body");
-        var img = body.gameObject.AddComponent<Image>();
-        img.sprite = RoomiesComicArt.Balloon; img.type = Image.Type.Sliced; img.pixelsPerUnitMultiplier = think ? 1f : 1.3f;
-        img.color = Color.white; img.raycastTarget = false;
-        // 話す人の色のしるし（左上の小さな丸。誰のせりふか分かるように）
+        // 話す人の色のしるし（左上の小さな丸。誰のせりふか分かるように）。枠の角の丸みの内側に入れる（前は枠の線の上に乗っていた）
         if (speaker.Length > 0)
         {
-            var dot = Rect(box, "Speaker", new Vector2(0, 1), new Vector2(18, -18), new Vector2(18, 18));
+            var dot = Rect(box, "Speaker", new Vector2(0, 1), think ? new Vector2(30, -30) : new Vector2(24, -24), new Vector2(18, 18));
             var di = dot.gameObject.AddComponent<Image>(); di.sprite = RoomiesComicArt.Bubble; di.color = RoomiesComicArt.Speaker(speaker); di.raycastTarget = false;
         }
         var t = Text(box, "Text", text, size, RoomiesComicArt.Ink, TextAlignmentOptions.Center);
