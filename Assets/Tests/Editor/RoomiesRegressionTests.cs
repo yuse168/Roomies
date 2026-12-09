@@ -229,6 +229,16 @@ public class RoomiesRegressionTests
     }
 
     [Test]
+    public void ClosingPauseKeepsCursorForOpenComic()
+    {
+        var comic = GameType("IntroComicUI").GetProperty("IsOpen");
+        var wantsCursor = GameType("EscMenuUI").GetMethod("WantsCursor", BindingFlags.Static | BindingFlags.NonPublic);
+        comic.SetValue(null, true);
+        try { Assert.That(wantsCursor.Invoke(null, new object[] { false }), Is.EqualTo(true)); }
+        finally { comic.SetValue(null, false); }
+    }
+
+    [Test]
     public void SaveUsesLastPlacedPositionWhileFurnitureIsHeld()
     {
         Spawn("SharedMoneyManager");

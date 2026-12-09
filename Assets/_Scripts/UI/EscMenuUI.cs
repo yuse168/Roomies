@@ -734,8 +734,9 @@ public sealed class EscMenuUI : MonoBehaviour
         overlayGroup.alpha = open ? 1f : 0f;
         overlayGroup.interactable = open;
         overlayGroup.blocksRaycasts = open;
-        Cursor.lockState = open ? CursorLockMode.None : CursorLockMode.Locked;
-        Cursor.visible = open;
+        bool showCursor = WantsCursor(open);
+        Cursor.lockState = showCursor ? CursorLockMode.None : CursorLockMode.Locked;
+        Cursor.visible = showCursor;
 
         if (!open)
         {
@@ -755,6 +756,9 @@ public sealed class EscMenuUI : MonoBehaviour
         else
             animationCoroutine = StartCoroutine(AnimateOpen());
     }
+
+    private static bool WantsCursor(bool menuOpen) =>
+        menuOpen || IntroComicUI.IsOpen || RoomComputerUI.IsOpen || CasinoKeyMenu.IsOpen || CharacterCloset.IsOpen;
 
     void CapturePauseBackdrop()
     {
