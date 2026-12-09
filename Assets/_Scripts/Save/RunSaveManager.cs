@@ -123,6 +123,7 @@ public class RunSaveManager : MonoBehaviour
         $"/{data.casinoKeysBought}/{data.casinoKeysUsed}/{data.mansionJobUsedDay}" +
         $"/{data.fridgeStocked}/{data.fridgeBroken}/{data.fridgePenaltyPending}" +
         $"/{string.Join(",", data.stockHoldings)}" +
+        $"/{string.Join(",", data.stockPrices)}" +
         $"/{JsonUtility.ToJson(new PlayerSaveSignature { players = data.players })}" +
         $"/{JsonUtility.ToJson(new FurnitureSaveSignature { furniture = data.furniture })}";
 

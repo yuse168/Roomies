@@ -135,6 +135,18 @@ public class RoomiesRegressionTests
     }
 
     [Test]
+    public void StockPriceChangeTriggersSaveSignature()
+    {
+        var data = Activator.CreateInstance(GameType("RoomiesSaveData"));
+        var prices = data.GetType().GetField("stockPrices");
+        prices.SetValue(data, new[] { 100 });
+        var signature = GameType("RunSaveManager").GetMethod("BuildSignature", BindingFlags.Static | BindingFlags.NonPublic);
+        string initial = (string)signature.Invoke(null, new[] { data });
+        prices.SetValue(data, new[] { 101 });
+        Assert.That(signature.Invoke(null, new[] { data }), Is.Not.EqualTo(initial));
+    }
+
+    [Test]
     public void SaveUsesLastPlacedPositionWhileFurnitureIsHeld()
     {
         Spawn("SharedMoneyManager");
