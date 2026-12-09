@@ -147,6 +147,21 @@ public class RoomiesRegressionTests
     }
 
     [Test]
+    public void MansionSaveUsesPreviousDayUntilJobFinishes()
+    {
+        var go = NewObject("MansionJob");
+        go.AddComponent<NetworkObject>();
+        var job = go.AddComponent(GameType("MansionJob"));
+        SetField(job, "previousUsedDay", 3);
+        SetValue(job, "usedDay", 6);
+        SetValue(job, "phase", (byte)2);
+        var property = job.GetType().GetProperty("UsedDayForSave");
+        Assert.That(property.GetValue(job), Is.EqualTo(3));
+        SetValue(job, "phase", (byte)3);
+        Assert.That(property.GetValue(job), Is.EqualTo(6));
+    }
+
+    [Test]
     public void SaveUsesLastPlacedPositionWhileFurnitureIsHeld()
     {
         Spawn("SharedMoneyManager");

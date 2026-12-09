@@ -286,7 +286,7 @@ public class RunSaveManager : MonoBehaviour
         StockMarket stocks = StockMarket.Instance;
         if (stocks != null && stocks.IsSpawned) stocks.ServerCapture(data);
 
-        data.mansionJobUsedDay = MansionJob.Instance != null ? MansionJob.Instance.UsedDay : 0;
+        data.mansionJobUsedDay = MansionJob.Instance != null ? MansionJob.Instance.UsedDayForSave : 0;
         var fridge = NightFridge.Instance;
         if (fridge != null && fridge.IsSpawned)
         {

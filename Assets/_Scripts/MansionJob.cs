@@ -19,6 +19,7 @@ public sealed class MansionJob : HomeAppliance
     private readonly NetworkVariable<MansionKind> kind = new(MansionKind.Clean);
     public MansionKind Kind => kind.Value;
     public int UsedDay => usedDay.Value;
+    public int UsedDayForSave => Working ? previousUsedDay : usedDay.Value;
     public void ServerRestoreUsedDay(int day) { if (IsServer) usedDay.Value = day; }
     [SerializeField] private Transform returnAnchor;
     [SerializeField, Min(0.1f)] private float pollSeconds = .25f;
@@ -36,6 +37,7 @@ public sealed class MansionJob : HomeAppliance
     private readonly HashSet<ulong> ready = new();
     private readonly Dictionary<ulong, Vector3> returnPositions = new();
     private int voteDay = -1;
+    private int previousUsedDay = -1;
     private int trashValue;
     private float nextPoll;
     private bool unloading;
@@ -152,6 +154,7 @@ public sealed class MansionJob : HomeAppliance
                 phase.Value = 3; StartCoroutine(ReturnHome()); return;
             }
             if (map == null) { phase.Value = 3; StartCoroutine(ReturnHome()); return; }
+            previousUsedDay = usedDay.Value;
             usedDay.Value = DayManager.Instance.CurrentDay;
             deadline.Value = NetworkManager.ServerTime.Time + Mathf.Max(10, GameBalance.Current.mansionJobSeconds);
             phase.Value = 2;
