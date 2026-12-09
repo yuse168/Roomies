@@ -102,10 +102,7 @@ public class RunSaveManager : MonoBehaviour
         if (data == null) return;
 
         // 中身が変わっていないときは書かない（ディスクを触る回数を減らす）
-        string signature = $"{data.day}/{data.time}/{data.sharedMoney}/{data.rentSurcharge}/{data.furniture.Count}" +
-                           $"/{data.casinoKeysBought}/{data.casinoKeysUsed}/{data.mansionJobUsedDay}" +
-                           $"/{string.Join(",", data.stockHoldings)}" +
-                           $"/{JsonUtility.ToJson(new PlayerSaveSignature { players = data.players })}";
+        string signature = BuildSignature(data);
         bool forced = forceSaveInterval > 0f && Time.time >= nextForceSaveTime;
         if (signature == lastSignature && !forced) return;
 
@@ -118,6 +115,15 @@ public class RunSaveManager : MonoBehaviour
 
     [System.Serializable]
     private sealed class PlayerSaveSignature { public List<SavedPlayerMoney> players; }
+    [System.Serializable]
+    private sealed class FurnitureSaveSignature { public List<SavedFurniture> furniture; }
+
+    private static string BuildSignature(RoomiesSaveData data) =>
+        $"{data.day}/{data.time}/{data.sharedMoney}/{data.rentSurcharge}" +
+        $"/{data.casinoKeysBought}/{data.casinoKeysUsed}/{data.mansionJobUsedDay}" +
+        $"/{string.Join(",", data.stockHoldings)}" +
+        $"/{JsonUtility.ToJson(new PlayerSaveSignature { players = data.players })}" +
+        $"/{JsonUtility.ToJson(new FurnitureSaveSignature { furniture = data.furniture })}";
 
     private void OnClientDisconnected(ulong clientId)
     {

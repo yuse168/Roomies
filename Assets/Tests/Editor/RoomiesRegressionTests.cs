@@ -118,6 +118,22 @@ public class RoomiesRegressionTests
         Assert.That(active, Is.EqualTo(1));
     }
 
+    [Test]
+    public void FurnitureMovementAndRotationChangeSaveSignature()
+    {
+        var data = Activator.CreateInstance(GameType("RoomiesSaveData"));
+        var furniture = Activator.CreateInstance(GameType("SavedFurniture"));
+        ((IList)data.GetType().GetField("furniture").GetValue(data)).Add(furniture);
+        var signature = GameType("RunSaveManager").GetMethod("BuildSignature", BindingFlags.Static | BindingFlags.NonPublic);
+        string initial = (string)signature.Invoke(null, new[] { data });
+        furniture.GetType().GetField("position").SetValue(furniture, Vector3.right);
+        string moved = (string)signature.Invoke(null, new[] { data });
+        furniture.GetType().GetField("yaw").SetValue(furniture, 45f);
+        string rotated = (string)signature.Invoke(null, new[] { data });
+        Assert.That(moved, Is.Not.EqualTo(initial));
+        Assert.That(rotated, Is.Not.EqualTo(moved));
+    }
+
     // EditMode では、MonoBehaviour の Awake が動かない。ゲームも NGO の部品（NetworkTransform・NetworkRigidbody）も、Awake で中身を用意するので、
     // テストで作った物には、ここで Awake を呼ぶ（Play Mode で起きることを、同じ順でなぞる）。
     private static void Wake(GameObject go)
