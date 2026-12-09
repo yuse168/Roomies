@@ -93,10 +93,18 @@ public sealed class TutorialGuide : MonoBehaviour
         finished = !alwaysShow && PlayerPrefs.GetInt(DoneKey, 0) == 1;
     }
 
+    private void OnEnable()
+    {
+        PlayerMovement.LocalTeleported += OnLocalTeleported;
+    }
+
     private void OnDisable()
     {
+        PlayerMovement.LocalTeleported -= OnLocalTeleported;
         Objective = null;
     }
+
+    private void OnLocalTeleported(Vector3 position) => lastPos = position;
 
     private static Transform LocalPlayer()
     {

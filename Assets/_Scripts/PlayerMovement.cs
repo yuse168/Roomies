@@ -4,6 +4,8 @@ using Unity.Netcode;
 
 public class PlayerMovement : NetworkBehaviour
 {
+    public static event System.Action<Vector3> LocalTeleported;
+    public static void NotifyLocalTeleport(Vector3 position) => LocalTeleported?.Invoke(position);
     [Header("移動設定")]
     public float walkSpeed = 5f;
     public float sprintSpeed = 8f;
@@ -348,6 +350,7 @@ public class PlayerMovement : NetworkBehaviour
         if (had) controller.enabled = false;
 
         transform.SetPositionAndRotation(position, rotation);
+        NotifyLocalTeleport(position);
 
         if (had) controller.enabled = true;
         ResetMotion();

@@ -68,6 +68,7 @@ public class PlayerSpawnSync : NetworkBehaviour
         bool wasEnabled = controller != null && controller.enabled;
         if (wasEnabled) controller.enabled = false;
         transform.SetPositionAndRotation(position, Quaternion.Euler(0, yaw, 0));
+        if (IsOwner) PlayerMovement.NotifyLocalTeleport(position);
         GetComponent<PlayerMovement>()?.ResetMotion();
         if (wasEnabled) controller.enabled = true;
     }
@@ -157,6 +158,7 @@ public class PlayerSpawnSync : NetworkBehaviour
             spawnPoint.position,
             uprightRotation
         );
+        if (IsOwner) PlayerMovement.NotifyLocalTeleport(spawnPoint.position);
 
         if (controller != null)
         {

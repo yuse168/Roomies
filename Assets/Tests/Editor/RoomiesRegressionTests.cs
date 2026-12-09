@@ -320,6 +320,21 @@ public class RoomiesRegressionTests
     }
 
     [Test]
+    public void TutorialTeleportResetsOriginWithoutAddingWalkDistance()
+    {
+        var guide = NewObject("Tutorial").AddComponent(GameType("TutorialGuide"));
+        SetField(guide, "walked", 2f);
+        Call(guide, "OnEnable");
+        try
+        {
+            GameType("PlayerMovement").GetMethod("NotifyLocalTeleport").Invoke(null, new object[] { new Vector3(100, 0, 100) });
+            Assert.That(Field(guide, "lastPos"), Is.EqualTo(new Vector3(100, 0, 100)));
+            Assert.That(Field(guide, "walked"), Is.EqualTo(2f));
+        }
+        finally { Call(guide, "OnDisable"); }
+    }
+
+    [Test]
     public void SaveUsesLastPlacedPositionWhileFurnitureIsHeld()
     {
         Spawn("SharedMoneyManager");
