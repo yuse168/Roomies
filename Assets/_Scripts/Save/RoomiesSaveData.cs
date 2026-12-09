@@ -44,6 +44,7 @@ public class RoomiesSaveData
     public bool fridgeStocked;
     public bool fridgeBroken;
     public bool fridgePenaltyPending;
+    public bool sleepyMorning;
 
     [Header("カジノ")]
     /// <summary>買った鍵の数（0〜2）。項目を足しただけなので、前のセーブでは 0 になる（版は上げない）。</summary>

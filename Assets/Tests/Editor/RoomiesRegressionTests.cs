@@ -293,6 +293,20 @@ public class RoomiesRegressionTests
     }
 
     [Test]
+    public void SleepPenaltyUsesSharedStateOnlyDuringMorning()
+    {
+        var day = Spawn("DayManager");
+        var shouldApply = GameType("NightEventManager").GetMethod("ShouldApplySleepPenalty", BindingFlags.Static | BindingFlags.NonPublic);
+        Call(day, "ServerSetSleepyMorning", true);
+        SetValue(day, "currentTime", 1);
+        Assert.That(shouldApply.Invoke(null, new object[] { day }), Is.EqualTo(false));
+        SetValue(day, "currentTime", 0);
+        Assert.That(shouldApply.Invoke(null, new object[] { day }), Is.EqualTo(true));
+        Call(day, "ServerSetSleepyMorning", false);
+        Assert.That(shouldApply.Invoke(null, new object[] { day }), Is.EqualTo(false));
+    }
+
+    [Test]
     public void SaveUsesLastPlacedPositionWhileFurnitureIsHeld()
     {
         Spawn("SharedMoneyManager");

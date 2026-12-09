@@ -51,6 +51,9 @@ public class DayManager : NetworkBehaviour
 
     // 朝への切り替え演出中フラグ（サーバー側でタイマー・再入を止める）
     private readonly NetworkVariable<bool> isTransitioning = new(false);
+    private readonly NetworkVariable<bool> sleepyMorning = new(false);
+    public bool SleepyMorning => sleepyMorning.Value;
+    public void ServerSetSleepyMorning(bool value) { if (IsServer) sleepyMorning.Value = value; }
     private int furnitureDeliveryCount;
 
     // 各プレイヤーの「その日の開始時点」の稼ぎ（今日の収支計算用）
@@ -887,6 +890,7 @@ public class DayManager : NetworkBehaviour
 
         gameOverResultReady = false;
         gameOverDisplayPending = false;
+        sleepyMorning.Value = false;
 
         isGameOver.Value = false;
         isTransitioning.Value = false;

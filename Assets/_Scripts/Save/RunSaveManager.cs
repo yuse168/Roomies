@@ -122,6 +122,7 @@ public class RunSaveManager : MonoBehaviour
         $"{data.day}/{data.time}/{data.sharedMoney}/{data.rentSurcharge}" +
         $"/{data.casinoKeysBought}/{data.casinoKeysUsed}/{data.mansionJobUsedDay}" +
         $"/{data.fridgeStocked}/{data.fridgeBroken}/{data.fridgePenaltyPending}" +
+        $"/{data.sleepyMorning}" +
         $"/{string.Join(",", data.stockHoldings)}" +
         $"/{string.Join(",", data.stockPrices)}" +
         $"/{JsonUtility.ToJson(new PlayerSaveSignature { players = data.players })}" +
@@ -187,6 +188,7 @@ public class RunSaveManager : MonoBehaviour
         SaveSystem.ClearPendingLoad();
 
         day.ServerApplySavedState(data.day, data.time, data.remainingSeconds, data.rentSurcharge);
+        day.ServerSetSleepyMorning(data.sleepyMorning);
         money.ServerRestoreBalance(data.sharedMoney);
         MansionJob.Instance?.ServerRestoreUsedDay(data.mansionJobUsedDay);
         if (casino != null) casino.ServerRestore(data.casinoKeysBought, data.casinoKeysUsed);
@@ -289,6 +291,7 @@ public class RunSaveManager : MonoBehaviour
             remainingSeconds = day.RemainingSeconds,
             sharedMoney = money.CurrentMoney,
             rentSurcharge = day.RentSurcharge,
+            sleepyMorning = day.SleepyMorning,
             hostName = LocalPlayerName(),
         };
 
