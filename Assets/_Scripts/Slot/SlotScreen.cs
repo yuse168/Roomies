@@ -66,6 +66,13 @@ public class SlotScreen : MonoBehaviour
     [Tooltip("生成から削除までの秒数。最後の粒子が消えるまでの長さにする")]
     [SerializeField, Min(0.1f)] private float jackpotEffectLifetime = 5f;
 
+    // 追加：はずれのエフェクト設定
+    [Header("はずれのパーティクルエフェクト")]
+    [Tooltip("Project内の pfb_eff_slot_miss を割り当てる")]
+    [SerializeField] private GameObject missEffectPrefab;
+    [Tooltip("生成から削除までの秒数。最後の粒子が消えるまでの長さにする")]
+    [SerializeField, Min(0.1f)] private float missEffectLifetime = 3f;
+
     [Header("当たりの額（数字が回って増える）")]
     [SerializeField] private TextMeshProUGUI winCounter;
     [SerializeField] private Color counterIdleColor = new Color(0.55f, 0.5f, 0.45f);
@@ -237,6 +244,19 @@ public class SlotScreen : MonoBehaviour
 
         if (tier == Tier.Miss)
         {
+            // 追加：はずれが確定した台の位置・向きで、エフェクトを1回生成する
+            if (missEffectPrefab != null)
+            {
+                SlotMachine machine = GetComponentInParent<SlotMachine>();
+                Transform origin = machine != null ? machine.transform : transform;
+                GameObject missEffect = Instantiate(
+                    missEffectPrefab,
+                    origin.position,
+                    origin.rotation);
+
+                Destroy(missEffect, missEffectLifetime);
+            }
+
             if (reach) GameAudio.PlayAt("casino/slot_reach_miss", at);
             else GameAudio.PlayAt("casino/slot_lose", at, 0.7f);
             lampMode = 0;
