@@ -44,6 +44,11 @@ public class BlackjackTable : NetworkBehaviour
 
     [Header("Server検証")]
     [SerializeField, Min(0.1f)] private float serverInteractDistance = 4f;
+    [Tooltip("自分の番で台からこれより離れたら退席とみなし、賭け金を返して台を空ける（m）")]
+    [SerializeField, Min(0.5f)] private float leaveDistance = 8f;
+    [Tooltip("退席・切断を調べる間隔（秒）")]
+    [SerializeField, Min(0.1f)] private float leaveCheckSeconds = 0.5f;
+    private float nextLeaveCheck;
 
     [Header("表示")]
     [SerializeField] private Vector3 displayLocalPosition = new Vector3(0f, 1.35f, 0.68f);
@@ -169,8 +174,51 @@ public class BlackjackTable : NetworkBehaviour
         resultDisplay.OnValueChanged += OnTextChanged;
         resultNetAmount.OnValueChanged += OnStateChanged;
         resultKind.OnValueChanged += OnResultKindChanged;
+        if (IsServer) NetworkManager.OnClientDisconnectCallback += OnClientDisconnected;
         RefreshDisplay();
         SnapView();
+    }
+
+    private void OnClientDisconnected(ulong clientId)
+    {
+        if (IsServer && phase.Value == (int)RoundPhase.PlayerTurn && roundOwnerClientId.Value == clientId)
+            ServerRefundAndFree();
+    }
+
+    private void Update()
+    {
+        if (!IsSpawned || !IsServer || phase.Value != (int)RoundPhase.PlayerTurn || Time.unscaledTime < nextLeaveCheck) return;
+        nextLeaveCheck = Time.unscaledTime + leaveCheckSeconds;
+        if (RoundPlayerLeft()) ServerRefundAndFree();
+    }
+
+    /// <summary>自分の番の人が切断した・台から離れた（その人の操作でしか番が終わらないので、放っておくと台が使えなくなる）。</summary>
+    private bool RoundPlayerLeft()
+    {
+        if (NetworkManager == null || !NetworkManager.ConnectedClients.ContainsKey(roundOwnerClientId.Value)) return true;
+        if (!TryGetRoundPlayer(out PlayerEarning player)) return true;
+        return (player.transform.position - transform.position).sqrMagnitude > leaveDistance * leaveDistance;
+    }
+
+    /// <summary>抜けた人の賭け金（ダブルダウン分も）をそのまま返し、台を空ける（サーバーのみ）。</summary>
+    private void ServerRefundAndFree()
+    {
+        if (!IsServer || phase.Value != (int)RoundPhase.PlayerTurn) return;
+        int bet = activeBet.Value;
+        // 賭け金と同じ額を stake に渡すので、「稼ぎ」やおねがいの勝ち数には数えない
+        if (bet > 0 && SharedMoneyManager.Instance != null &&
+            SharedMoneyManager.Instance.TryAdd(bet, SharedMoneyReason.BlackjackPayout, $"leave refund client={roundOwnerClientId.Value}", bet) &&
+            TryGetRoundPlayer(out PlayerEarning player))
+            player.RefundSpent(bet);
+        if (finishCoroutine != null) { StopCoroutine(finishCoroutine); finishCoroutine = null; }
+        canDouble.Value = false;
+        resultNetAmount.Value = 0;
+        resultDisplay.Value = new FixedString128Bytes("退席したので賭け金を返しました");
+        resultKind.Value = (int)ResultKind.Error;
+        phase.Value = (int)RoundPhase.Result;
+        if (resetCoroutine != null) StopCoroutine(resetCoroutine);
+        resetCoroutine = isActiveAndEnabled ? StartCoroutine(ResetRoundAfterDelay()) : null;
+        if (resetCoroutine == null) ServerResetRound();
     }
 
     private void OnEnable()
@@ -207,6 +255,7 @@ public class BlackjackTable : NetworkBehaviour
         resultDisplay.OnValueChanged -= OnTextChanged;
         resultNetAmount.OnValueChanged -= OnStateChanged;
         resultKind.OnValueChanged -= OnResultKindChanged;
+        if (IsServer && NetworkManager != null) NetworkManager.OnClientDisconnectCallback -= OnClientDisconnected;
     }
 
     public override void OnDestroy()
@@ -517,7 +566,11 @@ public class BlackjackTable : NetworkBehaviour
     private IEnumerator ResetRoundAfterDelay()
     {
         yield return new WaitForSeconds(resultDisplaySeconds);
+        ServerResetRound();
+    }
 
+    private void ServerResetRound()
+    {
         playerCards.Clear();
         dealerCards.Clear();
         playerCardsNet.Value = new FixedString32Bytes();

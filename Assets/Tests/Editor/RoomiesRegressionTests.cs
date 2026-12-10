@@ -190,6 +190,49 @@ public class RoomiesRegressionTests
     }
 
     [Test]
+    public void BlackjackRefundsAndFreesTableWhenPlayerLeavesOrDisconnects()
+    {
+        var money = Spawn("SharedMoneyManager");
+        SetValue(money, "sharedMoney", 500);
+        var playerGo = NewObject("BlackjackPlayer");
+        var playerNo = playerGo.AddComponent<NetworkObject>();
+        var earning = playerGo.AddComponent(GameType("PlayerEarning"));
+        Wake(playerGo); playerNo.SpawnAsPlayerObject(network.LocalClientId);
+        LogAssert.ignoreFailingMessages = true; // 画面の割り当てが無い警告（この確認では画面を使わない）
+        var table = Spawn("BlackjackTable");
+        LogAssert.ignoreFailingMessages = false;
+
+        void StartTurn(ulong owner)
+        {
+            SetValue(table, "phase", 1); // PlayerTurn
+            SetValue(table, "roundOwnerClientId", owner);
+            SetValue(table, "roundPlayerObjectId", playerNo.NetworkObjectId);
+            SetValue(table, "activeBet", 100);
+        }
+
+        // 退席：台のそばにいる間はそのまま、離れたら賭け金を返して空ける
+        StartTurn(network.LocalClientId);
+        playerGo.transform.position = table.transform.position + Vector3.right;
+        Call(table, "Update");
+        Assert.That(Value<int>(table, "phase"), Is.EqualTo(1));
+        playerGo.transform.position = table.transform.position + Vector3.right * 20;
+        SetField(table, "nextLeaveCheck", 0f);
+        Call(table, "Update");
+        Assert.That(Value<int>(table, "phase"), Is.Zero, "台が空く");
+        Assert.That(Value<ulong>(table, "roundOwnerClientId"), Is.EqualTo(ulong.MaxValue));
+        Assert.That(Value<int>(money, "sharedMoney"), Is.EqualTo(600));
+        Assert.That(Call(earning, "GetEarning"), Is.EqualTo(100));
+
+        // 切断：ほかの人の切断では何もしない。本人の切断で返して空ける
+        StartTurn(77UL);
+        Call(table, "OnClientDisconnected", 78UL);
+        Assert.That(Value<int>(table, "phase"), Is.EqualTo(1));
+        Call(table, "OnClientDisconnected", 77UL);
+        Assert.That(Value<int>(table, "phase"), Is.Zero);
+        Assert.That(Value<int>(money, "sharedMoney"), Is.EqualTo(700));
+    }
+
+    [Test]
     public void RejoinedPlayerKeepsTodayEarningBaseline()
     {
         var day = Spawn("DayManager");
