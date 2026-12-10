@@ -25,6 +25,8 @@ public sealed class MansionJob : HomeAppliance
     [SerializeField, Min(0.1f)] private float pollSeconds = .25f;
     [SerializeField, Min(0.5f)] private float returnArrivalDistance = 5;
     [SerializeField, Min(1)] private float resultDisplaySeconds = 8;
+    [Tooltip("帰宅できない人がいるとき、館を解除するまで待つ秒数")]
+    [SerializeField, Min(1)] private float returnTimeoutSeconds = 30;
     private readonly NetworkVariable<FixedString512Bytes> result = new(default);
     private readonly NetworkVariable<double> resultUntil = new(0);
     private readonly NetworkVariable<byte> phase = new(0); // idle/loading/working/returning
@@ -164,7 +166,7 @@ public sealed class MansionJob : HomeAppliance
         else if (e.SceneEventType == SceneEventType.SynchronizeComplete && Working) MoveToMansion(e.ClientId);
         else if (e.SceneEventType == SceneEventType.UnloadEventCompleted && e.SceneName == mansionScene)
         {
-            phase.Value = 0; unloading = false; map = null; ready.Clear(); RefreshVotes();
+            ServerReleaseMansion();
             resultUntil.Value = NetworkManager.ServerTime.Time + resultDisplaySeconds;
         }
     }
@@ -215,7 +217,7 @@ public sealed class MansionJob : HomeAppliance
             if (furniture != null && furniture.IsHeld) furniture.ServerRelease();
         }
     }
-    private IEnumerator ReturnHome()
+    private void SendEveryoneHome()
     {
         ReleaseCarriedItems();
         foreach (var c in NetworkManager.ConnectedClientsList)
@@ -225,21 +227,45 @@ public sealed class MansionJob : HomeAppliance
             Vector3 p = returnPositions.TryGetValue(c.ClientId, out var saved) ? saved : returnAnchor != null ? returnAnchor.position : transform.position + Vector3.right * 2;
             c.PlayerObject.GetComponent<PlayerSpawnSync>()?.ServerTeleport(p, 0);
         }
+    }
+    private bool EveryoneArrived()
+    {
+        foreach (var c in NetworkManager.ConnectedClientsList)
+            if (c.PlayerObject != null && returnPositions.TryGetValue(c.ClientId, out var destination) &&
+                (c.PlayerObject.transform.position - destination).sqrMagnitude > returnArrivalDistance * returnArrivalDistance) return false;
+        return true;
+    }
+    private void ServerReleaseMansion()
+    {
+        phase.Value = 0; unloading = false; map = null; ready.Clear(); RefreshVotes();
+    }
+    private IEnumerator ReturnHome()
+    {
+        SendEveryoneHome();
         // Wait for owner-authoritative transforms to reach town before removing the floor.
         yield return new WaitForSecondsRealtime(1);
-        while (phase.Value == 3 && !unloading)
+        float waited = 0;
+        while (phase.Value == 3)
         {
-            bool arrived = true;
-            foreach (var c in NetworkManager.ConnectedClientsList)
-                if (c.PlayerObject != null && returnPositions.TryGetValue(c.ClientId, out var destination) &&
-                    (c.PlayerObject.transform.position - destination).sqrMagnitude > returnArrivalDistance * returnArrivalDistance) arrived = false;
-            if (arrived)
+            // 帰れない人がいても待ち続けない：時間が来たら未到着の人も家へ送り直し、館を解除する
+            bool timedOut = waited >= returnTimeoutSeconds;
+            if (!unloading && (timedOut || EveryoneArrived()))
             {
+                if (timedOut)
+                {
+                    Announce("全員で帰宅", "戻れない人がいたため、全員を家に戻しました。", NightEventManager.StyleInfo);
+                    SendEveryoneHome();
+                    yield return new WaitForSecondsRealtime(1);
+                    if (phase.Value != 3) yield break;
+                }
                 var scene = SceneManager.GetSceneByName(mansionScene);
-                if (!scene.IsValid() || !scene.isLoaded) { phase.Value = 0; yield break; }
+                if (!scene.IsValid() || !scene.isLoaded) { ServerReleaseMansion(); yield break; }
                 unloading = NetworkManager.SceneManager.UnloadScene(scene) == SceneEventProgressStatus.Started;
             }
+            // 読み込み解除が始まらない・終わらないときも、館の状態だけは解除して操作と時計を戻す
+            if (timedOut) { if (phase.Value == 3) ServerReleaseMansion(); yield break; }
             yield return new WaitForSecondsRealtime(pollSeconds);
+            waited += pollSeconds;
         }
     }
 }

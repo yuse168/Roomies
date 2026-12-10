@@ -162,6 +162,34 @@ public class RoomiesRegressionTests
     }
 
     [Test]
+    public void MansionReturnSendsEveryoneHomeAndReleasesAfterTimeout()
+    {
+        var job = Spawn("MansionJob");
+        var player = NewObject("StuckPlayer");
+        var playerNo = player.AddComponent<NetworkObject>();
+        var sync = (NetworkBehaviour)player.AddComponent(GameType("PlayerSpawnSync")); sync.enabled = false;
+        playerNo.SpawnAsPlayerObject(network.LocalClientId);
+        Vector3 home = new Vector3(5, 0, 5), stuck = new Vector3(500, 0, 500);
+        ((IDictionary)Field(job, "returnPositions"))[network.LocalClientId] = home;
+        SetField(job, "mansionScene", "RoomiesTest_NoMansion");
+        SetValue(job, "phase", (byte)3);
+        int polls = Mathf.CeilToInt((float)Field(job, "returnTimeoutSeconds") / (float)Field(job, "pollSeconds"));
+        var routine = (IEnumerator)Call(job, "ReturnHome");
+        int steps = 0; bool sentHomeAfterTimeout = false;
+        while (true)
+        {
+            player.transform.position = stuck; // この人の位置は町に届かない
+            if (!routine.MoveNext()) break;
+            if (++steps <= polls) Assert.That(Value<byte>(job, "phase"), Is.EqualTo((byte)3), "時間前に館を解除しない");
+            else if (player.transform.position == home) sentHomeAfterTimeout = true;
+            Assert.That(steps, Is.LessThan(polls + 10), "帰宅待ちが終わらない");
+        }
+        Assert.That(sentHomeAfterTimeout, Is.True);
+        Assert.That(Value<byte>(job, "phase"), Is.Zero);
+        Assert.That(job.GetType().GetProperty("Moving").GetValue(null), Is.EqualTo(false));
+    }
+
+    [Test]
     public void RejoinedPlayerKeepsTodayEarningBaseline()
     {
         var day = Spawn("DayManager");
