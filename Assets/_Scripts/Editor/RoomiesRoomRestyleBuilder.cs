@@ -189,7 +189,7 @@ internal static partial class RoomiesRoomRestyleBuilder
         paper = Mat("paper", "EEE7D6", .05f); cream = Mat("cream", "E3D3B0", .12f);
         cardboard = Mat("cardboard", "B4864F", .06f, 0, null, 1, corrugated); cardboardDark = Mat("cardboard_dark", "8E6A3E", .06f, 0, null, 1, corrugated);
         purple = Mat("purple", "7A4CC4", .25f); purpleDark = Mat("purple_dark", "46306F", .2f);
-        curtain = Mat("curtain", "5A3E8A", .05f, 0, null, 1, weave, new Vector2(1, 3));
+        curtain = Mat("curtain", "505D79", .05f, 0, null, 1, weave, new Vector2(1, 3));
         red = Mat("red", "C4453A", .3f); orange = Mat("orange", "D8822C", .3f); yellow = Mat("yellow", "E6BE36", .3f);
         green = Mat("green", "6DAA48", .3f); teal = Mat("teal", "3C8A86", .3f); blue = Mat("blue", "3A5FB4", .3f);
         pink = Mat("pink", "D6789A", .25f); brown = Mat("brown", "6A4630", .1f, 0, null, 1, weave);

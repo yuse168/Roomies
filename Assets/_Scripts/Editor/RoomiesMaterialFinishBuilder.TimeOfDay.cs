@@ -37,7 +37,7 @@ internal static partial class RoomiesMaterialFinishBuilder
     static readonly (string name, Vector3 pos, float intensity, float range)[] NightTownFill =
     {
         ("Night town fill - store front", new Vector3(26.0f, 4.0f, -2.5f), 1.6f, 16f),
-        ("Night town fill - street west", new Vector3(4.0f, 4.0f, -2.5f), 1.3f, 16f),
+        ("Night town fill - street west", new Vector3(4.0f, 4.0f, -2.5f), 2.9f, 19f),
         ("Night town fill - street east", new Vector3(46.0f, 4.0f, -2.5f), 1.3f, 16f),
     };
     static readonly Color NightTownFillColor = new Color(.62f, .7f, 1f);

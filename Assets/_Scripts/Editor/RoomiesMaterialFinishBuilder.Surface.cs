@@ -95,8 +95,10 @@ internal static partial class RoomiesMaterialFinishBuilder
         {
             float size = FloorDecals[i, 2];
             bool isScuff = FloorDecals[i, 4] > 0;
+            float opacity = isScuff ? .55f : i == 0 ? .8f : .21f + .07f * (i % 3);
+            if (!isScuff && i > 0) size *= i % 2 == 0 ? .72f : .86f;
             Decal(root.transform, isScuff ? "Floor scuff" : "Floor stain", new Vector3(FloorDecals[i, 0], FloorY + .05f, FloorDecals[i, 1]),
-                Quaternion.Euler(90, FloorDecals[i, 3], 0), new Vector3(size, isScuff ? size * .45f : size, .4f), isScuff ? scuff : stain, isScuff ? .55f : .8f);
+                Quaternion.Euler(90, FloorDecals[i, 3], 0), new Vector3(size, isScuff ? size * .45f : size, .4f), isScuff ? scuff : stain, opacity);
         }
         for (int i = 0; i < WallDecals.GetLength(0); i++)
             Decal(root.transform, "Wall grime", new Vector3(WallDecals[i, 0], FloorY + .42f, WallDecals[i, 1]),

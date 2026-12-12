@@ -113,7 +113,7 @@ internal static partial class RoomiesCasinoArt
     {
         lp.Push(at, new Vector3(0, yaw, 0));
         lp.Lathe(new[] { (.031f, 0f), (.036f, .03f), (.04f, .06f), (.043f, .08f), (.046f, .086f) }, 10,
-            b => b == 1 ? "shelf_white" : b == 3 ? "milk_white" : color, 0, true, true);
+            b => b == 1 ? "shelf_white" : b == 3 && img % 3 == 0 ? "milk_white" : color, 0, true, true);
         Img[] art = { Img.StoreLabelCup1, Img.StoreLabelCup2, Img.StoreLabelCup3 };
         lp.Wrap(.0436f, .03f, .078f, 10, ImageRect(art[img % art.Length]));
         lp.Pop();
@@ -198,6 +198,26 @@ internal static partial class RoomiesCasinoArt
         lp.Pop();
     });
 
+    static void ShelfTicket(Lp lp, float x, float y, float z, float side)
+    {
+        bool lite = lp.Lite;
+        lp.Lite = true;
+        lp.Push(new Vector3(x, y, z), new Vector3(0, side < 0 ? 180 : 0, 0));
+        lp.Box(new Vector3(-.075f, -.066f, -.005f), new Vector3(.075f, .008f, .005f), "milk_white");
+        lp.Box(new Vector3(-.075f, -.066f, .005f), new Vector3(-.047f, .008f, .007f), "coral");
+        // 小さな印刷の数字 128
+        string[] digits = { "010110010010111", "111001111100111", "111101111101111" };
+        for (int d = 0; d < 3; d++)
+            for (int i = 0; i < 15; i++)
+                if (digits[d][i] == '1')
+                {
+                    var p = new Vector3(.052f - .036f*d - .008f*(i%3), -.016f - .008f*(i/3), .005f);
+                    lp.Box(p, p + new Vector3(.008f,.008f,.002f), "ink");
+                }
+        lp.Pop();
+        lp.Lite = lite;
+    }
+
     /// <summary>棚の 1 段に、商品を横へ並べる（x0〜x1、手前の z、奥へ rows 列）。</summary>
     static void Row(Lp lp, int kind, float x0, float x1, float y, float zFront, int rows, float yaw, int seed, float step = .1f, float rowStep = .1f)
     {
@@ -211,8 +231,9 @@ internal static partial class RoomiesCasinoArt
             for (int i = 0; i < count; i++)
             {
                 // 同じ種類が 2〜3 個ずつ並ぶ（棚らしく）。抜けを少し作る
-                int v = seed + (i / 3) * 7 + r;
-                if ((seed + i * 13 + r * 5) % 17 == 0) continue;
+                bool grouped = kind == 4 || kind == 5;
+                int v = grouped ? seed + i / 5 : seed + (i / 3) * 7 + r;
+                if (grouped ? r == 0 && (seed + i) % 11 == 3 : (seed + i * 13 + r * 5) % 17 == 0) continue;
                 float z = zFront - r * rowStep;
                 StoreItem(lp, kind, new Vector3(x0 + pad + i * step, y, z), yaw, v);
             }
@@ -267,7 +288,8 @@ internal static partial class RoomiesCasinoArt
     });
 
     /// <summary>両側に商品が並ぶ棚（ゴンドラ）。kind の商品を両側に。端は丸い。</summary>
-    internal static Mesh StoreGondola(float len, float h, float w, int kind) => Build($"store_gondola_{StoreKinds[kind]}_{Mathf.RoundToInt(len * 100)}", lp =>
+    internal static Mesh StoreGondola(float len, float h, float w, int kind) => Build($"store_gondola_{StoreKinds[kind]}_{Mathf.RoundToInt(len * 100)}", lp => FillGondola(lp,len,h,w,kind));
+    static void FillGondola(Lp lp, float len, float h, float w, int kind)
     {
         float x0 = -len / 2, x1 = len / 2;
         lp.Prism(Chamfer(len, w, .12f), 0, .13f, "ink");
@@ -291,6 +313,7 @@ internal static partial class RoomiesCasinoArt
             {
                 lp.Box(new Vector3(-w / 2 + .05f, y, .03f), new Vector3(w / 2 - .05f, y + .02f, .3f), "shelf_white");
                 lp.Box(new Vector3(-w / 2 + .05f, y - .03f, .29f), new Vector3(w / 2 - .05f, y + .025f, .31f), "label_yellow");
+                if (kind == 4) ShelfTicket(lp, .22f, y + .02f, .317f, 1);
                 Row(lp, kind, -w / 2 + .12f, w / 2 - .12f, y + .022f, .2f, kind == 3 ? 1 : 2, 0, s > 0 ? 31 : 37, kind == 3 ? .13f : .1f, .1f);
             }
             lp.Pop();
@@ -304,6 +327,7 @@ internal static partial class RoomiesCasinoArt
                 lp.Box(new Vector3(x0 + .06f, y - .02f, Mathf.Min(zIn, zOut)), new Vector3(x1 - .06f, y, Mathf.Max(zIn, zOut)), "shelf_white");
                 float zr = side * (w / 2 - .01f);
                 lp.Box(new Vector3(x0 + .06f, y - .045f, zr - .012f), new Vector3(x1 - .06f, y + .01f, zr + .012f), "label_yellow");
+                if (kind == 4) ShelfTicket(lp, side * (x1 - .24f), y, zr + side * .017f, side);
             }
             for (int k = 0; k < levels.Length; k++)
             {
@@ -313,10 +337,11 @@ internal static partial class RoomiesCasinoArt
                 lp.Pop();
             }
         }
-    });
+    }
 
     /// <summary>扉つきの冷蔵ケース（飲み物・牛乳）。doors 枚の扉。いちばん右の扉は牛乳。ガラスは StoreCoolerGlass。</summary>
-    internal static Mesh StoreDrinkCooler(int doors, float doorW, float h, float d) => Build($"store_cooler_{doors}", lp =>
+    internal static Mesh StoreDrinkCooler(int doors, float doorW, float h, float d) => Build($"store_cooler_{doors}", lp => FillCooler(lp,doors,doorW,h,d));
+    static void FillCooler(Lp lp, int doors, float doorW, float h, float d)
     {
         float len = doors * doorW, x0 = -len / 2, x1 = len / 2, zb = -d / 2, zf = d / 2;
         lp.Box(new Vector3(x0, 0, zb), new Vector3(x1, .2f, zf), "ink");
@@ -342,8 +367,27 @@ internal static partial class RoomiesCasinoArt
             int kind = i == doors - 1 ? 6 : 5;
             for (int k = 0; k < levels.Length; k++)
                 Row(lp, kind, dx0, dx1, levels[k] + .001f, zf - .14f, 3, 0, i * 19 + k * 5, kind == 6 ? .09f : .075f, .085f);
+            if (kind == 5) ShelfTicket(lp, dx1 - .15f, levels[1], zf - .065f, 1);
         }
-    });
+    }
+
+    internal static void RefreshShelfMeshes()
+    {
+        // 共用のアトラスや他の台の素材は再生成しない。
+        for (int i = 0; i < Palette.Length; i++) paletteIndex[Palette[i].name] = i;
+        var assets = UnityEditor.AssetDatabase.LoadAllAssetsAtPath(MeshAssetPath);
+        foreach (var asset in assets)
+        {
+            if (!(asset is Mesh mesh)) continue;
+            var lp = new Lp();
+            if (mesh.name == "store_gondola_cup_420") FillGondola(lp,4.2f,1.45f,.9f,4);
+            else if (mesh.name == "store_cooler_4") FillCooler(lp,4,2.2f,2.3f,.8f);
+            else continue;
+            lp.Fill(mesh);
+            UnityEditor.EditorUtility.SetDirty(mesh);
+            UnityEditor.AssetDatabase.SaveAssetIfDirty(mesh);
+        }
+    }
 
     /// <summary>冷蔵ケースの扉のガラス（透けるマテリアルで置く）。</summary>
     internal static Mesh StoreCoolerGlass(int doors, float doorW, float h, float d) => Build($"store_cooler_glass_{doors}", lp =>

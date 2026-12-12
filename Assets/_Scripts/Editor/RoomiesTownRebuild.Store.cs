@@ -22,6 +22,10 @@ using Object = UnityEngine.Object;
 /// </summary>
 internal static partial class RoomiesTownRebuild
 {
+    internal static readonly Vector3[] StoreLightCenters = {
+        new(20.9f, SCeil - .22f, -15.6f), new(24.3f, SCeil - .22f, -15.6f),
+        new(31.1f, SCeil - .22f, -15.6f), new(31.1f, SCeil - .22f, -11.6f)
+    };
     /// <summary>
     /// true の間、町の作り直しの表（1 Windows And Walls・2 Houses And Roofs・3 Street And Night Lights）は CORNER STORE を作らない
     /// （コンビニは Roomies/Store/1 Build Building が建てる）。
@@ -247,10 +251,9 @@ internal static partial class RoomiesTownRebuild
         for (int i = 0; i < 4; i++)
             foreach (float z in new[] { -15.6f, -11.6f })
                 Prop(g, "Store ceiling light", panel, 20.9f + i * 3.4f, SCeil, z);
-        foreach (float x in new[] { 21.2f, 26.1f, 31.0f })
-            PointLight(g, "Store interior light", new Vector3(x, SCeil - .3f, -14.4f), 4.6f, 9.5f, new Color(1f, .97f, .92f));
-        // レジの前（お客さんが立つ所）を照らす光
-        PointLight(g, "Store interior light", new Vector3(30.6f, SCeil - .35f, -11.0f), 3.0f, 6.5f, new Color(1f, .96f, .9f));
+        foreach (var p in StoreLightCenters)
+            SpotLight(g, "Store interior light", p, p + Vector3.down, p.z > -13 ? 3.4f : 4.8f,
+                p.z > -13 ? 6.5f : 9.5f, 146f, new Color(1f, .97f, .92f));
     }
 }
 #endif
