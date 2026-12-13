@@ -1,3 +1,12 @@
+## 2026/12/14 早朝｜art/open-views-20261119 と feat/effects を main にマージ（Claude、ゆせさんの依頼）
+
+- art（a711b0c）→ effects（fd2e2b0）の順で --no-ff マージ。effects は art の途中（f51b196）から分かれていたので、effects 独自はりゅうさんの 4 コミット
+- レイヤーがぶつかったので（両方が 8 番を使っていた）、8 = FurnitureSurface（家具）のまま、9 = LocalPlayerEffect（エフェクト）に移した（`ProjectSettings/TagManager.asset`）
+- `PlayerStatusEffects` は名前（`NameToLayer`）で引くのでコードの直しはなし。Player.prefab のカメラの映す範囲は「全部から 9 番だけを除く」（119 → 4294966783）。7 番以上が映らなかったのを直した
+- `MansionJobRulesTests.cs` は両方の書き方を art の形（内側の `Rules`）にそろえ、effects のメソッドが無いときの確かめを入れた。UTF-8 に
+- effects の `ParticleRandomColor.cs`・`PlayerStatusEffects.cs`・`PlayerWalkEffects.cs` は Shift-JIS のまま（中身は触っていない）
+- 確認（新しい clone、batchmode）：コンパイルのエラー 0（1 回目は shadergraph パッケージの一時的なエラー 2 件、2 回目以降は 0）／EditMode テストは時間がかかるのでアセットの読み込み中に止めた（未実施）。Play Mode も未確認
+
 ## 2026/12/14 未明｜館・宝箱・家具の運び方・持ち方・トラック・長い名前・衣装 B（Claude「くろ」、ゆせさんの 9 項目の依頼）
 
 - 5 部屋の「怪しい館」の看板 → 壁のチラシ（Codex の絵。`JobFlyer.prefab` の `Visual/Placeholder`）。6 冷蔵庫の向き：扉が −Z の形なのに 180 度で置いていて、北の壁（約 0.2m 先）を向いていた → 0 度に（`RoomiesRoomFixes.FridgeYaw`）。コミット ed540ec

@@ -1,13 +1,20 @@
 using System.Collections.Generic;
+using System.Reflection;
 using NUnit.Framework;
 
 public class MansionJobRulesTests
 {
     // Match this asmdef's existing tests: Assembly-CSharp cannot be referenced directly.
+    // ゲーム本体のクラスを、テスト実行時に取得する。
     private static class Rules
     {
-        private static object Call(string name, params object[] args) =>
-            System.Type.GetType("MansionJobRules, Assembly-CSharp", true).GetMethod(name).Invoke(null, args);
+        private static object Call(string name, params object[] args)
+        {
+            var type = System.Type.GetType("MansionJobRules, Assembly-CSharp", true);
+            var method = type.GetMethod(name, BindingFlags.Public | BindingFlags.Static);
+            if (method == null) throw new System.MissingMethodException(type.FullName, name);
+            return method.Invoke(null, args);
+        }
         public static bool AllReady(IEnumerable<ulong> connected, ISet<ulong> ready) => (bool)Call("AllReady", connected, ready);
         public static int AddValue(int total, int value) => (int)Call("AddValue", total, value);
         public static int LostValue(int original, int current) => (int)Call("LostValue", original, current);

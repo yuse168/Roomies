@@ -215,7 +215,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 2209211965
+  GlobalObjectIdHash: 320824639
   InScenePlacedSourceGlobalObjectIdHash: 0
   DeferredDespawnTick: 0
   Ownership: 1
@@ -396,6 +396,11 @@ MonoBehaviour:
   coinOrigin: {x: 0, y: -330}
   coinSpeed: 900
   coinGravity: 1500
+  jackpotEffectPrefab: {fileID: 0}
+  jackpotEffectPoint: {fileID: 0}
+  jackpotEffectLifetime: 5
+  missEffectPrefab: {fileID: 8812636394107491028, guid: 8036556bb38f1c247946fac60fd373a1, type: 3}
+  missEffectLifetime: 1
   winCounter: {fileID: 6109220546679044815}
   counterIdleColor: {r: 0.55, g: 0.5, b: 0.45, a: 1}
   counterWinColor: {r: 1, g: 0.86, b: 0.4, a: 1}
