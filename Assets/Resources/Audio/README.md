@@ -29,6 +29,7 @@
 | `night/peace` | しずかな夜 | 何も起きない夜の告知 |
 | `day/morning` | 朝になる | 夜→朝の切り替え |
 | `day/night` | 夜になる | 朝→夜の切り替え |
+| `day/birds` | 朝の鳥の声 | 次の日の朝の演出で朝焼けが差すとき（`DayTransitionUI`）。計算で作った音（`python ArtSource/Day/Audio/make_day_sfx.py`） |
 | `slot/spin` | スロット回転 | 筐体の位置から（距離減衰あり） |
 | `slot/stop` | リール停止 | リール3つが止まるたび |
 | `slot/win` | スロット当たり | WIN のとき |

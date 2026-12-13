@@ -342,12 +342,19 @@ public class DayManager : NetworkBehaviour
     private IEnumerator NightEndRoutine(int nextDay, bool collectRent)
     {
         isTransitioning.Value = true;
+        skipPresentation = false;
 
-        // ---- 1) 今日の収支リザルト ----
-        string resultData = BuildResultData(out int playerCount);
+        // ---- 1) 今日の収支リザルト（ホストは Backspace でとばせる） ----
+        string resultData = BuildResultData(out _);
         ShowDayResultClientRpc(resultData);
-        yield return new WaitForSeconds(DayResultUI.EstimatedDuration(playerCount));
-        HideDayResultClientRpc();
+        float resultSeconds = resultUI != null
+            ? resultUI.DurationFor(resultData)
+            : DayResultUI.DefaultDuration(resultData);
+        // 家賃の画面をはさまない日は、収支が消えていくのに重ねて夜を落とす（間に何もない時間を作らない）
+        float overlap = collectRent ? 0f : (resultUI != null ? resultUI.FadeOutSeconds : .4f) + .2f;
+        yield return WaitOrSkip(Mathf.Max(0f, resultSeconds - overlap), () => SkipDayResultClientRpc(),
+            collectRent ? DayResultUI.SkipFadeSeconds : 0f);   // とばしたら、消えていく収支に重ねてすぐ夜を落とす
+        if (collectRent) HideDayResultClientRpc();
 
         // ---- 2) 3日目だけ、全員へ家賃支払いフェーズを表示 ----
         if (collectRent)
@@ -378,20 +385,27 @@ public class DayManager : NetworkBehaviour
             float duration = canPay
                 ? RentPaymentUI.SuccessDuration
                 : RentPaymentUI.FailureDuration;
-            yield return new WaitForSecondsRealtime(duration);
-            HideRentPaymentClientRpc();
+            // 払えた日は、家賃の画面が自分で消えていくのに重ねて夜を落とす（RentPaymentUI は最後の 0.5 秒で消える）
+            yield return new WaitForSecondsRealtime(canPay ? Mathf.Max(0f, duration - .9f) : duration);
 
             if (!canPay)
             {
+                HideRentPaymentClientRpc();
                 isTransitioning.Value = false;
                 GameOver();
                 yield break;
             }
         }
 
-        // ---- 3) 翌朝の演出 ----
-        PlayDayTransitionClientRpc(nextDay);
-        yield return new WaitForSeconds(DayTransitionUI.BlackoutDelay);
+        // ---- 3) 翌朝の演出（暗くなる → 日付が変わる → 朝日で明るくなる） ----
+        skipPresentation = false;
+        float blackout = transitionUI != null ? transitionUI.BlackoutSeconds : DayTransitionUI.DefaultBlackoutSeconds;
+        float afterBlackout = transitionUI != null ? transitionUI.SecondsAfterBlackout : DayTransitionUI.DefaultSecondsAfterBlackout;
+        PlayDayTransitionClientRpc(currentDay.Value, nextDay);
+        yield return new WaitForSeconds(blackout);
+
+        HideDayResultClientRpc();   // 重ねて落とした収支を、暗いうちに片付ける
+        if (collectRent) HideRentPaymentClientRpc();   // 払えた日の家賃の画面も、夜を重ねてから片付ける
 
         // 暗転中に日付・時間を更新（OnTimeChangedで空も朝に変わる）
         currentDay.Value = nextDay;
@@ -402,9 +416,40 @@ public class DayManager : NetworkBehaviour
         SnapshotDayStartEarnings();      // 新しい日の基準を記録
         ActivateAllFurnitureEffects();   // 家具の効果を翌朝から有効化（同期）
 
-        yield return new WaitForSeconds(2.6f);
+        // 暗いあいだ（日付が変わる前）に押されたとばしも、ここで効かせる
+        yield return WaitOrSkip(afterBlackout, () => SkipDayTransitionClientRpc(), DayTransitionUI.SkipFadeSeconds);
 
         isTransitioning.Value = false;
+    }
+
+    // ---- 演出をとばす（ホストだけ。ホストはサーバーなので RPC は要らない） ----
+    private bool skipPresentation;
+
+    /// <summary>収支の発表・朝の切り替えを、ホストがとばす。演出中でなければ何もしない。</summary>
+    public void HostSkipPresentation()
+    {
+        if (!IsServer || !isTransitioning.Value) return;
+        skipPresentation = true;
+    }
+
+    /// <summary>
+    /// 決まった秒数を待つ。途中でホストがとばしたら、全員へ早送りを知らせて短く待つ。
+    /// （入れ子の IEnumerator にしておくと、テストが MoveNext で流したときは待たずに進む）
+    /// </summary>
+    private IEnumerator WaitOrSkip(float seconds, System.Action onSkip, float skipSeconds)
+    {
+        float end = Time.time + seconds;
+        while (Time.time < end)
+        {
+            if (skipPresentation)
+            {
+                skipPresentation = false;
+                onSkip?.Invoke();
+                yield return new WaitForSeconds(Mathf.Min(skipSeconds, end - Time.time));
+                yield break;
+            }
+            yield return null;
+        }
     }
 
     /// <summary>家具の注文の結果（注文した本人の画面でだけ呼ばれる）：成功したか・カタログの番号・メッセージ。</summary>
@@ -540,6 +585,7 @@ public class DayManager : NetworkBehaviour
     private void SnapshotDayStartEarnings()
     {
         dayStartEarning.Clear();
+        if (IsServer) DayLedger.ServerReset();   // 項目ごとのうちわけも、新しい日から数え直す
         var players = FindObjectsByType<PlayerEarning>();
         foreach (var pe in players)
         {
@@ -559,10 +605,11 @@ public class DayManager : NetworkBehaviour
         if (IsServer) dayStartEarning[playerObjectId] = amount;
     }
 
-    // 今日の収支ランキングを "名前|金額" 改行区切り（降順）で作る
+    // 今日の収支（うちわけ・ひとりずつ・合計）を配る文字にする。形は DayResultData を見る
     private string BuildResultData(out int playerCount)
     {
-        var list = new System.Collections.Generic.List<(string name, int amount)>();
+        var data = new DayResultData { day = currentDay.Value };
+        var list = data.players;
         var players = FindObjectsByType<PlayerEarning>();
 
         foreach (var pe in players)
@@ -581,19 +628,35 @@ public class DayManager : NetworkBehaviour
         }
 
         list.Sort((a, b) => b.amount.CompareTo(a.amount)); // 金額の降順
+        if (list.Count > DayResultData.MaxPlayers) list.RemoveRange(DayResultData.MaxPlayers, list.Count - DayResultData.MaxPlayers);
 
-        var sb = new System.Text.StringBuilder();
-        foreach (var e in list)
-            sb.AppendLine($"{e.name}|{e.amount}");
+        // うちわけと合計は共同口座の動き（家賃はこのあとに払うので入っていない）
+        var ledger = DayLedger.ServerSnapshot();
+        long total = 0;
+        foreach (var item in ledger) total += item.amount;
+        data.total = (int)System.Math.Clamp(total, int.MinValue, int.MaxValue);
+        data.SetCategories(ledger);
 
         playerCount = list.Count;
-        return sb.ToString().TrimEnd();
+        return data.Encode();
     }
 
     [Rpc(SendTo.ClientsAndHost)]
     private void ShowDayResultClientRpc(string data)
     {
         if (resultUI != null) resultUI.Play(data);
+    }
+
+    [Rpc(SendTo.ClientsAndHost)]
+    private void SkipDayResultClientRpc()
+    {
+        if (resultUI != null) resultUI.FastForward();
+    }
+
+    [Rpc(SendTo.ClientsAndHost)]
+    private void SkipDayTransitionClientRpc()
+    {
+        if (transitionUI != null) transitionUI.FastForward();
     }
 
     [Rpc(SendTo.ClientsAndHost)]
@@ -619,11 +682,11 @@ public class DayManager : NetworkBehaviour
     }
 
     [Rpc(SendTo.ClientsAndHost)]
-    private void PlayDayTransitionClientRpc(int day)
+    private void PlayDayTransitionClientRpc(int fromDay, int toDay)
     {
         if (transitionUI != null)
         {
-            transitionUI.Play(day);
+            transitionUI.Play(fromDay, toDay);
         }
     }
 
@@ -932,7 +995,8 @@ public class DayManager : NetworkBehaviour
         // 夜(1)→朝(0) になったら配達などのトリガーを発火
         if (newTime == 0)
         {
-            GameAudio.Play("day/morning");
+            // 朝の切り替えの演出中は、演出が朝日の出る瞬間に鳴らす
+            if (transitionUI == null || !transitionUI.IsPlaying) GameAudio.Play("day/morning");
             OnMorningArrived?.Invoke();
         }
         // 朝(0)→夜(1) になったら夜イベントのトリガーを発火

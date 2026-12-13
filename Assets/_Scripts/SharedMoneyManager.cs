@@ -239,6 +239,7 @@ public class SharedMoneyManager : NetworkBehaviour
         int oldBalance = sharedMoney.Value;
         sharedMoney.Value = Mathf.Max(0, newBalance);
         transactionSequence++;
+        DayLedger.ServerRecord(reason, sharedMoney.Value - oldBalance, context);
 
         string sign = signedAmount >= 0 ? "+" : "";
         Debug.Log(

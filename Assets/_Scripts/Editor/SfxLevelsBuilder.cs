@@ -38,6 +38,7 @@ internal static class SfxLevelsBuilder
 
         ("day/morning", 0.60f),
         ("day/night", 0.60f),
+        ("day/birds", 0.55f),
         ("day/gameover", 0.70f),
 
         ("night/trouble", 0.60f),
