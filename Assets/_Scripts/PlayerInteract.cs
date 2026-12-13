@@ -234,6 +234,12 @@ public class PlayerInteract : NetworkBehaviour
                 {
                     label = Key(GameAction.Interact) + " " + appliance.Label;
                 }
+                else if (smuggling is SmugglingContact contact && contact.Role == SmugglingContact.ContactRole.Dealer)
+                {
+                    label = contact.CanInteract(smugglingPlayer)
+                        ? Key(GameAction.Interact) + " 売人に紙袋を渡す"
+                        : "売人";
+                }
                 else if (smuggling != null && smuggling.CanInteract(smugglingPlayer))
                 {
                     label = Key(GameAction.Interact) + " " + smuggling.GetInteractionLabel(smugglingPlayer);
