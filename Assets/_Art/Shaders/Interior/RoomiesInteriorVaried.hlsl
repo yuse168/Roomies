@@ -110,7 +110,8 @@ void RoomiesInteriorVaried_float(float4 UV, float3 ViewTS, float4 Room, float4 L
     if (length(gy) > lim) gy = wy;
 
     // Minimum footprint in room UV, keeping the larger derivatives at distance.
-    float haze = .009 + .003 * seed;
+    float shop = place == 1 ? 1.0 : 0.0;
+    float haze = lerp(.012, .026, shop) + .004 * seed;
     if (dot(gx,gx) < haze*haze) gx = float2(haze,0);
     if (dot(gy,gy) < haze*haze) gy = float2(0,haze);
     // ---- 明かり（消灯の判定と、窓ごとの電球の色・明るさ）
@@ -178,11 +179,18 @@ void RoomiesInteriorVaried_float(float4 UV, float3 ViewTS, float4 Room, float4 L
     float dust = 1 - smoothstep(0, .085, min(edgeUV.x, edgeUV.y));
     float streak = sin(uv.x * 83 + seed * 17 + sin(uv.y * 4));
     float fresnel = pow(1 - saturate(abs(d.z)), 4);
-    float sky = smoothstep(-.38, .22, -d.y + .15 * d.x);
-    float3 glass = lerp(float3(.045,.065,.09),float3(.42,.59,.75),sky);
-    float veil = saturate(.17 + .38*fresnel + dust*(.14+.04*streak));
+    // Reflection stays on the pane, independent of the mirrored interior UVs.
+    float3 eye = normalize(ViewTS);
+    float2 slope = eye.xy / max(abs(eye.z), .2);
+    float horizon = smoothstep(-.17, .18, slope.y + .075*slope.x);
+    float band = uv.x - .44*uv.y + .19*slope.x + seed*.14;
+    float gleam = 1 - smoothstep(.025, .16, abs(band - .12));
+    gleam += .45 * (1 - smoothstep(.005, .04, abs(band - .32)));
+    float3 glass = lerp(float3(.052,.098,.15),float3(.38,.61,.81),horizon);
+    glass += gleam * float3(.23,.29,.34);
+    float veil = saturate(.23 + .16*shop + .38*fresnel + dust*(.14+.04*streak) + .14*gleam);
     BaseColor = lerp(BaseColor,glass,veil);
-    Emission = Emission * (1 - veil) + glass * veil * lerp(.46,.055,saturate(_RoomiesNightAmount));
+    Emission = Emission * (1 - veil) + glass * veil * lerp(.52,.095,night);
 }
 
 #endif
