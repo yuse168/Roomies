@@ -14692,6 +14692,7 @@ GameObject:
   - component: {fileID: 8416796300077413750}
   - component: {fileID: 3908232053558264372}
   - component: {fileID: 1393569707115915098}
+  - component: {fileID: 8991419358527200019}
   m_Layer: 0
   m_Name: DeliveryTruck
   m_TagString: Untagged
@@ -14780,12 +14781,27 @@ MonoBehaviour:
   deliveryZone: {fileID: 0}
   drivePivot: {fileID: 2581921434758530945}
   driveStartDelay: 0.8
-  driveStraightDistance: 20
-  driveTurnRadius: 3
+  driveWaypoints: []
   driveSeconds: 5
+  gatePivot: {fileID: 0}
+  gateLift: 5
+  gateSpeed: 4
   warnSoundKey: mining/warning
   departSoundKey: delivery/complete
   loadSoundKey: money/gain
+--- !u!114 &8991419358527200019
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7052200904467375582}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f2295a8f782230e42acb39b7714e922f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CargoBed
+  bedZone: {fileID: 3908232053558264372}
 --- !u!1 &7098571947766825798
 GameObject:
   m_ObjectHideFlags: 0

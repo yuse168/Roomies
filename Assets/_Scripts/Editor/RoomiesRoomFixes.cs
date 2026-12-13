@@ -165,5 +165,51 @@ internal static class RoomiesRoomFixes
         var r = go.GetComponent<MeshRenderer>();
         r.sharedMaterial = mat; r.shadowCastingMode = ShadowCastingMode.Off;
     }
+    // ---------------- 長い名前（Steam の名前は最大 32 文字）
+    internal const float LongNameMinFont = 14f;
+
+    /// <summary>ゲームオーバー画面の「いちばん稼いだ人／使った人」の欄で、長い名前を縮めて収める下限を下げる（プレハブだけを直す）。</summary>
+    [MenuItem("Roomies/UI/Fit Long Names (Game Over)")]
+    internal static void FitGameOverNames()
+    {
+        const string path = "Assets/_Prefabs/UI/GameOverScreen.prefab";
+        var root = PrefabUtility.LoadPrefabContents(path);
+        try
+        {
+            var screen = root.GetComponentInChildren<GameOverScreen>(true);
+            var so = new SerializedObject(screen);
+            int n = 0;
+            foreach (var field in new[] { "topEarnerValueLabel", "topSpenderValueLabel" })
+            {
+                var label = so.FindProperty(field).objectReferenceValue as TMPro.TextMeshProUGUI;
+                if (label == null) continue;
+                label.enableAutoSizing = true;
+                label.fontSizeMin = LongNameMinFont;
+                n++;
+            }
+            PrefabUtility.SaveAsPrefabAsset(root, path);
+            Debug.Log($"[Room] ゲームオーバー画面の名前の欄 {n} つを、{LongNameMinFont}pt まで縮めて収めるようにしました。");
+        }
+        finally { PrefabUtility.UnloadPrefabContents(root); }
+    }
+    // ---------------- トラックの荷台（CargoBed）
+    /// <summary>配達のトラックと館のトラックの根元に CargoBed を付け、荷台のトリガーを渡す。何度実行しても同じ結果。</summary>
+    [MenuItem("Roomies/Delivery/4 Add Cargo Bed (no damage on truck)")]
+    internal static void AddCargoBeds()
+    {
+        foreach (var path in new[] { "Assets/_Prefabs/Delivery/DeliveryTruck.prefab", "Assets/_Prefabs/Mansion/MansionTruck.prefab" })
+        {
+            var root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                var zone = root.GetComponentsInChildren<Collider>(true).Where(c => c.isTrigger).OrderByDescending(c => c.transform == root.transform).FirstOrDefault();
+                var bed = root.GetComponent<CargoBed>() ?? root.AddComponent<CargoBed>();
+                bed.EditorSetZone(zone);
+                PrefabUtility.SaveAsPrefabAsset(root, path);
+                Debug.Log($"[Delivery] {path}: CargoBed（荷台のトリガー {(zone != null ? zone.name : "なし")}）");
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+        }
+    }
 }
 #endif

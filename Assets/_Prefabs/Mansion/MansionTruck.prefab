@@ -234,6 +234,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2840135000953196377}
   - component: {fileID: 5541182519134428016}
+  - component: {fileID: 2733621958629719646}
   m_Layer: 0
   m_Name: MansionTruck
   m_TagString: Untagged
@@ -279,6 +280,19 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 3, y: 2, z: 4}
   m_Center: {x: 0, y: 1.5, z: 0}
+--- !u!114 &2733621958629719646
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2301584583536726232}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f2295a8f782230e42acb39b7714e922f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CargoBed
+  bedZone: {fileID: 5541182519134428016}
 --- !u!1 &3130008751221113142
 GameObject:
   m_ObjectHideFlags: 0

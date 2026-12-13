@@ -147,6 +147,10 @@ public class DeliveryItem : NetworkBehaviour
         // 一度でも誰かが持てば、そのあとの落下・衝突・地震はすべて数える
         if (carry != null && carry.ServerLastHolderClientId == ulong.MaxValue) return;
 
+        // 持っている間の当たり（手で動かしている）と、トラックの荷台への当たり・荷台の中で積み重ねたときの当たりは数えない（2026/12/14）
+        if (carry != null && carry.IsHeld) return;
+        if (CargoBed.IsCargoContact(collision, transform.position)) return;
+
         GameBalance balance = GameBalance.Current;
         float fragility = isRareItem.Value ? balance.rareBoxFragility : balance.normalBoxFragility;
         int damage = balance.BoxDamage(startValue.Value, fragility, collision.relativeVelocity.magnitude);
@@ -229,7 +233,9 @@ public class DeliveryItem : NetworkBehaviour
 
         Transform label = priceLabel.transform;
         Vector3 toCamera = label.position - cachedCamera.transform.position;
-        bool show = IsSpawned && toCamera.sqrMagnitude < labelHideDistance * labelHideDistance;
+        // 自分が手で持っている間は、目の前に大きく出てしまうので値札を隠す
+        bool heldByMe = carry != null && carry.HandHold && PlayerInteract.Local != null && carry.IsHeldBy(PlayerInteract.Local.OwnerClientId);
+        bool show = IsSpawned && !heldByMe && toCamera.sqrMagnitude < labelHideDistance * labelHideDistance;
         if (priceLabel.enabled != show) priceLabel.enabled = show;
         if (!show) return;
 
