@@ -153,6 +153,34 @@
 - Unityのウィンドウ・プロセスを検出できず、画面・コンソール・Play Mode未確認。batchmode起動なし、シーン変更なし。提供画像をRoomies_save_reports/fix_20261208/before_*_supplied.pngに保存。修正後画像なし。
 - 文書とコードの不一致：AGENTS.mdはUIThemeをエディタ用とするがUITheme冒頭コメントはランタイム生成用と記載。今回そこは変更なし。
 
+## 2026/12/07｜発光材質の調整
+
+- Bloom 1.5を維持。指定8材質のEmission RGBを1.6倍、alphaは維持。除外3材質は変更なし。控えと前後表はRoomies_save_reports/emission_backup_20261207とemission_changes_20261207.md。
+- 材質だけを単独コミット。既存未コミット変更のstatus一致を確認。
+- 比較撮影はRestoreSceneManagerSetup例外で失敗。材質変更前に撮影が開始したため出力画像は調整後の検証には使用しない。にじみの目視は未確認。
+
+## 2026/12/07｜Bloom前後の撮影とオフライン比較ページ
+
+- ユーザーから指定された RoomiesBloomCapture.BatchCapture を Unity 6000.4.7f1 の描画ありbatchmodeで実行（PID 56480、-nographics は付けない）。画面付きUnityは開き直していない。
+- 朝・夜各4視点（ネオン、カジノ、通り、PC）の前後16画像・比較8画像PNG、8組のJPEG（1600×450）を保存。D:/Bonchan/Roomies_save_reports/bloom_compare_20261207/ に原本・cameras.txt・capture-unity.log。
+- 比較ページ D:/TK230088/Leica/brain/tmp_bloom_compare/index.html を作成。JPEG合計838,292 bytes、朝1.1/夜1.0→1.5の表示、狭い画面では前後を縦並び。外部依存なし。390pxと1440px幅の画像表示を確認し、スクリーンショットをcaptureフォルダへ保存。時間帯フィルターのブラウザー自動クリックはツールの待機タイムアウトで未確認。公開はしていない。
+- ローカルfile URLは禁止されていたため、127.0.0.1だけの一時サーバーで表示を確認し、確認後にサーバーを正常終了。確認用タブは保持指定していない（自動後片付け対象）。
+- 撮影直前と直後の11シーン/プロファイル全ファイルのSHA256が一致し、git statusも完全一致。hashes-before.json / hashes-after.json / verification.json / git-status-before.txt / git-status-after.txt を保存。現在シーン・プロファイルのgit差分なし。
+- 撮影自体とページ出力は成功ログあり。ただしfinallyの初期シーン復帰で ArgumentException: Invalid SceneManagerSetup: No loaded scene found. One active scene is required. Number of active scenes: 0（RoomiesBloomCapture.cs:138）。初期シーンが無いbatchmodeでRestoreSceneManagerSetupを呼ぶため。画像保存後の終了処理だけでコード1となった。担当のソースは変更せず、このエラーを隠さず報告する。
+- 今回のシーン/prefabコミットは27b8ea6（pushなし）。追加のコード・設定・テスト参照修正・PROGRESSは「シーンとprefabだけ」の指定に従い未コミット。全EditMode結果は前記の306通過・1失敗（既存♠字形不足）・1スキップ。複数人Steamプレイは未確認。
+
+## 2026/12/07｜Unityを終了し6メニュー配置・全EditModeを実行
+
+- Unity.exe の CommandLine で D:/Bonchan/Roomies_save を開いた PID 23800 を確認。CloseMainWindow() の要求だけで正常終了（強制終了なし）。Unity 6000.4.7f1 の batchmode で実行し、画面付きエディタは再起動していない。
+- 新規 RoomiesBatchSetup.RunAll は各メニューを ExecuteMenuItem で呼び、必要なシーンを EditorSceneManager で開いて保存し、生成物・参照を検証。館1→GameRoom入口2→GameRoomUI表示3→配達事故4→PC購入後表示4→MainMenuSteam友達の始め方が最終全てPASS。館は20品・ゴミ4個、必須参照あり。
+- 初回は未保存の空シーンから館をAdditive生成しようとして館1だけ失敗。入口を保存済みGameRoomから開始する形に修正して再実行、6件PASS。初回も attempt-1 に保存している。
+- Unityコンパイル・NGO IL処理通過。前任 MansionJobRulesTests は asmdef から Assembly-CSharp を直接参照していたため、既存のテスト規約どおりリフレクションへ変更（期待値は変更なし）。
+- 全EditMode: 308件中306通過・1失敗・1スキップ。館3件は通過。失敗は RoomiesCasinoTests.CasinoTextsHaveTheirGlyphs：MPLUSU-Black SDF で ♠ が見つからない（フォールバック表は空、既存フォントの問題。フォントの修正は今回行わない）。スキップは UnitySkills の Cinemachine 未導入分岐テスト：導入済みなので対象外。
+- 詳細ログ・メニュー別結果・NUnit XML・事前控え: D:/Bonchan/Roomies_save_reports/batch_setup_20261207/。テストXMLは editmode-results.xml。初回UI配置前のシーン控えは before/。
+- ユーザー指定の「シーンとprefabだけ」を守り、今回の4シーン・館prefab・付随metaだけをコミット。既存の Player.prefab / casino_window_glass.mat や撮影担当の変更は対象外。batch入口・館テスト参照修正・PROGRESS・生成されたBuild Settings/NetworkPrefabs等の設定やimport更新はローカルに残し、今回のアセットコミットへ含めない。GameRoom保存によるライトNearPlaneのUnity正規化2箇所を含む。
+- 撮影（Bloom前後）は別担当のメソッド名の連絡待ち。まだ撮影を実行していない。複数人Steam実プレイ・生成シーンの画面目視は未確認。
+- 今回見つけた既存文書/コードの食い違い：テストの既存方式・コメントは本体をリフレクション参照するが、旧館テストだけ直接参照していたため修正。前回記録の既存操作チップ実行時生成とAGENTS規約の差異は未変更。
+
 ## 2026/12/07｜Effects 制作用 Look Preview・Bloom 比較
 - 朝夜の共有Profileと照明プレビュー、任意シーン配置・Undo、比較撮影コードを追加。控え後に本編参照4プロファイルと再生成2コードのthresholdだけ1.5へ統一、材質候補一覧を記録。両csprojビルド確認／Unity操作・撮影・Undo目視は未実施。
 
