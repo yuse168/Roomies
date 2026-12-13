@@ -257,7 +257,7 @@ internal static partial class RoomiesMansionArt
             BuildTruckLook(c);
             var mesh = MeshKit.SaveInto(meshPath, c.K("Model").ToCompactMesh("mansion_truck", out var used));
             SetModel($"{MansionPrefabs}/MansionTruck.prefab", mesh, used.Select(i => i == (int)M.Velvet ? TruckPaint() : mats[i]).ToArray(), Vector3.zero,
-                new[] { (new Vector3(0, .45f, 0), new Vector3(3f, .3f, 4.2f)), (new Vector3(-1.48f, 1.0f, 0), new Vector3(.12f, .9f, 4.2f)), (new Vector3(1.48f, 1.0f, 0), new Vector3(.12f, .9f, 4.2f)), (new Vector3(0, 1.1f, -3.1f), new Vector3(2.6f, 2.2f, 2.0f)), (new Vector3(0, 1.0f, -2.08f), new Vector3(3f, 1f, .12f)) },
+                new[] { (new Vector3(0, .45f, 0), new Vector3(3f, .3f, 4.2f)), (new Vector3(-1.48f, 1.0f, 0), new Vector3(.12f, .9f, 4.2f)), (new Vector3(1.48f, 1.0f, 0), new Vector3(.12f, .9f, 4.2f)), (new Vector3(0, 1.1f, -3.1f), new Vector3(2.6f, 2.2f, 2.0f)), (new Vector3(0, 1.0f, -2.08f), new Vector3(3f, 1f, .12f)), (new Vector3(0, .95f, -4.3f), new Vector3(1.9f, .8f, 1.9f)) },   // 最後はボンネット（前は当たり判定が無く、荷物が通り抜けて地面に落ちていた）
                 rampFrom: new Vector3(0, .6f, 2.1f), rampTo: new Vector3(0, 0, 4.4f), signAt: new Vector3(0, 2.9f, -2.04f), signYaw: 180f);
         }
         AssetDatabase.SaveAssets();

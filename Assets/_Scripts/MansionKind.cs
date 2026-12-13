@@ -1,2 +1,2 @@
-/// <summary>Concept 03 = Clean; concept 07_boro_b = Ruined. Art can replace either scene independently.</summary>
+/// <summary>Clean = コンセプト 01（MansionJob シーン）、Ruined = コンセプト 06＋07（MansionJob_Ruined シーン）。2026/12/14 にシーンを分けた。</summary>
 public enum MansionKind : byte { Clean, Ruined }

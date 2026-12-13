@@ -223,6 +223,18 @@
   貧乏神ずもう `Roomies/Sumo/Build Stage In Open Scene`（GameRoom の `Roomies_BinbouSumo`）・`Build Sumo UI`（GameRoomUI の `BinbouSumoUI`）。ルールの数字は `GameBalance` の sumo〇〇。
   演出の間に操作を止めるのは `GameInputBlock`（PlayerMovement・PlayerInteract が見る）
 
+- 館（片付けバイト）の本番の見た目（2026/12/14） … `Roomies/Mansion/Art/1 Build Clean`（綺麗な館＝コンセプト 01、`MansionJob` シーン）・
+  `2 Build Ruined`（ボロい館＝06 を元に 07、`MansionJob_Ruined` シーン。無ければ 1 のシーンを写して作る）・`3 Build Gimmick Looks`（お宝 5 種・トラック・ゴミ捨て場・帰りのベルの `Visual/Model`）・
+  `4 Layout Map Prefab`（MansionMap の着く場所・お宝・トラックなどの位置と向き）・`5 Build Job UI`（GameRoomUI の `MansionJobUI` の板）・`6 Point Flyer To Scenes`（JobFlyer の館のシーン名）。
+  コードは `RoomiesMansionArt*.cs`（寸法と配置はコードの数字。シーンで手直しした位置は作り直すと消える）。形は `RoomiesMeshKit`（宝箱と共通）。
+  館の環境はシーンの `Mansion_Clean` / `Mansion_Ruined`（スクリプトなし。歩く当たり判定は `Collision` の箱、足音の素材名は描かない Renderer に持たせる）。
+  質感の絵は `python ArtSource/Mansion/make_mansion_art.py`（肖像画などは仮。Codex の絵は `Assets/_Art/Mansion/Paintings/` の同じ名前で差し替えて 1・2 を実行し直す）。
+  反射プローブは作ったときに写して保存する（`probe_clean.exr` / `probe_ruined.exr`）
+- 宝箱（レア箱）の見た目（2026/12/14） … `Roomies/Delivery/5 Build Treasure Chest Look`（`RoomiesTreasureChestBuilder`。絵は `ArtSource/Treasure/make_chest_art.py`）
+- 家具の置き先のプレビュー・右下に手で持つ（2026/12/14） … `Roomies/Furniture/3 Build Placement Preview`（GameRoom の FurnitureEditController の子）・
+  `Roomies/Player/Set Hand Hold`（ハンマーと宝箱の `CarryableObject.handHold`。`RoomiesFurnitureFeel`）
+- トラックの荷台（2026/12/14） … `Roomies/Delivery/4 Add Cargo Bed (no damage on truck)`（配達と館のトラックの `CargoBed`）
+
 組み立てのコードは各クラスの `EditorBuildUI()` に `#if UNITY_EDITOR` で残してある。
 実行中は動かないので、置き直したいときだけ配置ツールから呼ぶ。
 参照は `[SerializeField]` でシーンに保存される。

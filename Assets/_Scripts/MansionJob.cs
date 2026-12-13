@@ -11,9 +11,9 @@ public sealed class MansionJob : HomeAppliance
     public static MansionJob Instance { get; private set; }
     public static bool Moving => Instance != null && (Instance.phase.Value == 1 || Instance.phase.Value == 3);
     public static bool HoldsClock => Instance != null && Instance.phase.Value != 0;
-    [Tooltip("Clean: concept 03。仮マップは Ruined と共用してよい。")]
+    [Tooltip("綺麗な館のシーン（コンセプト 01。Roomies/Mansion/Art/1 Build Clean が作る）")]
     [SerializeField] private string cleanScene = "MansionJob";
-    [Tooltip("Ruined: concept 07_boro_b。種類別のシーンへ後から差し替える。")]
+    [Tooltip("ボロい館のシーン（コンセプト 06 を元に 07 の良い所。Roomies/Mansion/Art/2 Build Ruined が作る）")]
     [SerializeField] private string ruinedScene = "MansionJob";
     private string mansionScene;
     private readonly NetworkVariable<MansionKind> kind = new(MansionKind.Clean);
