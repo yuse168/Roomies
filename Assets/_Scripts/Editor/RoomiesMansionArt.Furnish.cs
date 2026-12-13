@@ -676,10 +676,18 @@ internal static partial class RoomiesMansionArt
         {
             float s = c.R(1.0f, 1.6f);
             var k = c.K("Web");
-            k.Push(p, Quaternion.Euler(0, yaw, 0));
-            // 隅から斜めに張った膜（絵の左上が隅）
-            k.Panel((int)M.Cobweb, new Vector3(s * .5f, -s * .5f, 0), new Vector2(s, s), Quaternion.Euler(0, -45, 0), new Rect(0, 0, 1, 1));
-            k.Pop();
+            // 隅の 2 枚の壁に、壁に沿って貼る（絵の左上＝クモの巣の中心を、隅の上に合わせる）。yaw は部屋の内側への向き
+            float sx = Mathf.Sign(Mathf.Sin(yaw * Mathf.Deg2Rad)), sz = Mathf.Sign(Mathf.Cos(yaw * Mathf.Deg2Rad));
+            foreach (bool onXWall in new[] { true, false })
+            {
+                Vector3 normal = onXWall ? new Vector3(sx, 0, 0) : new Vector3(0, 0, sz);
+                Vector3 along = onXWall ? new Vector3(0, 0, sz) : new Vector3(sx, 0, 0);
+                float panelYaw = Mathf.Atan2(-normal.x, -normal.z) * Mathf.Rad2Deg;   // 板の正面（−Z）を部屋の内側へ
+                Vector3 localX = Quaternion.Euler(0, panelYaw, 0) * Vector3.right;
+                bool flip = Vector3.Dot(localX, along) < 0;
+                var center = p + along * (s * .5f) + normal * .02f + Vector3.down * (s * .5f);
+                k.Panel((int)M.Cobweb, center, new Vector2(s, s), Quaternion.Euler(0, panelYaw, 0), flip ? new Rect(1, 0, -1, 1) : new Rect(0, 0, 1, 1));
+            }
         }
         // 階段と手すりにかかった布（コンセプトの垂れた布）
         foreach (float x in new[] { -3.8f, -1.2f, 1.2f })

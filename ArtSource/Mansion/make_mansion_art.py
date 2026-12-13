@@ -425,3 +425,60 @@ def window_light(w=64, h=256):
 
 if __name__ == "__main__":
     window_light()   # main() のあとに作る（この関数は main より後ろで定義している）
+
+
+# ---------------------------------------------------------------- Codex の絵（12/14 届いた本物）で置き替える
+CODEX = os.path.join(os.path.dirname(__file__), "codex")
+
+
+def _load_rgb(name):
+    im = Image.open(os.path.join(CODEX, name)).convert("RGBA")
+    a = np.asarray(im).astype(float) / 255
+    return a[..., :3]   # 透けは使わない（クモの巣以外は不透明の絵）
+
+
+def apply_codex():
+    """ArtSource/Mansion/codex/ にある絵で、仮の絵を置き替える。壁紙と敷物は、凹凸・つやと「破れた版」もこの絵から作り直す。"""
+    if not os.path.isdir(CODEX):
+        return
+    os.makedirs(PAINT, exist_ok=True)
+    for n in ("portrait_gentleman", "portrait_lady", "landscape_mesa", "landscape_dusk"):
+        p = os.path.join(CODEX, n + ".png")
+        if os.path.exists(p):
+            img(_load_rgb(n + ".png")).save(os.path.join(PAINT, n + ".png"))
+    p = os.path.join(CODEX, "cobweb_albedo.png")
+    if os.path.exists(p):
+        Image.open(p).convert("RGBA").save(os.path.join(OUT, "cobweb_albedo.png"))
+    p = os.path.join(CODEX, "wallpaper_albedo.png")
+    if os.path.exists(p):
+        rgb = _load_rgb("wallpaper_albedo.png")
+        lum = rgb.mean(-1)
+        m = np.clip((lum - np.percentile(lum, 55)) * 4, 0, 1)   # 明るい所＝金の模様
+        save("wallpaper_albedo.png", img(rgb))
+        save("wallpaper_normal.png", normal(m * .3 + noise(*lum.shape, 6, 2, 103) * .08, 2.0))
+        save("wallpaper_mg.png", mg(m * .15, .18 + m * .28))
+        wallpaper_torn(rgb, m, size=rgb.shape[0])
+    p = os.path.join(CODEX, "carpet_albedo.png")
+    if os.path.exists(p):
+        rgb = _load_rgb("carpet_albedo.png")
+        h, w = rgb.shape[:2]
+        lum = rgb.mean(-1)
+        motif = np.clip((lum - np.percentile(lum, 70)) * 4, 0, 1)
+        pile = noise(h, w, 3, 2, 301)
+        save("carpet_albedo.png", img(rgb))
+        save("carpet_normal.png", normal(pile * .3 + motif * .15, 2.5))
+        save("carpet_mg.png", mg(motif * .3, .08 + motif * .15))
+        # 破れた版（すり切れ・穴・汚れ）
+        worn = np.clip((noise(h, w, 50, 5, 302) - .5) * 3, 0, 1)
+        out = mix(rgb, np.zeros((h, w, 3)) + [.42, .3, .26], worn * .6)
+        holes = np.clip((noise(h, w, 70, 5, 303) - .7) * 12, 0, 1)
+        out = mix(out, np.zeros((h, w, 3)) + [.14, .09, .07], holes)
+        dirt = np.clip((noise(h, w, 120, 4, 304) - .5) * 2, 0, 1)
+        out = mix(out, np.zeros((h, w, 3)) + [.3, .22, .18], dirt * .35)
+        save("carpet_torn_albedo.png", img(out))
+        save("carpet_torn_normal.png", normal(pile * .3 + motif * .15 - holes * .8, 2.5))
+        save("carpet_torn_mg.png", mg(motif * .3 * (1 - holes), .08 + motif * .15))
+
+
+if __name__ == "__main__":
+    apply_codex()   # 仮の絵を作ったあとに、届いた本物で置き替える
