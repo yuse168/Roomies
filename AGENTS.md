@@ -212,6 +212,10 @@
   株トレードは `StockMarket`（GameRoom に 1 つ。値段はホストが決めて配る。調整値と銘柄は `GameBalance` の stock〇〇。町の出来事との連動は `ServerNudge`）。
   確認は `Roomies/PC/Check (Play Mode)`
 
+- 館の送迎受付の見た目（2026/12/13） … `Roomies/Mansion/4 Build Town Office Visual`（`RoomiesMansionOfficeBuilder`）。プレハブ `MansionOffice` の `Visual/Placeholder` だけを作り直す。
+  絵は `ArtSource/Mansion/make_office_art.py`。このプレハブの正面（カウンター）はローカルの −Z
+- 今日の収支と朝の切り替え（2026/12/13） … `Roomies/UI/Rebuild Result And Morning Screens`（家賃の画面は触らない）。項目ごとのうちわけは `DayLedger`（サーバーだけ）
+
 - 導入コミック・遊び方の説明・仕上げ・貧乏神ずもう（2026/12/04。**Unity 未起動のまま書いたので、配置ツールはまだ実行していない**）
   … 導入コミック `Roomies/Story/Build Intro Comic`（GameRoomUI の `IntroComicUI`。台本は `Assets/_Story/IntroComic.txt`、絵は `Assets/_Art/Comic/<コマID>.png`、
   依頼書は `Docs/comic_art_brief.md`）・`Place Intro Comic Sync`（GameRoom の `IntroComicSync`。ホストが進める）。
