@@ -31,7 +31,7 @@ internal static partial class RoomiesArtLibraryBuilder
         ColorMat("blue", "7AA6C6"); ColorMat("paper", "FAF2DD"); ColorMat("screen", "66C6BD", .1f, true);
         var items = FurnitureCatalog.Items;
         foreach (var item in items) Bake(item.id, "Furniture", () => Furniture(item.id), item.placeholderSize, true);
-        Bake("planter", "Props", Planter);
+        Bake("planter", "Props", Planter); PlanterLeaves();
         Bake("drink_can", "Props", Can);
         Bake("tissue_box", "Props", Tissue);
         Bake("magazine_stack", "Props", Magazines);
@@ -256,11 +256,56 @@ internal static partial class RoomiesArtLibraryBuilder
         Box("Pickup hatch",V(-.04f,.33f,.36f),V(.65f,.21f,.035f),"ink"); Box("Hatch rim",V(-.04f,.21f,.395f),V(.7f,.045f,.08f),"silver");
         for(int i=0;i<4;i++) Box("Vent",V(.32f,.24f+i*.04f,.36f),V(.14f,.012f,.012f),"ink",.002f);
     }
+    // 2026/12/08（#13）：ふちを空洞の輪にして、土の上面をふちの上面より 3cm 下げる（前は土がふちより上に出ていた）
     static void Planter()
     {
-        Cylinder("Pot",V(0,.2f,0),.22f,.4f,"coral"); Cylinder("Lip",V(0,.39f,0),.245f,.065f,"coral"); Cylinder("Soil",V(0,.425f,0),.207f,.018f,"wood");
-        for(int i=0;i<7;i++){float a=i*2.4f; Vector3 p=V(Mathf.Cos(a)*.19f,.68f+(i%3)*.12f,Mathf.Sin(a)*.19f); Line("Stem",V(0,.4f,0),p,.018f,"green"); Ellipsoid("Leaf",p,V(.23f,.33f,.12f),i%2==0?"green":"teal");}
+        Cylinder("Pot",V(0,.18f,0),.22f,.36f,"coral"); Ring("Lip",V(0,.3575f,0),.245f,.2f,.13f,"coral"); Cylinder("Soil",V(0,.383f,0),.205f,.018f,"wood");
+        // 葉は焼いたメッシュに入れず、焼いたあとにプレハブの子として置く（PlanterLeaves。焼くと絵の UV が消えるため）
     }
+
+    /// <summary>
+    /// 鉢の葉（2026/12/08 #13）：前の丸い葉（Ellipsoid）をやめ、透明の絵の葉のカードを交差させる（RoomiesPlantCards）。
+    /// 焼いた planter プレハブの子「Pot leaves」として置く（土の上面 .39）。
+    /// </summary>
+    static void PlanterLeaves()
+    {
+        string path = $"{Root}/Props/planter.prefab";
+        var root = PrefabUtility.LoadPrefabContents(path);
+        try
+        {
+            foreach (Transform c in root.transform.Cast<Transform>().ToArray()) if (c.name == "Pot leaves") Object.DestroyImmediate(c.gameObject);
+            RoomiesPlantCards.PotLeaves(root.transform, V(0, .39f, 0), .78f);
+            foreach (var r in root.GetComponentsInChildren<MeshRenderer>()) if (r.name == "Pot leaves") r.gameObject.isStatic = false;
+            PrefabUtility.SaveAsPrefabAsset(root, path);
+        }
+        finally { PrefabUtility.UnloadPrefabContents(root); }
+    }
+
+    /// <summary>鉢の植木（planter）だけを焼き直す（家具や他の小物は焼き直さない）。</summary>
+    internal static void RebakePlanter()
+    {
+        // 素材は今あるものをそのまま使う（ColorMat は Material Finish で整えたつやを戻してしまうので呼ばない）
+        foreach (var name in new[] { "coral", "wood", "green", "teal" }) Palette[name] = AssetDatabase.LoadAssetAtPath<Material>($"{Root}/Materials/{name}.mat");
+        Bake("planter", "Props", Planter);
+        PlanterLeaves();
+        AssetDatabase.SaveAssets();
+    }
+
+    /// <summary>上が空いた輪（鉢のふち）。p は真ん中、外の半径・内の半径・高さ。外の面・内の面・上の面。</summary>
+    static void Ring(string name, Vector3 p, float outer, float inner, float height, string color)
+    {
+        const int segments = 24;
+        var verts = new List<Vector3>(); var tris = new List<int>();
+        float h = height / 2, b = Mathf.Min(.01f, (outer - inner) * .3f);
+        // 断面：内の下 → 内の上 → 上の内 → 上の外 → 外の上 → 外の下（外から見て時計回りにならないよう、法線は後で計算）
+        Vector2[] profile = { V2(inner, -h), V2(inner, h - b), V2(inner + b, h), V2(outer - b, h), V2(outer, h - b), V2(outer, -h) };
+        foreach (var ring in profile) for (int i = 0; i <= segments; i++) { float a = i * 2 * Mathf.PI / segments; verts.Add(V(ring.x * Mathf.Cos(a), ring.y, ring.x * Mathf.Sin(a))); }
+        for (int j = 0; j < profile.Length - 1; j++) for (int i = 0; i < segments; i++)
+        { int a = j * (segments + 1) + i; tris.AddRange(new[] { a, a + 1, a + segments + 1, a + 1, a + segments + 2, a + segments + 1 }); }
+        var mesh = new Mesh(); mesh.SetVertices(verts); mesh.SetTriangles(tris, 0); mesh.RecalculateNormals(); mesh.RecalculateBounds();
+        Part(name, mesh, p, Vector3.zero, color);
+    }
+    static Vector2 V2(float x, float y) => new Vector2(x, y);
     static void Can(){ Cylinder("Can",V(0,.065f,0),.034f,.13f,"mustard"); Cylinder("Top",V(0,.132f,0),.033f,.007f,"silver"); Box("Pull tab",V(0,.138f,0),V(.012f,.004f,.022f),"ink",.002f); Box("Label",V(0,.07f,.034f),V(.035f,.047f,.004f),"cream"); }
     static void Tissue(){Box("Box",V(0,.065f,0),V(.24f,.13f,.13f),"teal"); Box("Opening",V(0,.132f,0),V(.13f,.009f,.025f),"ink"); Box("Tissue",V(0,.18f,0),V(.095f,.11f,.006f),"paper",.002f,V(0,0,12));}
     static void Magazines(){for(int i=0;i<3;i++){Box("Pages",V(i*.012f,.015f+i*.026f,0),V(.21f,.02f,.29f),"paper",.003f,V(0,i*9,0)); Box("Cover",V(i*.012f,.027f+i*.026f,0),V(.22f,.004f,.3f),i==0?"coral":i==1?"mustard":"teal",.001f,V(0,i*9,0));} Box("Cover picture",V(.025f,.085f,0),V(.12f,.005f,.15f),"cream");}

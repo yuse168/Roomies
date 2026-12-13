@@ -27,7 +27,10 @@ public enum SharedMoneyReason
     FoodBill,           // 夜の食費（共同口座から払う）
     CasinoKey,          // カジノの上の階の鍵（買い切り）
     CasinoBet,          // カジノの新しいゲーム（ルーレットなど）の賭け金
-    CasinoPayout        // カジノの新しいゲームの払い戻し
+    CasinoPayout,       // カジノの新しいゲームの払い戻し
+    StoreWage,          // コンビニのレジ打ちのバイト代（朝だけ。お客さん 1 人ごと）
+    StockBuy,           // 部屋の PC の株トレード：株を買った代金（手数料込み）
+    StockSell           // 部屋の PC の株トレード：株を売った代金（手数料を引いた額）
 }
 
 public class SharedMoneyManager : NetworkBehaviour
@@ -236,6 +239,7 @@ public class SharedMoneyManager : NetworkBehaviour
         int oldBalance = sharedMoney.Value;
         sharedMoney.Value = Mathf.Max(0, newBalance);
         transactionSequence++;
+        DayLedger.ServerRecord(reason, sharedMoney.Value - oldBalance, context);
 
         string sign = signedAmount >= 0 ? "+" : "";
         Debug.Log(

@@ -320,17 +320,17 @@ internal static partial class RoomiesNature
     }
 
     // ================================================================ 町の庭の木
-    // 庭（花壇）の木の位置（元の球の木の幹の位置。土の上 y=0.3）と種類
+    // 庭（花壇）の木の位置（元の球の木の幹の位置。土の上面 y=0.22。2026/12/08 に土をふちより下げた：RoomiesGardenSoilFix）と種類
     static readonly (Vector3 pos, TreeKind kind, float yaw, float scale)[] GardenTrees =
     {
-        (new Vector3(-33.05f, .3f, 15.05f), TreeKind.GardenA, 20, 1.0f),
-        (new Vector3(-26.05f, .3f, 20.05f), TreeKind.GardenB, 140, .95f),
-        (new Vector3(-15.05f, .3f, 16.05f), TreeKind.GardenA, 250, 1.05f),
-        (new Vector3(-13.05f, .3f, 21.05f), TreeKind.GardenB, 80, 1.0f),
-        (new Vector3(31.05f, .3f, 19.05f), TreeKind.GardenA, 310, .95f),
-        (new Vector3(35.05f, .3f, 11.05f), TreeKind.GardenB, 200, 1.05f),
-        (new Vector3(-36.05f, .3f, -20.05f), TreeKind.GardenA, 60, 1.0f),
-        (new Vector3(36.05f, .3f, -21.05f), TreeKind.GardenB, 170, .95f),
+        (new Vector3(-33.05f, .22f, 15.05f), TreeKind.GardenA, 20, 1.0f),
+        (new Vector3(-26.05f, .22f, 20.05f), TreeKind.GardenB, 140, .95f),
+        (new Vector3(-15.45f, .22f, 17.15f), TreeKind.GardenA, 250, .82f),
+        (new Vector3(-13.05f, .22f, 21.05f), TreeKind.GardenB, 80, 1.0f),
+        (new Vector3(31.05f, .22f, 19.05f), TreeKind.GardenA, 310, .95f),
+        (new Vector3(35.05f, .22f, 11.05f), TreeKind.GardenB, 200, 1.05f),
+        (new Vector3(-36.05f, .22f, -20.05f), TreeKind.GardenA, 60, 1.0f),
+        (new Vector3(36.05f, .22f, -21.05f), TreeKind.GardenB, 170, .95f),
     };
 
     static void PlaceTownTrees()

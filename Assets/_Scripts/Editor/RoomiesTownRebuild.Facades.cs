@@ -20,7 +20,8 @@ internal static partial class RoomiesTownRebuild
     const string Workplaces = "Workplaces - facades and loading details";
     const string House = "Shared house - lounge and terrace";
 
-    enum Kind { Shop, Window, Door, Shutter }
+    // Doorway：枠と段だけ（扉の板は別の動くプレハブ。警察署の入口 PoliceDoor、2026/12/08）
+    enum Kind { Shop, Window, Door, Shutter, Doorway }
 
     struct Opening
     {
@@ -64,13 +65,17 @@ internal static partial class RoomiesTownRebuild
     static IEnumerable<Facade> Facades()
     {
         // CORNER STORE：正面（+z 向き）。1階は5区画（真ん中が扉）、2階は部屋の窓
-        var corner = new Facade { name = "CORNER STORE front", wall = "wall_corner", frame = "frame_corner", origin = new Vector3(18.6f, 0, -8.7f), yaw = 0, width = 15f, height = 5.38f };
-        Storefront(corner, 5, .5f, 2, 3.7f, 4.95f);
-        yield return corner;
+        // （2026/11/24 から、CORNER STORE はコンビニとして Roomies/Store/1 Build Building が建てる。StoreBuiltSeparately の間は作らない）
+        if (!StoreBuiltSeparately)
+        {
+            var corner = new Facade { name = "CORNER STORE front", wall = "wall_corner", frame = "frame_corner", origin = new Vector3(18.6f, 0, -8.7f), yaw = 0, width = 15f, height = 5.38f };
+            Storefront(corner, 5, .5f, 2, 3.7f, 4.95f);
+            yield return corner;
+        }
         var cornerSide = new Facade { name = "CORNER STORE west side", wall = "wall_corner", frame = "frame_corner", origin = new Vector3(18.6f, 0, -18.7f), yaw = -90, width = 10f, height = 5.9f, thick = .2f };
         foreach (float x in new[] { 2.2f, 5f, 7.8f }) cornerSide.openings.Add(new Opening(x - .65f, x + .65f, 3.7f, 4.95f, Kind.Window, x < 4 ? "glass_home_dark" : "glass_home_lit"));
         cornerSide.openings.Add(new Opening(6.9f, 8.7f, .9f, 2.4f, Kind.Window, "glass_shop"));
-        yield return cornerSide;
+        if (!StoreBuiltSeparately) yield return cornerSide;
 
         // NEIGHBORHOOD WORKS：正面。1階は5区画（2番目が扉）、上は小さな明かり取り
         var works = new Facade { name = "NEIGHBORHOOD WORKS front", wall = "wall_works", frame = "frame_works", origin = new Vector3(-14.1f, 0, -9.2f), yaw = 0, width = 12f, height = 4.38f };
@@ -152,7 +157,7 @@ internal static partial class RoomiesTownRebuild
     {
         float fw = o.kind == Kind.Shop ? .08f : .07f;
         float x0 = o.x0, x1 = o.x1, y0 = o.y0, y1 = o.y1;
-        bool floor = o.kind == Kind.Door || o.kind == Kind.Shutter;
+        bool floor = o.kind == Kind.Door || o.kind == Kind.Shutter || o.kind == Kind.Doorway;
         // 枠（開口の内側。壁の面より少し奥）
         Box(t, "Window frame", x0, x0 + fw, y0, y1, .02f, .13f, frame);
         Box(t, "Window frame", x1 - fw, x1, y0, y1, .02f, .13f, frame);
@@ -163,7 +168,8 @@ internal static partial class RoomiesTownRebuild
         {
             case Kind.Shop:
             case Kind.Window:
-                Box(t, "Window glazing", x0 + fw, x1 - fw, y0 + fw, y1 - fw, .03f, .05f, Mat(o.glass));
+                // glass が null の窓はガラスを置かない（外から本物の室内が見える。警察署の正面。12/9）
+                if (o.glass != null) Box(t, "Window glazing", x0 + fw, x1 - fw, y0 + fw, y1 - fw, .03f, .05f, Mat(o.glass));
                 if (x1 - x0 > 1.4f) Box(t, "Window mullion", (x0 + x1) / 2 - .03f, (x0 + x1) / 2 + .03f, y0 + fw, y1 - fw, .04f, .1f, frame);
                 if (o.kind == Kind.Shop) Box(t, "Window transom", x0 + fw, x1 - fw, y1 - .48f, y1 - .42f, .04f, .1f, frame);
                 Box(t, "Window sill", x0 - .06f, x1 + .06f, y0 - .07f, y0 + .01f, 0, T + .07f, sill);
@@ -172,6 +178,9 @@ internal static partial class RoomiesTownRebuild
                 Box(t, "Door", x0 + fw, x1 - fw, y0, y1 - fw, .02f, .07f, frame);
                 Box(t, "Window glazing", x0 + fw + .12f, x1 - fw - .12f, y0 + 1.0f, y1 - fw - .14f, .07f, .085f, Mat(o.glass));
                 Box(t, "Door handle", x1 - fw - .2f, x1 - fw - .15f, y0 + .95f, y0 + 1.2f, .07f, .14f, Mat("handle"));
+                Box(t, "Door step", x0 - .2f, x1 + .2f, 0, .1f, T, T + .45f, sill);
+                break;
+            case Kind.Doorway:
                 Box(t, "Door step", x0 - .2f, x1 + .2f, 0, .1f, T, T + .45f, sill);
                 break;
             case Kind.Shutter:
@@ -228,7 +237,7 @@ internal static partial class RoomiesTownRebuild
             var go = new GameObject(name) { isStatic = true }; go.transform.SetParent(host, false);
             var c = go.AddComponent<BoxCollider>(); c.center = (min + max) / 2; c.size = max - min;
         }
-        Body("CORNER STORE body", new Vector3(18.4f, 0, -18.7f), new Vector3(33.6f, 6f, -8.7f));
+        if (!StoreBuiltSeparately) Body("CORNER STORE body", new Vector3(18.4f, 0, -18.7f), new Vector3(33.6f, 6f, -8.7f));
         Body("NEIGHBORHOOD WORKS body", new Vector3(-14.1f, 0, -18.2f), new Vector3(-2.1f, 5f, -9.2f));
     }
 

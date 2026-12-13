@@ -134,6 +134,7 @@ public class MainMenuManager : MonoBehaviour
     {
         SaveSystem.ClearPendingLoad();
         loadedSave = null;
+        IntroComicSync.RequestOnNextGame = true;   // 入ったら導入コミックから（確かめる道具で直接入るときは出さない）
         OnHostClicked();
     }
 

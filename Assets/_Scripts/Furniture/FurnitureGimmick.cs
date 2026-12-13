@@ -169,6 +169,7 @@ public class FurnitureGimmick : HomeAppliance
             Announce("お金が足りない", $"¥{cost:N0} 必要だった……", NightEventManager.StyleInfo);
             return false;
         }
+        PlayerEarning.ServerAddSpent(client, cost);   // 結果画面の「いちばん使った人」
 
         GiveSpeedRpc(speed, seconds, RpcTarget.Single(client, RpcTargetUse.Temp));
         Announce(title, body, NightEventManager.StyleFun);
@@ -202,6 +203,7 @@ public class FurnitureGimmick : HomeAppliance
             Announce("お金が足りない", $"1プレイ ¥{arcadeCost:N0}", NightEventManager.StyleInfo);
             return;
         }
+        PlayerEarning.ServerAddSpent(client, arcadeCost);   // 結果画面の「いちばん使った人」
 
         int prize = Random.value < arcadeMissChance
             ? 0

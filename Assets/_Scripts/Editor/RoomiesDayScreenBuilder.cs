@@ -43,6 +43,31 @@ internal static class RoomiesDayScreenBuilder
         Build(rebuild: true);
     }
 
+    /// <summary>
+    /// 「今日の収支」と「朝の切り替え」だけを作り直す（家賃の画面は触らない）。2026/12/13 の作り直しで中身の形が変わったため。
+    /// GameRoom と GameRoomUI を両方開いて実行する。何度実行しても同じ結果。
+    /// </summary>
+    [MenuItem("Roomies/UI/Rebuild Result And Morning Screens")]
+    internal static void RebuildResultAndMorning()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode)
+        {
+            Debug.LogError("[UI] Play Modeを抜けてから実行してください。");
+            return;
+        }
+        GameObject root = GameObject.Find(RootName);
+        if (root == null || Object.FindAnyObjectByType<DayManager>() == null)
+        {
+            Debug.LogError("[UI] UI_DayScreens か DayManager が見つかりません。GameRoom と GameRoomUI を開いてから実行してください。");
+            return;
+        }
+        var transition = Ensure<DayTransitionUI>(root.transform, "DayTransitionUI", true, ui => ui.EditorBuildUI());
+        var result = Ensure<DayResultUI>(root.transform, "DayResultUI", true, ui => ui.EditorBuildUI());
+        if (!AssignGameUIRefs(root, ("transitionUI", transition), ("resultUI", result))) return;
+        EditorSceneManager.MarkSceneDirty(root.scene);
+        Debug.Log("[UI] 今日の収支と朝の切り替えを作り直しました（GameRoomUI を保存してください）");
+    }
+
     private static void Build(bool rebuild)
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode)

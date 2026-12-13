@@ -36,12 +36,19 @@ public class Bed : HomeAppliance
     {
         sleeper.OnValueChanged += OnSleeperChanged;
         DayManager.OnMorningArrived += OnMorning;
+        if (IsServer) NetworkManager.OnClientDisconnectCallback += OnClientDisconnected;
     }
 
     public override void OnNetworkDespawn()
     {
         sleeper.OnValueChanged -= OnSleeperChanged;
         DayManager.OnMorningArrived -= OnMorning;
+        if (IsServer && NetworkManager != null) NetworkManager.OnClientDisconnectCallback -= OnClientDisconnected;
+    }
+
+    private void OnClientDisconnected(ulong clientId)
+    {
+        if (sleeper.Value == clientId) ServerWake();
     }
 
     private void OnMorning()

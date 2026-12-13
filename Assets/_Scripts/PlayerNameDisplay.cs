@@ -24,7 +24,8 @@ public class PlayerNameDisplay : NetworkBehaviour
     public Transform nameCanvasTransform;
     public TextMeshProUGUI nameText;
 
-    private NetworkVariable<FixedString32Bytes> playerName = new NetworkVariable<FixedString32Bytes>(
+    // Steam の名前は最大 32 文字。日本語でも切れないよう 128 バイト（UTF-8 で 125 バイトまで）にする（2026/12/14。前は 29 バイト＝約 9 文字で切れていた）
+    private NetworkVariable<FixedString128Bytes> playerName = new NetworkVariable<FixedString128Bytes>(
         "Player",
         NetworkVariableReadPermission.Everyone,
         NetworkVariableWritePermission.Server
@@ -55,7 +56,7 @@ public class PlayerNameDisplay : NetworkBehaviour
             string steamName = GetLocalSteamName();
             if (!string.IsNullOrWhiteSpace(steamName))
             {
-                SubmitNameServerRpc(TruncateForFixedString(steamName));
+                SubmitNameServerRpc(TruncateForFixedString(steamName), GetLocalSteamId());
             }
 
             int savedColor = Mathf.Clamp(
@@ -67,6 +68,12 @@ public class PlayerNameDisplay : NetworkBehaviour
 
         UpdateNameText(playerName.Value.ToString());
         ApplyCharacterColor(characterColorIndex.Value);
+    }
+
+    private static ulong GetLocalSteamId()
+    {
+        try { return SteamManager.Initialized ? SteamUser.GetSteamID().m_SteamID : 0; }
+        catch { return 0; }
     }
 
     /// <summary>自分のSteam表示名（Steam未初期化ならnull）。</summary>
@@ -84,6 +91,7 @@ public class PlayerNameDisplay : NetworkBehaviour
 
     /// <summary>同期されている表示名。セーブの突き合わせなどに使う。</summary>
     public string PlayerName => playerName.Value.ToString();
+    public ulong ServerSteamId { get; private set; }
 
     /// <summary>
     /// サーバーで表示名が決まった瞬間に発火する（サーバーのみ）。
@@ -92,25 +100,28 @@ public class PlayerNameDisplay : NetworkBehaviour
     public static event System.Action<PlayerNameDisplay> ServerPlayerNamed;
 
     [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
-    private void SubmitNameServerRpc(string name)
+    private void SubmitNameServerRpc(string name, ulong steamId)
     {
         if (string.IsNullOrWhiteSpace(name)) return;
+        ServerSteamId = steamId;
         playerName.Value = TruncateForFixedString(name);
         ServerPlayerNamed?.Invoke(this);
     }
 
-    // FixedString32Bytes（UTF-8で最大29バイト）に収まるよう安全に切り詰める。
+    // FixedString128Bytes（UTF-8で最大125バイト）に収まるよう安全に切り詰める。
     // 日本語名はマルチバイトなので文字数ではなくバイト数で判定する。
     private static string TruncateForFixedString(string s)
     {
-        const int maxBytes = 29;
+        const int maxBytes = 125;
         var sb = new System.Text.StringBuilder();
         int bytes = 0;
-        foreach (char c in s)
+        var elements = System.Globalization.StringInfo.GetTextElementEnumerator(s);
+        while (elements.MoveNext())
         {
-            int b = System.Text.Encoding.UTF8.GetByteCount(c.ToString());
+            string element = elements.GetTextElement();
+            int b = System.Text.Encoding.UTF8.GetByteCount(element);
             if (bytes + b > maxBytes) break;
-            sb.Append(c);
+            sb.Append(element);
             bytes += b;
         }
         return sb.ToString();
@@ -122,7 +133,7 @@ public class PlayerNameDisplay : NetworkBehaviour
         characterColorIndex.OnValueChanged -= OnColorChanged;
     }
 
-    private void OnNameChanged(FixedString32Bytes oldName, FixedString32Bytes newName)
+    private void OnNameChanged(FixedString128Bytes oldName, FixedString128Bytes newName)
     {
         UpdateNameText(newName.ToString());
     }

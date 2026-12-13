@@ -24,7 +24,7 @@ internal static partial class RoomiesTownRebuild
     const string CombinedDir = "Assets/_Art/Restyle/Town/Combined";
     const string CombinedName = "Combined";
     const float ShadowMinSize = .9f;
-    static readonly string[] PrefabGroups = { FacadeGroup, HouseGroup, RooftopGroup, PropGroup, NightLightGroup, "Town jail", "Town main house", "Town casino", CasinoGroup2F, CasinoGroup3F, "Town road", EnclosureGroup, FootbridgeGroup };
+    static readonly string[] PrefabGroups = { FacadeGroup, HouseGroup, RooftopGroup, PropGroup, NightLightGroup, "Town jail", "Town main house", "Town casino", CasinoGroup2F, CasinoGroup3F, "Town road", EnclosureGroup, FootbridgeGroup, StoreGroup };
     static readonly string[] BackdropGroups = { "Ground beyond the fence", "Outer town", "Mountains" };
 
     [MenuItem("Roomies/Art/Town/9 Combine For Speed")]
@@ -54,6 +54,9 @@ internal static partial class RoomiesTownRebuild
     {
         int parts = 0, made = 0;
         var root = PrefabUtility.LoadPrefabContents(NeighborhoodPrefab);
+        // カジノの小物は「ふつうの面＋光る面」の 2 つの素材を持つ形が多い（照明・電球の列・塔の飾りなど）。
+        // これも素材ごとに分けてまとめる（まとめないと、1 つずつ別に描くことになり、描画回数が増える）
+        combineMultiMaterial = true;
         try
         {
             foreach (var name in names)
@@ -65,7 +68,7 @@ internal static partial class RoomiesTownRebuild
             }
             PrefabUtility.SaveAsPrefabAsset(root, NeighborhoodPrefab);
         }
-        finally { PrefabUtility.UnloadPrefabContents(root); }
+        finally { combineMultiMaterial = false; PrefabUtility.UnloadPrefabContents(root); }
         AssetDatabase.SaveAssets();
         Debug.Log($"[Town] combined {string.Join(", ", names)}: {parts} parts -> {made} meshes");
     }
@@ -92,6 +95,34 @@ internal static partial class RoomiesTownRebuild
         return (parts, made);
     }
 
+    // 同一材質の結合後、位置と巻き順が同一の三角形は一枚だけ残す。
+    // 逆向きの面は別物として残し、警察署とメインの家だけに適用する。
+    static void RemoveExactDuplicateTriangles(Mesh mesh)
+    {
+        var vertices = mesh.vertices;
+        var triangles = mesh.triangles;
+        var keep = new List<int>(triangles.Length);
+        var seen = new HashSet<(Vector3, Vector3, Vector3)>();
+        for (int i = 0; i + 2 < triangles.Length; i += 3)
+        {
+            int ia = triangles[i], ib = triangles[i + 1], ic = triangles[i + 2];
+            Vector3 a = vertices[ia], b = vertices[ib], c = vertices[ic];
+            if (CompareVertex(b, a) < 0 && CompareVertex(b, c) <= 0) { var temp = a; a = b; b = c; c = temp; }
+            else if (CompareVertex(c, a) < 0 && CompareVertex(c, b) < 0) { var temp = a; a = c; c = b; b = temp; }
+            if (!seen.Add((a, b, c))) continue;
+            keep.Add(ia); keep.Add(ib); keep.Add(ic);
+        }
+        mesh.SetTriangles(keep, 0, false);
+    }
+
+    static int CompareVertex(Vector3 a, Vector3 b)
+    {
+        int x = a.x.CompareTo(b.x); if (x != 0) return x;
+        int y = a.y.CompareTo(b.y); return y != 0 ? y : a.z.CompareTo(b.z);
+    }
+    /// <summary>true の間は、素材を 2 つ以上持つ形も、素材ごとに分けてまとめる（CombineGroups の中だけ）。</summary>
+    static bool combineMultiMaterial;
+
     static string Slug(string s) => new string(s.ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : '_').ToArray());
 
     /// <summary>group の下の見た目だけの部品を、素材・区画・影の有無ごとに1つにまとめる。前にまとめた物もまとめ直す。</summary>
@@ -104,15 +135,20 @@ internal static partial class RoomiesTownRebuild
         foreach (var r in candidates)
         {
             var mf = r.GetComponent<MeshFilter>();
-            var mat = r.sharedMaterial;
             Vector3 c = toLocal.MultiplyPoint3x4(r.bounds.center);
             bool already = r.transform.parent != null && r.transform.parent.name == CombinedName;
-            bool shadow = shadows && (already ? r.shadowCastingMode != ShadowCastingMode.Off : CastsShadow(r, mat));
-            // cell が 0 以下なら区画に分けない（素材と影の有無だけで分ける）
-            var key = cell > 0 ? (mat, Mathf.FloorToInt(c.x / cell), Mathf.FloorToInt(c.z / cell), shadow) : (mat, 0, 0, shadow);
-            if (!buckets.TryGetValue(key, out var list)) buckets[key] = list = new List<CombineInstance>();
-            // まとめ直しのときは、まとめた物を1つの部品として数える（区画は中心で決まるので同じ所に入る）
-            list.Add(new CombineInstance { mesh = mf.sharedMesh, subMeshIndex = 0, transform = toLocal * r.localToWorldMatrix });
+            var mats = r.sharedMaterials;
+            // 素材が 2 つ以上の形は、面の組（サブメッシュ）ごとに、その素材の束へ入れる
+            for (int sub = 0; sub < mats.Length; sub++)
+            {
+                var mat = mats[sub];
+                bool shadow = shadows && (already ? r.shadowCastingMode != ShadowCastingMode.Off : CastsShadow(r, mat));
+                // cell が 0 以下なら区画に分けない（素材と影の有無だけで分ける）
+                var key = cell > 0 ? (mat, Mathf.FloorToInt(c.x / cell), Mathf.FloorToInt(c.z / cell), shadow) : (mat, 0, 0, shadow);
+                if (!buckets.TryGetValue(key, out var list)) buckets[key] = list = new List<CombineInstance>();
+                // まとめ直しのときは、まとめた物を1つの部品として数える（区画は中心で決まるので同じ所に入る）
+                list.Add(new CombineInstance { mesh = mf.sharedMesh, subMeshIndex = sub, transform = toLocal * r.localToWorldMatrix });
+            }
         }
 
         // 新しいメッシュを先に作る（前のアセットのメッシュを読むので、消すのはそのあと）
@@ -121,6 +157,7 @@ internal static partial class RoomiesTownRebuild
         {
             var mesh = new Mesh { name = $"{kv.Key.mat.name}_{kv.Key.cx}_{kv.Key.cz}{(kv.Key.shadow ? "" : "_ns")}", indexFormat = IndexFormat.UInt32 };
             mesh.CombineMeshes(kv.Value.ToArray(), true, true, false);
+            if (assetName == "town_jail" || assetName == "town_main_house") RemoveExactDuplicateTriangles(mesh);
             mesh.RecalculateBounds();
             meshes.Add((mesh, kv.Key.mat, kv.Key.shadow));
         }
@@ -164,8 +201,16 @@ internal static partial class RoomiesTownRebuild
     {
         if (RoomiesMaterialFinishBuilder.InMining(r.transform)) return false;
         var mf = r.GetComponent<MeshFilter>();
-        if (mf == null || mf.sharedMesh == null || mf.sharedMesh.subMeshCount != 1) return false;
-        if (r.sharedMaterials.Length != 1 || r.sharedMaterial == null) return false;
+        if (mf == null || mf.sharedMesh == null) return false;
+        if (combineMultiMaterial)
+        {
+            if (r.sharedMaterials.Length != mf.sharedMesh.subMeshCount || r.sharedMaterials.Any(m => m == null)) return false;
+        }
+        else
+        {
+            if (mf.sharedMesh.subMeshCount != 1) return false;
+            if (r.sharedMaterials.Length != 1 || r.sharedMaterial == null) return false;
+        }
         if (!r.enabled || !r.gameObject.activeInHierarchy) return false;
         // LOD の付いた物（木など）と、ほかのプレハブの中身はまとめない（距離で細かさを変えるため）
         if (r.GetComponentInParent<LODGroup>(true) != null || PrefabUtility.IsPartOfPrefabInstance(r)) return false;
@@ -181,7 +226,7 @@ internal static partial class RoomiesTownRebuild
     {
         if (r.shadowCastingMode == ShadowCastingMode.Off) return false;
         string n = mat.name;
-        if (n.Contains("glass") || n.Contains("window") || n.Contains("bulb") || n.Contains("interior")) return false;
+        if (n.Contains("glass") || n.Contains("window") || n.Contains("bulb") || n.Contains("interior") || n.Contains("glow")) return false;
         var s = r.bounds.size;
         return Mathf.Max(s.x, Mathf.Max(s.y, s.z)) >= ShadowMinSize;
     }

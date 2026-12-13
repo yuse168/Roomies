@@ -34,18 +34,20 @@ internal static partial class RoomiesTownRebuild
         // 外壁（町の外壁と同じ作り：厚い板に窓と扉の開口）
         var front = new Facade { name = "Station front", wall = "police_brick", frame = "frame_h_navy", origin = new Vector3(PX1, 0, iz0), yaw = 180, width = PX1 - PX0, height = PTop, thick = PT, band = true, collider = false };
         float L(float worldX) => PX1 - worldX;   // 正面の外壁の左端（東）からの位置
-        front.openings.Add(new Opening(L(PDoorX1), L(PDoorX0), 0, PDoorH, Kind.Door, "glass_home_lit"));
-        foreach (var (x0, x1) in new[] { (5.6f, 7.0f), (8.0f, 9.4f), (10.4f, 11.8f) }) front.openings.Add(new Opening(L(x1), L(x0), 1.15f, 2.45f, Kind.Window, "glass_home_lit"));
-        front.openings.Add(new Opening(L(4.4f), L(3.9f), 1.15f, 2.45f, Kind.Window, "glass_home_lit"));
+        front.openings.Add(new Opening(L(PDoorX1), L(PDoorX0), 0, PDoorH, Kind.Doorway));   // 扉の板は開く PoliceDoor（PoliceDoorBuilder）
+        // 正面の窓はガラス無し（12/9 ゆせさん「正面からの格子は警察署の外から覗きたいからテクスチャいらない」）。
+        // 格子の窓の奥は面会の廊下、入口の横の細い窓の奥は待合室で、どちらも本物の室内。横と裏の窓は部屋の絵（interior mapping）のまま
+        foreach (var (x0, x1) in new[] { (5.6f, 7.0f), (8.0f, 9.4f), (10.4f, 11.8f) }) front.openings.Add(new Opening(L(x1), L(x0), 1.15f, 2.45f, Kind.Window, null));
+        front.openings.Add(new Opening(L(4.4f), L(3.9f), 1.15f, 2.45f, Kind.Window, null));
         Build(g, front);
         var left = new Facade { name = "Station west", wall = "police_brick", frame = "frame_h_navy", origin = new Vector3(ix0, 0, PZ0), yaw = -90, width = PZ1 - PZ0, height = PTop, thick = PT, band = true, collider = false };
-        left.openings.Add(new Opening(3.0f, 4.2f, 1.15f, 2.45f, Kind.Window, "glass_home_lit"));
-        left.openings.Add(new Opening(6.0f, 7.2f, 1.15f, 2.45f, Kind.Window, "glass_home_dark"));
+        left.openings.Add(new Opening(3.0f, 4.2f, 1.15f, 2.45f, Kind.Window, "interior_police_reception"));
+        left.openings.Add(new Opening(6.0f, 7.2f, 1.15f, 2.45f, Kind.Window, "interior_police_office"));
         Build(g, left);
         var right = new Facade { name = "Station east", wall = "police_brick", frame = "frame_h_navy", origin = new Vector3(ix1, 0, PZ1), yaw = 90, width = PZ1 - PZ0, height = PTop, thick = PT, band = true, collider = false };
         Build(g, right);
         var back = new Facade { name = "Station back", wall = "police_brick", frame = "frame_h_navy", origin = new Vector3(PX0, 0, iz1), yaw = 0, width = PX1 - PX0, height = PTop, thick = PT, band = true, collider = false };
-        back.openings.Add(new Opening(1.2f, 2.4f, 1.6f, 2.4f, Kind.Window, "glass_home_dark"));
+        back.openings.Add(new Opening(1.2f, 2.4f, 1.6f, 2.4f, Kind.Window, "interior_police_office"));
         Build(g, back);
         // 当たり判定（正面は入口を空ける）
         Solid(g, "Station wall collider", new Vector3(PX0, 0, PZ0), new Vector3(PDoorX0, PTop, iz0));
@@ -55,9 +57,8 @@ internal static partial class RoomiesTownRebuild
         Solid(g, "Station wall collider", new Vector3(ix1, 0, PZ0), new Vector3(PX1, PTop, PZ1));
         Solid(g, "Station wall collider", new Vector3(PX0, 0, iz1), new Vector3(PX1, PTop, PZ1));
         // 屋根：天井の上の厚い板・防水面・パラペット・室外機・アンテナ
-        Box(g, "Station roof slab", PX0, PX1, JCeil, 3.8f, PZ0, PZ1, Mat("roof_flat"));
+        Box(g, "Station roof slab", PX0, PX1, JCeil, 3.84f, PZ0, PZ1, Mat("roof_flat"));
         Solid(g, "Station roof collider", new Vector3(PX0, JCeil, PZ0), new Vector3(PX1, 3.8f, PZ1));
-        Box(g, "Station roof deck", PX0 + .3f, PX1 - .3f, 3.8f, 3.84f, PZ0 + .3f, PZ1 - .3f, Mat("roof_flat"));
         Box(g, "Station coping", PX0 - .05f, PX1 + .05f, PTop, PTop + .08f, PZ0 - .05f, PZ1 + .05f, Mat("police_stone"));
         Box(g, "Station AC unit", 8.0f, 9.4f, 3.84f, 4.6f, 19.5f, 20.5f, Mat("ac_unit"));
         Cyl(g, "Station AC fan", new Vector3(8.7f, 4.62f, 20f), new Vector3(.8f, .02f, .8f), Mat("metal_dark"));
@@ -76,14 +77,14 @@ internal static partial class RoomiesTownRebuild
         var stone = Mat("police_stone"); var navy = Mat("frame_h_navy"); var dark = Mat("metal_dark");
         float face = PZ0;
         // 上の石の帯（看板の台）と、角の石
-        Box(g, "Station stone band", PX0 - .06f, PX1 + .06f, 3.05f, 3.9f, face - .08f, face, stone);
+        Box(g, "Station stone band", PX0 - .06f, PX1 + .06f, 3.05f, 3.9f, face - .20f, face - .16f, stone);
         foreach (float x in new[] { PX0, PX1 - .4f })
             for (float y = .3f; y < 3.0f; y += .5f)
-                Box(g, "Quoin stone", x - .03f, x + .43f, y, y + .38f, face - .05f, face, stone);
+                Box(g, "Quoin stone", x - .03f, x + .43f, y, y + .38f, face - .20f, face - .16f, stone);
         // 看板の文字（元の COMMUNITY JAIL）を石の帯の上へ。通りの側から読める向きのまま
         var sign = oldJail != null ? oldJail.Find("Sign - COMMUNITY JAIL") : null;
-        if (sign != null) { sign.localPosition = new Vector3(7.6f, 3.47f, face - .115f); sign.localRotation = Quaternion.identity; sign.localScale = Vector3.one; }
-        Box(g, "Station sign plate", 5.4f, 9.8f, 3.2f, 3.75f, face - .1f, face - .08f, navy);
+        if (sign != null) { sign.localPosition = new Vector3(7.6f, 3.47f, face - .235f); sign.localRotation = Quaternion.identity; sign.localScale = Vector3.one; }
+        Box(g, "Station sign plate", 5.4f, 9.8f, 3.2f, 3.75f, face - .22f, face - .20f, navy);
         // 入口：ひさし・青い警察灯（POLICE の文字）・扉の両わきの灯
         Box(g, "Station canopy", PDoorX0 - .45f, PDoorX1 + .45f, 2.7f, 2.82f, face - 1.0f, face, navy);
         Box(g, "Station canopy edge", PDoorX0 - .45f, PDoorX1 + .45f, 2.62f, 2.7f, face - 1.02f, face - .95f, stone);
@@ -103,7 +104,7 @@ internal static partial class RoomiesTownRebuild
         Cyl(g, "Flag pole", new Vector3(.45f, 3.2f, face - .4f), new Vector3(.08f, 3.2f, .08f), Mat("handle"));
         Cyl(g, "Flag pole base", new Vector3(.45f, .1f, face - .4f), new Vector3(.4f, .1f, .4f), stone);
         Box(g, "Flag", .48f, 1.6f, 5.55f, 6.25f, face - .41f, face - .39f, Mat("flag_blue"));
-        Box(g, "Flag stripe", .48f, 1.6f, 5.83f, 5.97f, face - .415f, face - .385f, Mat("flag_white"));
+        Box(g, "Flag stripe", .48f, 1.6f, 5.83f, 5.97f, face - .435f, face - .405f, Mat("flag_white"));
         // 植え込みと、通りの側の注意書きの柱
         Box(g, "Station hedge", 4.0f, 12.3f, 0, .7f, face - .65f, face - .1f, Mat("planter_leaf"));
         Box(g, "Hedge planter", 3.95f, 12.35f, 0, .3f, face - .7f, face - .05f, stone);
@@ -123,7 +124,7 @@ internal static partial class RoomiesTownRebuild
         var floor = GameObject.CreatePrimitive(PrimitiveType.Quad);
         floor.name = "Lobby tile floor"; Object.DestroyImmediate(floor.GetComponent<Collider>());
         floor.transform.SetParent(g, false);
-        floor.transform.localPosition = new Vector3((ix0 + PCellWallX) / 2, JFloor + .002f, (iz0 + iz1) / 2);
+        floor.transform.localPosition = new Vector3((ix0 + PCellWallX) / 2, JFloor + .015f, (iz0 + iz1) / 2);
         floor.transform.localRotation = Quaternion.Euler(90, 0, 0);
         floor.transform.localScale = new Vector3(PCellWallX - ix0, iz1 - iz0, 1);
         floor.GetComponent<MeshRenderer>().sharedMaterial = CheckerTile(PCellWallX - ix0, iz1 - iz0);
@@ -185,7 +186,7 @@ internal static partial class RoomiesTownRebuild
         Box(g, "Water cooler", 4.2f, 4.6f, JFloor, 1.0f, 16.0f, 16.4f, Mat("ac_unit"));
         Cyl(g, "Water bottle", new Vector3(4.4f, 1.25f, 16.2f), new Vector3(.28f, .25f, .28f), Mat("jail_frosted"));
         Cyl(g, "Lobby plant pot", new Vector3(4.25f, JFloor + .25f, 21.8f), new Vector3(.4f, .25f, .4f), Mat("roof_terra"));
-        Cyl(g, "Lobby plant", new Vector3(4.25f, JFloor + .8f, 21.8f), new Vector3(.55f, .35f, .55f), Mat("planter_leaf"));
+        PotPlant(g, new Vector3(4.25f, JFloor + .5f, 21.8f), .2f, .62f, Mat("roof_terra"));   // 葉のカードとふち（2026/12/08 #13。前は丸い円柱）
         // 奥の壁の時計と、警察の紋章
         Cyl(g, "Wall clock", new Vector3(1.9f, 2.6f, iz1 - .03f), new Vector3(.4f, .02f, .4f), Mat("flag_white")).transform.localRotation = Quaternion.Euler(90, 0, 0);
         Cyl(g, "Wall clock rim", new Vector3(1.9f, 2.6f, iz1 - .02f), new Vector3(.44f, .015f, .44f), Mat("metal_dark")).transform.localRotation = Quaternion.Euler(90, 0, 0);

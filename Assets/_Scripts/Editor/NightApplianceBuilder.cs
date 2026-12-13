@@ -24,10 +24,11 @@ internal static class NightApplianceBuilder
     private const string BreakerPath = PrefabFolder + "/HouseBreaker.prefab";
     private const string MaterialFolder = "Assets/Resources/RoomiesArt/Materials";
 
-    // 置き場所（家の中。シーンビューで動かしてよい）
+    // 置き場所（シーンビューで動かしてよい）
     // 共用スペース（床 y=3.3、壁は x 13.1〜22.8 / z 14.0〜23.5）の北側の壁ぎわ
     private static readonly Vector3 FridgePosition = new Vector3(21.8f, 3.3f, 22.9f);
-    private static readonly Vector3 BreakerPosition = new Vector3(19.3f, 4.7f, 23.2f);
+    // ブレーカーは1階の北側外壁、地面から手が届く高さ。
+    private static readonly Vector3 BreakerPosition = new Vector3(19.3f, 1.4f, 23.9f);
 
     [MenuItem("Roomies/Night/Rebuild Appliance Prefabs")]
     private static void RebuildPrefabs()
@@ -47,7 +48,7 @@ internal static class NightApplianceBuilder
             return;
         }
 
-        Place<NightFridge>(FridgePath, FridgePosition, 180f);
+        Place<NightFridge>(FridgePath, FridgePosition, RoomiesRoomFixes.FridgeYaw);   // 扉はローカル −Z。0° で扉が部屋の内側（2026/12/14。前の 180° は扉が壁を向いていた）
         Place<HouseBreaker>(BreakerPath, BreakerPosition, 180f);
     }
 

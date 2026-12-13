@@ -37,6 +37,10 @@ public class DayManager : NetworkBehaviour
     private DayTransitionUI transitionUI;
     private DayResultUI resultUI;
     private RentPaymentUI rentPaymentUI;
+    private bool gameOverResultReady;
+    private bool gameOverDisplayPending;
+    private int resultRent, resultDays, resultTopEarned, resultTopSpent;
+    private string resultTopEarner, resultTopSpender;
 
     [Header("家具のマルチ同期")]
     [Tooltip("NetworkObject + NetworkFurniture を付けた家具プレハブ。NetworkManagerのNetworkPrefabにも登録すること。")]
@@ -47,6 +51,9 @@ public class DayManager : NetworkBehaviour
 
     // 朝への切り替え演出中フラグ（サーバー側でタイマー・再入を止める）
     private readonly NetworkVariable<bool> isTransitioning = new(false);
+    private readonly NetworkVariable<bool> sleepyMorning = new(false);
+    public bool SleepyMorning => sleepyMorning.Value;
+    public void ServerSetSleepyMorning(bool value) { if (IsServer) sleepyMorning.Value = value; }
     private int furnitureDeliveryCount;
 
     // 各プレイヤーの「その日の開始時点」の稼ぎ（今日の収支計算用）
@@ -220,6 +227,7 @@ public class DayManager : NetworkBehaviour
         isGameOver.OnValueChanged += OnGameOverChanged;
         if (IsServer)
         {
+            if (NetworkManager.SceneManager != null) NetworkManager.SceneManager.OnSceneEvent += OnGameOverSceneEvent;
             remainingTime.Value = turnDuration;
             SnapshotDayStartEarnings();
         }
@@ -232,6 +240,8 @@ public class DayManager : NetworkBehaviour
     public override void OnNetworkDespawn()
     {
         StopAllCoroutines();
+        if (IsServer && NetworkManager != null && NetworkManager.SceneManager != null)
+            NetworkManager.SceneManager.OnSceneEvent -= OnGameOverSceneEvent;
         currentDay.OnValueChanged -= OnDayChanged;
         currentTime.OnValueChanged -= OnTimeChanged;
         isGameOver.OnValueChanged -= OnGameOverChanged;
@@ -258,7 +268,9 @@ public class DayManager : NetworkBehaviour
 
     private void Update()
     {
+        ShowPendingGameOver();
         if (!IsSpawned || isGameOver.Value) return;
+        UpdateSky();
 
         UpdateTimerUI();
 
@@ -274,8 +286,8 @@ public class DayManager : NetworkBehaviour
         }
 #endif
 
-        // 朝への切り替え演出中はタイマーを止める
-        if (isTransitioning.Value) return;
+        // 朝への切り替え演出中はタイマーを止める。導入コミック（IntroComicSync）の間も止める
+        if (isTransitioning.Value || IntroComicSync.HoldsClock || MansionJob.HoldsClock) return;
 
         remainingTime.Value -= Time.deltaTime;
 
@@ -330,12 +342,19 @@ public class DayManager : NetworkBehaviour
     private IEnumerator NightEndRoutine(int nextDay, bool collectRent)
     {
         isTransitioning.Value = true;
+        skipPresentation = false;
 
-        // ---- 1) 今日の収支リザルト ----
-        string resultData = BuildResultData(out int playerCount);
+        // ---- 1) 今日の収支リザルト（ホストは Backspace でとばせる） ----
+        string resultData = BuildResultData(out _);
         ShowDayResultClientRpc(resultData);
-        yield return new WaitForSeconds(DayResultUI.EstimatedDuration(playerCount));
-        HideDayResultClientRpc();
+        float resultSeconds = resultUI != null
+            ? resultUI.DurationFor(resultData)
+            : DayResultUI.DefaultDuration(resultData);
+        // 家賃の画面をはさまない日は、収支が消えていくのに重ねて夜を落とす（間に何もない時間を作らない）
+        float overlap = collectRent ? 0f : (resultUI != null ? resultUI.FadeOutSeconds : .4f) + .2f;
+        yield return WaitOrSkip(Mathf.Max(0f, resultSeconds - overlap), () => SkipDayResultClientRpc(),
+            collectRent ? DayResultUI.SkipFadeSeconds : 0f);   // とばしたら、消えていく収支に重ねてすぐ夜を落とす
+        if (collectRent) HideDayResultClientRpc();
 
         // ---- 2) 3日目だけ、全員へ家賃支払いフェーズを表示 ----
         if (collectRent)
@@ -366,20 +385,27 @@ public class DayManager : NetworkBehaviour
             float duration = canPay
                 ? RentPaymentUI.SuccessDuration
                 : RentPaymentUI.FailureDuration;
-            yield return new WaitForSecondsRealtime(duration);
-            HideRentPaymentClientRpc();
+            // 払えた日は、家賃の画面が自分で消えていくのに重ねて夜を落とす（RentPaymentUI は最後の 0.5 秒で消える）
+            yield return new WaitForSecondsRealtime(canPay ? Mathf.Max(0f, duration - .9f) : duration);
 
             if (!canPay)
             {
+                HideRentPaymentClientRpc();
                 isTransitioning.Value = false;
                 GameOver();
                 yield break;
             }
         }
 
-        // ---- 3) 翌朝の演出 ----
-        PlayDayTransitionClientRpc(nextDay);
-        yield return new WaitForSeconds(DayTransitionUI.BlackoutDelay);
+        // ---- 3) 翌朝の演出（暗くなる → 日付が変わる → 朝日で明るくなる） ----
+        skipPresentation = false;
+        float blackout = transitionUI != null ? transitionUI.BlackoutSeconds : DayTransitionUI.DefaultBlackoutSeconds;
+        float afterBlackout = transitionUI != null ? transitionUI.SecondsAfterBlackout : DayTransitionUI.DefaultSecondsAfterBlackout;
+        PlayDayTransitionClientRpc(currentDay.Value, nextDay);
+        yield return new WaitForSeconds(blackout);
+
+        HideDayResultClientRpc();   // 重ねて落とした収支を、暗いうちに片付ける
+        if (collectRent) HideRentPaymentClientRpc();   // 払えた日の家賃の画面も、夜を重ねてから片付ける
 
         // 暗転中に日付・時間を更新（OnTimeChangedで空も朝に変わる）
         currentDay.Value = nextDay;
@@ -390,10 +416,44 @@ public class DayManager : NetworkBehaviour
         SnapshotDayStartEarnings();      // 新しい日の基準を記録
         ActivateAllFurnitureEffects();   // 家具の効果を翌朝から有効化（同期）
 
-        yield return new WaitForSeconds(2.6f);
+        // 暗いあいだ（日付が変わる前）に押されたとばしも、ここで効かせる
+        yield return WaitOrSkip(afterBlackout, () => SkipDayTransitionClientRpc(), DayTransitionUI.SkipFadeSeconds);
 
         isTransitioning.Value = false;
     }
+
+    // ---- 演出をとばす（ホストだけ。ホストはサーバーなので RPC は要らない） ----
+    private bool skipPresentation;
+
+    /// <summary>収支の発表・朝の切り替えを、ホストがとばす。演出中でなければ何もしない。</summary>
+    public void HostSkipPresentation()
+    {
+        if (!IsServer || !isTransitioning.Value) return;
+        skipPresentation = true;
+    }
+
+    /// <summary>
+    /// 決まった秒数を待つ。途中でホストがとばしたら、全員へ早送りを知らせて短く待つ。
+    /// （入れ子の IEnumerator にしておくと、テストが MoveNext で流したときは待たずに進む）
+    /// </summary>
+    private IEnumerator WaitOrSkip(float seconds, System.Action onSkip, float skipSeconds)
+    {
+        float end = Time.time + seconds;
+        while (Time.time < end)
+        {
+            if (skipPresentation)
+            {
+                skipPresentation = false;
+                onSkip?.Invoke();
+                yield return new WaitForSeconds(Mathf.Min(skipSeconds, end - Time.time));
+                yield break;
+            }
+            yield return null;
+        }
+    }
+
+    /// <summary>家具の注文の結果（注文した本人の画面でだけ呼ばれる）：成功したか・カタログの番号・メッセージ。</summary>
+    public static event System.Action<bool, int, string> FurniturePurchaseResult;
 
     /// <summary>家具をネットワーク同期で生成する（サーバー権限・代金もここで引く）。</summary>
     [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
@@ -484,6 +544,7 @@ public class DayManager : NetworkBehaviour
             return false;
         }
 
+        PlayerEarning.ServerAddSpent(requester, item.cost);   // 結果画面の「いちばん使った人」
         furnitureDeliveryCount++;
         message = $"{item.displayName}を配達しました";
         return true;
@@ -506,13 +567,8 @@ public class DayManager : NetworkBehaviour
             NetworkManager.Singleton.LocalClientId != targetClientId)
             return;
 
-        FurnitureEditController controller =
-            FindAnyObjectByType<FurnitureEditController>();
-        if (controller != null)
-            controller.OnServerPurchaseResult(
-                success,
-                catalogIndex,
-                message);
+        // 部屋の PC の家具ショップ（RoomComputerUI）に結果を知らせる（注文した本人の画面だけ）
+        FurniturePurchaseResult?.Invoke(success, catalogIndex, message);
     }
 
     /// <summary>朝に全ての同期家具の効果を有効化する（サーバー）。</summary>
@@ -529,6 +585,7 @@ public class DayManager : NetworkBehaviour
     private void SnapshotDayStartEarnings()
     {
         dayStartEarning.Clear();
+        if (IsServer) DayLedger.ServerReset();   // 項目ごとのうちわけも、新しい日から数え直す
         var players = FindObjectsByType<PlayerEarning>();
         foreach (var pe in players)
         {
@@ -537,10 +594,22 @@ public class DayManager : NetworkBehaviour
         }
     }
 
-    // 今日の収支ランキングを "名前|金額" 改行区切り（降順）で作る
+    public bool ServerTryGetDayStart(ulong playerObjectId, out int amount)
+    {
+        amount = 0;
+        return IsServer && dayStartEarning.TryGetValue(playerObjectId, out amount);
+    }
+
+    public void ServerSetDayStart(ulong playerObjectId, int amount)
+    {
+        if (IsServer) dayStartEarning[playerObjectId] = amount;
+    }
+
+    // 今日の収支（うちわけ・ひとりずつ・合計）を配る文字にする。形は DayResultData を見る
     private string BuildResultData(out int playerCount)
     {
-        var list = new System.Collections.Generic.List<(string name, int amount)>();
+        var data = new DayResultData { day = currentDay.Value };
+        var list = data.players;
         var players = FindObjectsByType<PlayerEarning>();
 
         foreach (var pe in players)
@@ -559,19 +628,35 @@ public class DayManager : NetworkBehaviour
         }
 
         list.Sort((a, b) => b.amount.CompareTo(a.amount)); // 金額の降順
+        if (list.Count > DayResultData.MaxPlayers) list.RemoveRange(DayResultData.MaxPlayers, list.Count - DayResultData.MaxPlayers);
 
-        var sb = new System.Text.StringBuilder();
-        foreach (var e in list)
-            sb.AppendLine($"{e.name}|{e.amount}");
+        // うちわけと合計は共同口座の動き（家賃はこのあとに払うので入っていない）
+        var ledger = DayLedger.ServerSnapshot();
+        long total = 0;
+        foreach (var item in ledger) total += item.amount;
+        data.total = (int)System.Math.Clamp(total, int.MinValue, int.MaxValue);
+        data.SetCategories(ledger);
 
         playerCount = list.Count;
-        return sb.ToString().TrimEnd();
+        return data.Encode();
     }
 
     [Rpc(SendTo.ClientsAndHost)]
     private void ShowDayResultClientRpc(string data)
     {
         if (resultUI != null) resultUI.Play(data);
+    }
+
+    [Rpc(SendTo.ClientsAndHost)]
+    private void SkipDayResultClientRpc()
+    {
+        if (resultUI != null) resultUI.FastForward();
+    }
+
+    [Rpc(SendTo.ClientsAndHost)]
+    private void SkipDayTransitionClientRpc()
+    {
+        if (transitionUI != null) transitionUI.FastForward();
     }
 
     [Rpc(SendTo.ClientsAndHost)]
@@ -597,11 +682,11 @@ public class DayManager : NetworkBehaviour
     }
 
     [Rpc(SendTo.ClientsAndHost)]
-    private void PlayDayTransitionClientRpc(int day)
+    private void PlayDayTransitionClientRpc(int fromDay, int toDay)
     {
         if (transitionUI != null)
         {
-            transitionUI.Play(day);
+            transitionUI.Play(fromDay, toDay);
         }
     }
 
@@ -689,16 +774,92 @@ public class DayManager : NetworkBehaviour
     {
         if (!IsServer) return;
 
+        gameOverResultReady = false;
         isGameOver.Value = true;
-        ShowGameOverClientRpc(CurrentRentTotal);
+
+        // 2 人以上なら、ゲームオーバーの画面の前に貧乏神ずもう。終わったら BinbouSumoManager が ServerShowGameOver を呼ぶ
+        var sumo = BinbouSumoManager.Instance;
+        if (sumo != null && sumo.ServerTryStart(CurrentRentTotal))
+        {
+            Debug.Log("GAME OVER → 貧乏神ずもう");
+            return;
+        }
+
+        ServerShowGameOver(CurrentRentTotal);
 
         Debug.Log("GAME OVER");
     }
 
-    [Rpc(SendTo.ClientsAndHost)]
-    private void ShowGameOverClientRpc(int rent)
+    /// <summary>
+    /// ゲームオーバー（結果）の画面を全員に出す（サーバーのみ）。貧乏神ずもうが終わったあとにも呼ばれる。
+    /// 暮らした日数・いちばん稼いだ人・いちばん使った人はホストで数えて、同じ文字を全員へ配る。
+    /// </summary>
+    public void ServerShowGameOver(int rent)
     {
-        if (GameOverScreen.Instance != null) GameOverScreen.Instance.Show(rent);
+        if (!IsServer || !isGameOver.Value) return;
+
+        var names = new System.Collections.Generic.List<string>();
+        var earned = new System.Collections.Generic.List<int>();
+        var spent = new System.Collections.Generic.List<int>();
+        if (NetworkManager != null)
+        {
+            foreach (var client in NetworkManager.ConnectedClientsList)
+            {
+                var player = client.PlayerObject;
+                var pe = player != null ? player.GetComponent<PlayerEarning>() : null;
+                if (pe == null) continue;
+
+                var nd = player.GetComponent<PlayerNameDisplay>();
+                names.Add(nd != null ? nd.GetPlayerName() : "Player");
+                earned.Add(pe.RunEarned);
+                spent.Add(pe.RunSpent);
+            }
+        }
+
+        string topEarner = RunResult.PickTop(names, earned, out int topEarned);
+        string topSpender = RunResult.PickTop(names, spent, out int topSpent);
+        Debug.Log($"[Result] {CurrentDay}日 暮らした / 稼いだ {topEarner} ¥{topEarned} / 使った {topSpender} ¥{topSpent}");
+
+        RememberGameOver(rent, CurrentDay, topEarner, topEarned, topSpender, topSpent);
+        ShowGameOverClientRpc(rent, CurrentDay, topEarner, topEarned, topSpender, topSpent);
+    }
+
+    [Rpc(SendTo.ClientsAndHost)]
+    private void ShowGameOverClientRpc(int rent, int daysLived,
+                                       string topEarner, int topEarned,
+                                       string topSpender, int topSpent)
+    {
+        RememberGameOver(rent, daysLived, topEarner, topEarned, topSpender, topSpent);
+        ShowPendingGameOver();
+    }
+
+    private void RememberGameOver(int rent, int days, string earner, int earned, string spender, int spent)
+    {
+        resultRent = rent; resultDays = days; resultTopEarner = earner; resultTopEarned = earned;
+        resultTopSpender = spender; resultTopSpent = spent;
+        gameOverResultReady = true;
+        gameOverDisplayPending = true;
+    }
+
+    private void ShowPendingGameOver()
+    {
+        if (!gameOverDisplayPending || GameOverScreen.Instance == null) return;
+        GameOverScreen.Instance.Show(resultRent, resultDays, resultTopEarner, resultTopEarned, resultTopSpender, resultTopSpent);
+        gameOverDisplayPending = false;
+    }
+
+    private void OnGameOverSceneEvent(SceneEvent sceneEvent)
+    {
+        if (!IsServer || !gameOverResultReady || sceneEvent.SceneEventType != SceneEventType.SynchronizeComplete) return;
+        ShowGameOverToClientRpc(resultRent, resultDays, resultTopEarner, resultTopEarned, resultTopSpender, resultTopSpent,
+            RpcTarget.Single(sceneEvent.ClientId, RpcTargetUse.Temp));
+    }
+
+    [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
+    private void ShowGameOverToClientRpc(int rent, int days, string earner, int earned, string spender, int spent, RpcParams rpcParams = default)
+    {
+        RememberGameOver(rent, days, earner, earned, spender, spent);
+        ShowPendingGameOver();
     }
 
     /// <summary>
@@ -791,6 +952,10 @@ public class DayManager : NetworkBehaviour
 
         StopAllCoroutines();
 
+        gameOverResultReady = false;
+        gameOverDisplayPending = false;
+        sleepyMorning.Value = false;
+
         isGameOver.Value = false;
         isTransitioning.Value = false;
         rentSurcharge.Value = 0;
@@ -801,6 +966,8 @@ public class DayManager : NetworkBehaviour
 
         RespawnAllPlayers();
         SnapshotDayStartEarnings();
+        foreach (var pe in FindObjectsByType<PlayerEarning>())
+            pe.ServerResetRunStats();   // 結果画面の数は Day1 から数え直す
         HideGameOverClientRpc();
 
         Debug.Log("ゲームをDay1からやり直します");
@@ -809,6 +976,8 @@ public class DayManager : NetworkBehaviour
     [Rpc(SendTo.ClientsAndHost)]
     private void HideGameOverClientRpc()
     {
+        gameOverResultReady = false;
+        gameOverDisplayPending = false;
         if (GameOverScreen.Instance != null) GameOverScreen.Instance.Hide();
     }
 
@@ -826,7 +995,8 @@ public class DayManager : NetworkBehaviour
         // 夜(1)→朝(0) になったら配達などのトリガーを発火
         if (newTime == 0)
         {
-            GameAudio.Play("day/morning");
+            // 朝の切り替えの演出中は、演出が朝日の出る瞬間に鳴らす
+            if (transitionUI == null || !transitionUI.IsPlaying) GameAudio.Play("day/morning");
             OnMorningArrived?.Invoke();
         }
         // 朝(0)→夜(1) になったら夜イベントのトリガーを発火
@@ -872,8 +1042,67 @@ public class DayManager : NetworkBehaviour
         dayText.text = "DAY " + currentDay.Value + " " + timeText;
     }
 
+    [SerializeField, Range(.5f, .95f)] private float duskStart = .72f;
+    [SerializeField] private Vector2 solarAltitude = new Vector2(17f, 68f);
+    [SerializeField] private Vector2 solarAzimuth = new Vector2(-105f, 65f);
+    [SerializeField, Range(0f, 30f)] private float sunriseAltitude = 7f;
+    [SerializeField] private Color sunriseLight = new Color(1f, .69f, .44f);
+    [SerializeField, Range(0f, 1f)] private float sunriseAmbientScale = .58f;
+    [SerializeField] private Color sunsetLight = new Color(1f, .53f, .24f);
+    [SerializeField, Min(.1f)] private float dawnSeconds = 5f;
+    private Material movingSky;
+    private float skyProgress = -1f;
+    private float dawn = 1f;
+    private bool wasNight;
+    private int skyBucket = int.MinValue;
+    public float NightWeight { get; private set; }
+
+    private void UpdateSky()
+    {
+        if (movingSky == null) return;
+        float target = IsNight ? 1f : Mathf.Clamp01(1f - RemainingSeconds / Mathf.Max(1f, turnDuration));
+        if (skyProgress < 0f || (wasNight && !IsNight))
+        {
+            dawn = skyProgress < 0f ? 1f : 0f;
+            skyProgress = target;
+        }
+        wasNight = IsNight;
+        dawn = Mathf.MoveTowards(dawn, 1f, Time.deltaTime / dawnSeconds);
+        skyProgress = Mathf.MoveTowards(skyProgress, target, Time.deltaTime / dawnSeconds);
+        float t = skyProgress;
+        float dusk = Mathf.InverseLerp(duskStart, 1f, t);
+        NightWeight = Mathf.Max(1f - Mathf.SmoothStep(0, 1, dawn), Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.38f, 1, dusk)));
+        float amber = Mathf.SmoothStep(0, 1, dusk * 1.8f);
+        float noon = Mathf.Sin(Mathf.PI * t);
+        float morning = 1f - Mathf.SmoothStep(0f, 1f, t * 2f);
+        if (environmentSun != null)
+        {
+            float elevation = Mathf.Lerp(Mathf.Lerp(solarAltitude.x, sunriseAltitude, morning), solarAltitude.y, noon);
+            environmentSun.transform.rotation = Quaternion.Euler(elevation, Mathf.Lerp(solarAzimuth.y - 360f, Mathf.Lerp(solarAzimuth.x, solarAzimuth.y, t), dawn), 0);
+            environmentSun.intensity = Mathf.Lerp(morningSunIntensity * (.77f + .35f * noon), nightSunIntensity, NightWeight);
+            Color day = Color.Lerp(Color.white, sunriseLight, morning);
+            environmentSun.color = Color.Lerp(Color.Lerp(day, sunsetLight, amber), new Color(.6f,.72f,1f), NightWeight);
+            Shader.SetGlobalVector("_RoomiesSunDir", -environmentSun.transform.forward);
+        }
+        Shader.SetGlobalVector("_RoomiesSkyPhase", new Vector4(NightWeight, amber, morning, 0));
+        float ambient = morningAmbientIntensity * Mathf.Lerp(1f, sunriseAmbientScale, morning);
+        RenderSettings.ambientIntensity = Mathf.Lerp(ambient, nightAmbientIntensity, NightWeight);
+        RenderSettings.reflectionIntensity = Mathf.Lerp(morningReflectionIntensity, nightReflectionIntensity, NightWeight);
+        int bucket = Mathf.RoundToInt((NightWeight - morning) * 4);
+        if (bucket != skyBucket) { skyBucket = bucket; DynamicGI.UpdateEnvironment(); }
+    }
+
     private void ApplySkyMaterial(int time)
     {
+        if (!IsSpawned) return;
+        if (movingSky == null) movingSky = Resources.Load<Material>("RoomiesSky");
+        if (movingSky != null)
+        {
+            RenderSettings.skybox = movingSky;
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Skybox;
+            UpdateSky();
+            return;
+        }
         bool isMorning = time == 0;
         Material skyMaterial = time == 0 ? morningSkyMaterial : nightSkyMaterial;
 

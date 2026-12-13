@@ -242,7 +242,7 @@ public class RouletteTable : CasinoGame
         if (money != null && money.TryAdd(bet.amount, SharedMoneyReason.CasinoPayout, $"roulette take back client={sender}", bet.amount))
         {
             PlayerEarning earning = ServerFindEarning(bet.playerObjectId);
-            if (earning != null) earning.AddEarning(bet.amount);
+            if (earning != null) earning.RefundSpent(bet.amount);
         }
         OwnBetRpc(spot, 0, RpcTarget.Single(sender, RpcTargetUse.Temp));
     }

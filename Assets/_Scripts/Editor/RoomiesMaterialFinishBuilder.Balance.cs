@@ -15,7 +15,7 @@ internal static partial class RoomiesMaterialFinishBuilder
     // 明かりの名前（前方一致）, 強さ
     static readonly (string name, float intensity)[] LightLevels =
     {
-        ("Pendant light", 18f),          // 主の光
+        ("Pendant light", 14.5f),          // 主の光
         ("Lantern light", 4.5f),
         ("Kitchen light", 4f),
         ("Entry fill", .8f),
@@ -40,7 +40,7 @@ internal static partial class RoomiesMaterialFinishBuilder
     // 町の街灯（町のプレハブ RoomiesNeighborhood の中の明かり）：名前（前方一致）, 強さ, 届く距離, 色
     static readonly (string name, float intensity, float range, Color color)[] TownLights =
     {
-        ("Street accent", 4f, 10f, new Color(1f, .82f, .6f)),
+        ("Street accent", 5.4f, 13f, new Color(1f, .82f, .6f)),
     };
 
     [MenuItem("Roomies/Art/Restyle/Material Finish/5 Light Balance")]
@@ -57,7 +57,8 @@ internal static partial class RoomiesMaterialFinishBuilder
                 {
                     var row = LightLevels.FirstOrDefault(l => light.name.StartsWith(l.name));
                     if (row.name == null) continue;
-                    light.intensity = row.intensity;
+                    light.intensity = light.name == "Fairy glow" && light.transform.position.x < 15f
+                        && scene.name == "GameRoom" ? 2.15f : row.intensity;
                     var tint = LightColors.FirstOrDefault(l => light.name.StartsWith(l.name));
                     if (tint.name != null) light.color = tint.color;
                     EditorUtility.SetDirty(light); n++;
@@ -89,6 +90,7 @@ internal static partial class RoomiesMaterialFinishBuilder
                 var row = TownLights.FirstOrDefault(t => light.name.StartsWith(t.name));
                 if (row.name == null) continue;
                 light.intensity = row.intensity; light.range = row.range; light.color = row.color; n++;
+                if (light.name == "Street accent 1" || light.name == "Street accent S1") light.intensity = 9;
             }
             PrefabUtility.SaveAsPrefabAsset(root, prefab);
             Debug.Log($"[Material Finish] town lights: {n}");

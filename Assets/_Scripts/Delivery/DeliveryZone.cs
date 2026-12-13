@@ -23,6 +23,7 @@ public class DeliveryZone : NetworkBehaviour
     [SerializeField, Range(0, 100)]
     private int rarePercent = 20;
 
+    private int spawnSequence;
     private List<NetworkObject> boxesInZone = new List<NetworkObject>();
     private readonly List<NetworkObject> spawnedBoxes = new List<NetworkObject>();
     private readonly Dictionary<NetworkObject, HashSet<Collider>> collidersInZone = new();
@@ -41,18 +42,14 @@ public class DeliveryZone : NetworkBehaviour
     public void ServerRefill()
     {
         if (!IsServer) return;
-
         spawnedBoxes.RemoveAll(b => b == null || !b.IsSpawned);
-
         GameBalance balance = GameBalance.Current;
         int loose = 0;
         foreach (var box in spawnedBoxes)
             if (truck == null || !truck.ServerContains(box)) loose++;
-
         int room = Mathf.Min(balance.deliveryLooseBoxes - loose, balance.deliveryMaxBoxes - spawnedBoxes.Count);
-        for (int i = 0; i < room; i++) SpawnNewBox();
+        for (int i = 0; i < room; i++) SpawnNewBox(i);
     }
-
     private void OnTriggerEnter(Collider other)
     {
         if (!IsServer) return;
@@ -140,7 +137,7 @@ public class DeliveryZone : NetworkBehaviour
         ServerRefill();
     }
 
-    private void SpawnNewBox()
+    private void SpawnNewBox(int batchIndex)
     {
         if (normalBoxPrefab == null)
         {
@@ -165,13 +162,12 @@ public class DeliveryZone : NetworkBehaviour
             ? rareBoxPrefab
             : normalBoxPrefab;
 
-        Vector3 spawnPos = boxSpawnPoint.position
-            + new Vector3(
-                Random.Range(-Mathf.Abs(spawnJitter.x), Mathf.Abs(spawnJitter.x)),
-                spawnHeight,
-                Random.Range(-Mathf.Abs(spawnJitter.y), Mathf.Abs(spawnJitter.y))
-            );
-
+        // 同じ補充で出る箱を出口の四隅に分け、5個目以降は上に重ねる。
+        int slot = spawnSequence++ % 4;
+        Vector3 spawnPos = boxSpawnPoint.position + new Vector3(
+            (slot % 2 == 0 ? -1f : 1f) * Mathf.Abs(spawnJitter.x),
+            spawnHeight + (batchIndex / 4) * 1.2f,
+            (slot % 4 < 2 ? -1f : 1f) * Mathf.Abs(spawnJitter.y));
         NetworkObject newBox = Instantiate(
             prefab,
             spawnPos,

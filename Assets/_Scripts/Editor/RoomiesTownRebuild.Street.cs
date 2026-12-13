@@ -58,6 +58,8 @@ internal static partial class RoomiesTownRebuild
             ("NEIGHBORHOOD WORKS", 5.05f, -8.96f, new[] { -11.0f, -5.2f }),
         })
         {
+            // CORNER STORE の看板の灯具と正面の光は、コンビニの建物の側（Roomies/Store/1 Build Building）
+            if (shop == "CORNER STORE" && StoreBuiltSeparately) continue;
             foreach (float x in xs) Gooseneck(g, new Vector3(x, y, front));
             float cx = xs.Average();
             SpotLight(g, "Shop light - " + shop, new Vector3(cx, y + 1.4f, front + 3.2f), new Vector3(cx, y - 2.4f, front), 7f, 11f, 115f, LampColor);
@@ -126,7 +128,7 @@ internal static partial class RoomiesTownRebuild
         foreach (var (x, z) in new[] { (-30f, 3.75f), (-9f, -3.75f), (5f, 3.75f), (24f, -3.75f) })
         {
             Box(g, "Storm drain", x - .45f, x + .45f, .1f, .112f, z - .2f, z + .2f, Mat("plinth"));
-            for (int i = 0; i < 6; i++) { float gx = x - .36f + i * .144f; Box(g, "Storm drain grate", gx - .025f, gx + .025f, .112f, .118f, z - .17f, z + .17f, Mat("metal_dark")); }
+            for (int i = 0; i < 6; i++) { float gx = x - .36f + i * .144f; Box(g, "Storm drain grate", gx - .025f, gx + .025f, .123f, .129f, z - .17f, z + .17f, Mat("metal_dark")); }
         }
         // 自転車ラック（CORNER STORE の前の空き地。扉の前はよける）
         for (int i = 0; i < 3; i++) BikeHoop(g, new Vector3(20.2f + i * .75f, 0, -7.2f));

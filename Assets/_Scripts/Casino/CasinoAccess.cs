@@ -76,6 +76,7 @@ public class CasinoAccess : NetworkBehaviour
         int price = KeyPrice(floor);
         if (price > 0 && !money.TrySpend(price, SharedMoneyReason.CasinoKey, $"floor={floor} client={clientId}"))
             return BuyResult.NotEnoughMoney;
+        PlayerEarning.ServerAddSpent(clientId, price);   // 結果画面の「いちばん使った人」
 
         keysBought.Value = floor - 1;
         return BuyResult.Bought;

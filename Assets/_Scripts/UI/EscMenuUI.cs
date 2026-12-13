@@ -78,9 +78,10 @@ public sealed class EscMenuUI : MonoBehaviour
 
     static void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
     {
+        if (scene.name != GameUISceneName) return;
         IsOpen = false;
         // ポーズ画面はゲーム中のUIシーン（GameRoomUI）にある。そのシーンが読み込まれたときに確かめる
-        if (scene.name != GameUISceneName || FindAnyObjectByType<EscMenuUI>() != null) return;
+        if (FindAnyObjectByType<EscMenuUI>() != null) return;
 
         // ポーズ画面はシーンに実体で置いてある（`Roomies/UI/Build Pause Menu`）
         Debug.LogError("[UI] ポーズ画面がシーンにありません。メニュー『Roomies/UI/Build Pause Menu』で置いてください。");
@@ -130,6 +131,8 @@ public sealed class EscMenuUI : MonoBehaviour
 
         if (!keyboard.escapeKey.wasPressedThisFrame) return;
         if (CharacterCloset.IsOpen || CharacterCloset.ConsumedEscapeThisFrame) return;
+        if (CasinoKeyMenu.IsOpen || CasinoKeyMenu.ConsumedEscapeThisFrame) return;
+        if (RoomComputerUI.IsOpen || RoomComputerUI.ConsumedEscapeThisFrame) return;   // 部屋の PC は自分で Esc を受ける
 
         if (!IsOpen)
         {
@@ -435,6 +438,8 @@ public sealed class EscMenuUI : MonoBehaviour
         RefreshKeyBindings();
     }
 
+#endif
+
     void OpenKeyBindings()
     {
         waitingForBinding = null;
@@ -459,6 +464,7 @@ public sealed class EscMenuUI : MonoBehaviour
             pair.Value.text = GameSettings.GetKeyLabel(pair.Key);
     }
 
+#if UNITY_EDITOR
     void BuildConfirmation(Transform parent)
     {
         var shade = parent.gameObject.AddComponent<Image>();
@@ -728,8 +734,9 @@ public sealed class EscMenuUI : MonoBehaviour
         overlayGroup.alpha = open ? 1f : 0f;
         overlayGroup.interactable = open;
         overlayGroup.blocksRaycasts = open;
-        Cursor.lockState = open ? CursorLockMode.None : CursorLockMode.Locked;
-        Cursor.visible = open;
+        bool showCursor = WantsCursor(open);
+        Cursor.lockState = showCursor ? CursorLockMode.None : CursorLockMode.Locked;
+        Cursor.visible = showCursor;
 
         if (!open)
         {
@@ -749,6 +756,9 @@ public sealed class EscMenuUI : MonoBehaviour
         else
             animationCoroutine = StartCoroutine(AnimateOpen());
     }
+
+    private static bool WantsCursor(bool menuOpen) =>
+        menuOpen || IntroComicUI.IsOpen || RoomComputerUI.IsOpen || CasinoKeyMenu.IsOpen || CharacterCloset.IsOpen;
 
     void CapturePauseBackdrop()
     {

@@ -11,6 +11,7 @@ public class PlayerInteract : NetworkBehaviour
 
     [Header("UI")]
     public TextMeshProUGUI interactText;
+    private PlayerMovement playerMovement;
 
     [Header("持つ設定")]
     public float holdDistance = 2f;
@@ -25,6 +26,9 @@ public class PlayerInteract : NetworkBehaviour
 
     private CarryableObject heldObject;
     public CarryableObject HeldObject => heldObject;
+    /// <summary>この画面で操作している自分（持ち物の見え方を手元に固定するのに使う）。</summary>
+    public static PlayerInteract Local { get; private set; }
+    private CarryableObject handPosed;
     public bool HasHeldFurniture => heldFurniture != null;
     private NetworkFurniture heldFurniture;
     private SmugglingPlayer smugglingPlayer;
@@ -48,6 +52,7 @@ public class PlayerInteract : NetworkBehaviour
     {
         if (!IsOwner) return;
 
+        Local = this;
         smugglingPlayer = GetComponent<SmugglingPlayer>();
         playerNameDisplay = GetComponent<PlayerNameDisplay>();
         playerEarning = GetComponent<PlayerEarning>();
@@ -98,7 +103,16 @@ public class PlayerInteract : NetworkBehaviour
     {
         if (!IsOwner) return;
 
-        if (EscMenuUI.IsOpen || CharacterCloset.IsOpen)
+        if (EscMenuUI.IsOpen || CharacterCloset.IsOpen || RoomComputerUI.IsOpen || GameInputBlock.Interact)
+        {
+            SetInteractVisible(false);
+            return;
+        }
+
+        // エモートの三人称の視点の間は、案内も操作も出さない（カメラが体の外にあり、狙った物と違う物に当たるため）。
+        // E・F などを押すと PlayerMovement がエモートを止め、一人称に戻ってから使える
+        if (playerMovement == null) playerMovement = GetComponent<PlayerMovement>();
+        if (playerMovement != null && playerMovement.IsEmoteCameraActive)
         {
             SetInteractVisible(false);
             return;
@@ -125,6 +139,12 @@ public class PlayerInteract : NetworkBehaviour
             if (rock != null && rock.action == MiningAction.Rock) rock.Use(this);
         }
 
+        if (heldObject != null && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
+        {
+            var hammer = heldObject.GetComponent<PlayHammer>();
+            if (hammer != null) hammer.SwingServerRpc();
+        }
+
         if (heldObject != null)
         {
             UpdateHeldObjectPosition();
@@ -137,7 +157,13 @@ public class PlayerInteract : NetworkBehaviour
 
         if (GameSettings.WasPressedThisFrame(GameAction.Interact))
         {
-            TryUse();
+            if (heldObject != null && heldObject.GetComponent<PlayHammer>() != null)
+                DropObject();
+            else if (heldObject == null && heldFurniture == null && TryInteractionHit(out var hammerHit) &&
+                     hammerHit.collider.GetComponentInParent<PlayHammer>() != null)
+                TryPickup();
+            else
+                TryUse();
         }
 
         if (GameSettings.WasPressedThisFrame(GameAction.Rotate))
@@ -212,6 +238,12 @@ public class PlayerInteract : NetworkBehaviour
                 {
                     label = Key(GameAction.Interact) + " " + appliance.Label;
                 }
+                else if (smuggling is SmugglingContact contact && contact.Role == SmugglingContact.ContactRole.Dealer)
+                {
+                    label = contact.CanInteract(smugglingPlayer)
+                        ? Key(GameAction.Interact) + " 売人に紙袋を渡す"
+                        : "売人";
+                }
                 else if (smuggling != null && smuggling.CanInteract(smugglingPlayer))
                 {
                     label = Key(GameAction.Interact) + " " + smuggling.GetInteractionLabel(smugglingPlayer);
@@ -221,7 +253,7 @@ public class PlayerInteract : NetworkBehaviour
                 {
                     label = carryable.IsHeld
                         ? "ほかの人が運搬中"
-                        : Key(GameAction.Carry) + " 持つ";
+                        : (carryable.GetComponent<PlayHammer>() != null ? Key(GameAction.Interact) : Key(GameAction.Carry)) + " 持つ";
                 }
                 // 家具
                 else if (hit.collider.GetComponentInParent<NetworkFurniture>() is NetworkFurniture furniture)
@@ -544,6 +576,50 @@ public class PlayerInteract : NetworkBehaviour
         }
     }
 
+    // ---- 家具を持って運ぶ（2026/12/14：なめらかに・壁の手前で止める・置き先のプレビュー）----
+    [Header("家具を運ぶ")]
+    [Tooltip("家具の位置をサーバーへ送る間隔（秒）。見た目は持っている人の画面で毎フレーム動く")]
+    [SerializeField, Min(0.01f)] private float furnitureSendInterval = 1f / 30f;
+    [Tooltip("壁から離して止める距離（m）")]
+    [SerializeField, Min(0f)] private float furnitureWallGap = .04f;
+    private Vector3 furnitureTarget;
+    private float furnitureTargetYaw;
+
+    /// <summary>持っている家具の、いまの位置と向き（壁の手前で止める）。</summary>
+    private void ComputeFurnitureTarget(out Vector3 position, out float yaw)
+    {
+        Vector3 flatForward = Vector3.ProjectOnPlane(cameraTransform.forward, Vector3.up).normalized;
+        if (flatForward.sqrMagnitude < 0.01f) flatForward = transform.forward;
+        float extraDistance = Mathf.Clamp(heldFurniture.BoundingRadius, 0.2f, 1.35f);
+        yaw = cameraTransform.eulerAngles.y + furnitureYawOffset;
+        Vector3 wanted = cameraTransform.position + flatForward * (holdDistance + extraDistance) - Vector3.up * holdDownOffset;
+
+        // 家具の大きさの箱を、自分の目の前（同じ高さ）から目的の位置へ飛ばし、壁に当たったら手前で止める
+        Bounds lb = heldFurniture.LocalBounds;
+        Quaternion rot = Quaternion.Euler(0f, yaw, 0f);
+        Vector3 centerOffset = rot * lb.center;
+        Vector3 start = new Vector3(cameraTransform.position.x, wanted.y, cameraTransform.position.z) + centerOffset;
+        Vector3 end = wanted + centerOffset;
+        Vector3 dir = end - start;
+        float distance = dir.magnitude;
+        position = wanted;
+        if (distance < 0.001f) return;
+        dir /= distance;
+        Vector3 half = Vector3.Max(lb.extents * .96f, Vector3.one * .05f);
+        float best = distance;
+        foreach (var hit in Physics.BoxCastAll(start, half, dir, rot, distance, ~0, QueryTriggerInteraction.Ignore))
+        {
+            if (hit.collider == null || hit.distance <= 0f) continue;                       // 始めから重なっている物（床など）は見ない
+            if (Vector3.Dot(hit.normal, Vector3.up) > .6f) continue;                         // 床や台の上の面は止めない
+            Transform t = hit.collider.transform;
+            if (t.IsChildOf(heldFurniture.transform) || t.IsChildOf(transform)) continue;
+            if (hit.collider.GetComponentInParent<PlayerMovement>() != null) continue;
+            if (hit.collider.GetComponentInParent<CarryableObject>() != null) continue;
+            best = Mathf.Min(best, Mathf.Max(0f, hit.distance - furnitureWallGap));
+        }
+        position = start + dir * best - centerOffset;
+    }
+
     private void UpdateHeldFurniturePosition()
     {
         if (heldFurniture == null) return;
@@ -551,57 +627,66 @@ public class PlayerInteract : NetworkBehaviour
         if (!heldFurniture.IsHeldBy(OwnerClientId))
         {
             if (Time.unscaledTime >= furniturePickupPendingUntil)
+            {
+                heldFurniture.CancelPickupServerRpc();
                 heldFurniture = null;
+            }
             return;
         }
 
+        ComputeFurnitureTarget(out furnitureTarget, out furnitureTargetYaw);
         if (Time.unscaledTime < furnitureNextSyncTime) return;
-        furnitureNextSyncTime = Time.unscaledTime + 0.05f;
-
-        Vector3 flatForward = Vector3.ProjectOnPlane(
-            cameraTransform.forward,
-            Vector3.up).normalized;
-        if (flatForward.sqrMagnitude < 0.01f)
-            flatForward = transform.forward;
-
-        float extraDistance = Mathf.Clamp(
-            heldFurniture.BoundingRadius,
-            0.2f,
-            1.35f);
-        Vector3 targetPosition =
-            cameraTransform.position +
-            flatForward * (holdDistance + extraDistance) -
-            Vector3.up * holdDownOffset;
-        float targetYaw =
-            cameraTransform.eulerAngles.y + furnitureYawOffset;
-
-        heldFurniture.UpdateHeldTransformServerRpc(
-            targetPosition,
-            targetYaw);
+        furnitureNextSyncTime = Time.unscaledTime + furnitureSendInterval;
+        heldFurniture.UpdateHeldTransformServerRpc(furnitureTarget, furnitureTargetYaw);
     }
 
     private void DropFurniture()
     {
         if (heldFurniture == null) return;
-
-        Vector3 flatForward = Vector3.ProjectOnPlane(
-            cameraTransform.forward,
-            Vector3.up).normalized;
-        if (flatForward.sqrMagnitude < 0.01f)
-            flatForward = transform.forward;
-
-        float extraDistance = Mathf.Clamp(
-            heldFurniture.BoundingRadius,
-            0.2f,
-            1.35f);
-        Vector3 dropPosition =
-            cameraTransform.position +
-            flatForward * (holdDistance + extraDistance);
-        float targetYaw =
-            cameraTransform.eulerAngles.y + furnitureYawOffset;
-
+        // 手を離した位置（いま持っている高さ）から落とす
+        ComputeFurnitureTarget(out Vector3 dropPosition, out float targetYaw);
+        heldFurniture.ClearLocalHeldPose();
         heldFurniture.DropServerRpc(dropPosition, targetYaw);
         heldFurniture = null;
+        if (FurniturePlacementPreview.Instance != null) FurniturePlacementPreview.Instance.Hide();
+    }
+
+    /// <summary>持っている人の画面だけ：見た目を手元に置き、着く場所のプレビューを出す（毎フレームの最後）。</summary>
+    private void UpdateFurniturePreview()
+    {
+        var preview = FurniturePlacementPreview.Instance;
+        if (heldFurniture == null || !heldFurniture.IsHeldBy(OwnerClientId))
+        {
+            if (preview != null) preview.Hide();
+            return;
+        }
+        heldFurniture.ApplyLocalHeldPose(furnitureTarget, furnitureTargetYaw);
+        if (preview == null) return;
+
+        // 真下へ家具の大きさの箱を落として、最初に着く面を探す（床・台・ほかの家具の上）
+        Bounds lb = heldFurniture.LocalBounds;
+        Quaternion rot = Quaternion.Euler(0f, furnitureTargetYaw, 0f);
+        Vector3 center = furnitureTarget + rot * lb.center;
+        Vector3 half = new Vector3(lb.extents.x * .9f, .02f, lb.extents.z * .9f);
+        Vector3 start = center + Vector3.up * (lb.extents.y - .05f);
+        bool found = false;
+        RaycastHit landing = default;
+        float bestDistance = float.MaxValue;
+        foreach (var hit in Physics.BoxCastAll(start, half, Vector3.down, rot, 12f, ~0, QueryTriggerInteraction.Ignore))
+        {
+            if (hit.collider == null || hit.distance <= 0f) continue;
+            Transform t = hit.collider.transform;
+            if (t.IsChildOf(heldFurniture.transform) || t.IsChildOf(transform)) continue;
+            if (hit.collider.GetComponentInParent<PlayerMovement>() != null) continue;
+            if (hit.collider.GetComponentInParent<CarryableObject>() != null) continue;
+            if (hit.distance < bestDistance) { bestDistance = hit.distance; landing = hit; found = true; }
+        }
+        bool valid = found && Vector3.Dot(landing.normal, Vector3.up) > .45f;
+        float bottom = lb.min.y;   // ルートから見た底の高さ
+        float landY = found ? landing.point.y - bottom : furnitureTarget.y;
+        Vector3 ghostPos = new Vector3(furnitureTarget.x, landY, furnitureTarget.z);
+        Vector3 surface = found ? new Vector3(center.x, landing.point.y, center.z) : ghostPos;
+        preview.Show(heldFurniture.CatalogIndex, ghostPos, furnitureTargetYaw, surface, new Vector2(lb.size.x, lb.size.z), valid);
     }
 
     void UpdateHeldObjectPosition()
@@ -609,14 +694,54 @@ public class PlayerInteract : NetworkBehaviour
         if (!heldObject.IsHeldBy(OwnerClientId))
         {
             if (Time.unscaledTime >= objectPickupPendingUntil)
+            {
+                heldObject.CancelPickupServerRpc();
                 heldObject = null;
+            }
             return;
         }
 
-        Vector3 targetPosition = GetSafeHoldPosition();
-        Quaternion targetRotation = Quaternion.LookRotation(cameraTransform.forward);
+        Vector3 targetPosition;
+        Quaternion targetRotation;
+        if (heldObject.HandHold) GetHandPose(heldObject, out targetPosition, out targetRotation);
+        else
+        {
+            targetPosition = GetSafeHoldPosition();
+            targetRotation = Quaternion.LookRotation(cameraTransform.forward);
+        }
 
         heldObject.UpdateHeldPositionServerRpc(targetPosition, targetRotation);
+    }
+
+    /// <summary>
+    /// 右下に手で持つ物の位置と向き（カメラから見た位置）。壁が近いときは手前に寄せる。
+    /// </summary>
+    void GetHandPose(CarryableObject obj, out Vector3 position, out Quaternion rotation)
+    {
+        Vector3 local = obj.HandOffset;
+        Vector3 wanted = cameraTransform.TransformPoint(local);
+        rotation = cameraTransform.rotation * obj.HandRotation;
+        Vector3 origin = cameraTransform.position;
+        Vector3 toHand = wanted - origin;
+        float distance = toHand.magnitude;
+        if (distance > 0.001f && Physics.SphereCast(origin, .08f, toHand / distance, out RaycastHit hit, distance, holdBlockMask, QueryTriggerInteraction.Ignore))
+            wanted = origin + toHand / distance * Mathf.Max(.36f, hit.distance - .05f);
+        position = wanted;
+    }
+
+    void LateUpdate()
+    {
+        if (!IsOwner || cameraTransform == null) return;
+        // 自分が手で持っている物は、見た目を手元に固定する（遅れて追いかけて見えないように）
+        CarryableObject posed = heldObject != null && heldObject.HandHold && heldObject.IsHeldBy(OwnerClientId) ? heldObject : null;
+        if (handPosed != null && handPosed != posed) handPosed.ClearLocalHandPose();
+        handPosed = posed;
+        if (posed != null)
+        {
+            GetHandPose(posed, out Vector3 p, out Quaternion r);
+            posed.ApplyLocalHandPose(p, r);
+        }
+        UpdateFurniturePreview();
     }
 
     Vector3 GetSafeHoldPosition()
@@ -658,7 +783,9 @@ public class PlayerInteract : NetworkBehaviour
 
     void DropObject()
     {
-        Vector3 dropPosition = GetSafeHoldPosition();
+        Vector3 dropPosition;
+        if (heldObject.HandHold) GetHandPose(heldObject, out dropPosition, out _);
+        else dropPosition = GetSafeHoldPosition();
         Vector3 throwDirection = cameraTransform.forward;
 
         heldObject.DropServerRpc(dropPosition, throwDirection);

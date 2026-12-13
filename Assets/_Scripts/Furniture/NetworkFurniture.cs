@@ -29,6 +29,9 @@ public class NetworkFurniture : NetworkBehaviour
     private readonly NetworkVariable<ulong> holderPlayerObjectId =
         new NetworkVariable<ulong>(ulong.MaxValue, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
+    [SerializeField] private LayerMask placementSurfaceMask = 1 << 7;
+    private Vector3 lastSafePosition;
+    private float lastSafeYaw;
     private bool built;
     private PlacedFurniture placed;
     private Collider[] furnitureColliders;
@@ -36,6 +39,79 @@ public class NetworkFurniture : NetworkBehaviour
 
     public bool IsHeld => isHeld.Value;
     public int CatalogIndex => catalogIndex.Value;
+    public bool EffectActive => effectActive.Value;
+    public Vector3 SavePosition => isHeld.Value || dropping ? lastSafePosition : transform.position;
+    public float SaveYaw => isHeld.Value || dropping ? lastSafeYaw : transform.eulerAngles.y;
+
+    // ---- 手を離したら物理で落ちて置かれる（2026/12/14）----
+    [Header("手を離したときの落下")]
+    [Tooltip("この速さより遅くなったら止まったとみなす（m/s）")]
+    [SerializeField, Min(0.01f)] private float settleSpeed = .12f;
+    [Tooltip("止まったとみなすまでの時間（秒）")]
+    [SerializeField, Min(0f)] private float settleTime = .25f;
+    [Tooltip("落ちはじめてから、必ず止めるまでの時間（秒）")]
+    [SerializeField, Min(.5f)] private float dropTimeout = 4f;
+    [Tooltip("落ちはじめた所からこれ以上下へ落ちたら、元の場所へ戻す（m）")]
+    [SerializeField, Min(1f)] private float fallLimit = 12f;
+    private Rigidbody body;
+    private bool dropping;
+    private float dropStarted, settledFor;
+    private Vector3 dropOrigin;
+
+    // ---- 持っている人の画面だけ、見た目を手元に固定する（カクつき対策）----
+    private Transform visualRoot;
+    private bool visualMoved;
+    private Bounds localBounds;
+    private bool localBoundsReady;
+
+    /// <summary>家具の見た目の大きさ（ルートの向きで見た箱。中心はルートからのずれ）。</summary>
+    public Bounds LocalBounds
+    {
+        get
+        {
+            if (!localBoundsReady) ComputeLocalBounds();
+            return localBounds;
+        }
+    }
+
+    public bool IsDropping => dropping;
+
+    private void ComputeLocalBounds()
+    {
+        var rs = GetComponentsInChildren<Renderer>(true);
+        if (rs.Length == 0) { localBounds = new Bounds(Vector3.up * .25f, Vector3.one * .5f); localBoundsReady = true; return; }
+        var toLocal = transform.worldToLocalMatrix;
+        bool first = true;
+        foreach (var r in rs)
+        {
+            var lb = r.localBounds;
+            var m = toLocal * r.transform.localToWorldMatrix;
+            for (int i = 0; i < 8; i++)
+            {
+                var c = lb.center + Vector3.Scale(lb.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                var p = m.MultiplyPoint3x4(c);
+                if (first) { localBounds = new Bounds(p, Vector3.zero); first = false; } else localBounds.Encapsulate(p);
+            }
+        }
+        localBoundsReady = true;
+    }
+
+    /// <summary>持っている人の画面だけ：見た目を、手元で計算した位置と向きに置く。</summary>
+    public void ApplyLocalHeldPose(Vector3 position, float yaw)
+    {
+        if (visualRoot == null) visualRoot = transform.Find("Visual");
+        if (visualRoot == null) return;
+        visualMoved = true;
+        visualRoot.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
+    }
+
+    public void ClearLocalHeldPose()
+    {
+        if (!visualMoved || visualRoot == null) return;
+        visualRoot.localPosition = Vector3.zero;
+        visualRoot.localRotation = Quaternion.identity;
+        visualMoved = false;
+    }
     public string DisplayName
     {
         get
@@ -61,6 +137,7 @@ public class NetworkFurniture : NetworkBehaviour
 
     public override void OnNetworkSpawn()
     {
+        if (IsServer) { lastSafePosition = transform.position; lastSafeYaw = transform.eulerAngles.y; }
         catalogIndex.OnValueChanged += OnIndexChanged;
         effectActive.OnValueChanged += OnActiveChanged;
         isHeld.OnValueChanged += OnHeldChanged;
@@ -109,10 +186,28 @@ public class NetworkFurniture : NetworkBehaviour
             return;
         }
 
+        lastSafePosition = transform.position;
+        lastSafeYaw = transform.eulerAngles.y;
         holderClientId.Value = rpcParams.Receive.SenderClientId;
         holderPlayerObjectId.Value = playerObjectId;
         isHeld.Value = true;
         ApplyHeldState(true);
+    }
+
+    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+    public void CancelPickupServerRpc(RpcParams rpcParams = default)
+    {
+        ServerCancelPickup(rpcParams.Receive.SenderClientId);
+    }
+
+    private void ServerCancelPickup(ulong clientId)
+    {
+        if (!IsServer || !IsHeldBy(clientId)) return;
+        transform.SetPositionAndRotation(lastSafePosition, Quaternion.Euler(0f, lastSafeYaw, 0f));
+        isHeld.Value = false;
+        holderClientId.Value = ulong.MaxValue;
+        holderPlayerObjectId.Value = ulong.MaxValue;
+        ApplyHeldState(false);
     }
 
     [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
@@ -148,15 +243,67 @@ public class NetworkFurniture : NetworkBehaviour
         if (offset.sqrMagnitude > 20.25f)
             requestedPosition = playerObject.transform.position + offset.normalized * 4.5f;
 
-        Vector3 placedPosition = SnapPositionToGround(requestedPosition, playerObject);
+        // 手を離した高さから、物理で下に落とす（着いた面に止まったら固定する）
         transform.SetPositionAndRotation(
-            placedPosition,
+            requestedPosition,
             Quaternion.Euler(0f, requestedYaw, 0f));
 
         isHeld.Value = false;
         holderClientId.Value = ulong.MaxValue;
         holderPlayerObjectId.Value = ulong.MaxValue;
         ApplyHeldState(false);
+        StartFall();
+    }
+
+    private void StartFall()
+    {
+        if (!IsServer) return;
+        if (body == null) body = GetComponent<Rigidbody>();
+        if (body == null) body = gameObject.AddComponent<Rigidbody>();
+        var b = LocalBounds;
+        body.mass = Mathf.Clamp(b.size.x * b.size.y * b.size.z * 40f, 2f, 80f);
+        body.constraints = RigidbodyConstraints.FreezeRotation;   // 倒れずにまっすぐ落ちる
+        body.interpolation = RigidbodyInterpolation.Interpolate;
+        body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+        body.isKinematic = false;
+        body.useGravity = true;
+        body.linearVelocity = Vector3.zero;
+        dropping = true;
+        dropStarted = Time.time;
+        settledFor = 0f;
+        dropOrigin = transform.position;
+        if (placed != null) placed.SetMoving(true);
+    }
+
+    private void FixedUpdate()
+    {
+        if (!IsServer || !dropping || body == null) return;
+        if (transform.position.y < dropOrigin.y - fallLimit)
+        {
+            // 床の外へ落ちた：元の場所へ戻す
+            FinishFall(lastSafePosition, lastSafeYaw);
+            return;
+        }
+        settledFor = body.linearVelocity.magnitude < settleSpeed ? settledFor + Time.fixedDeltaTime : 0f;
+        if (settledFor >= settleTime || Time.time - dropStarted > dropTimeout)
+            FinishFall(transform.position, transform.eulerAngles.y);
+    }
+
+    private void FinishFall(Vector3 position, float yaw)
+    {
+        dropping = false;
+        if (body != null) { body.linearVelocity = Vector3.zero; body.isKinematic = true; }
+        transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
+        lastSafePosition = position;
+        lastSafeYaw = yaw;
+        if (placed != null) placed.SetMoving(false);
+        LandedRpc(position);
+    }
+
+    [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
+    private void LandedRpc(Vector3 position)
+    {
+        GameAudio.PlayAt("furniture/place", position);
     }
 
     // ---- 同期コールバック ----
@@ -173,9 +320,10 @@ public class NetworkFurniture : NetworkBehaviour
 
     private void OnHeldChanged(bool oldValue, bool newValue)
     {
-        // 持ち上げ・設置の音（家具の位置から鳴らす）
-        if (oldValue != newValue)
-            GameAudio.PlayAt(newValue ? "furniture/pickup" : "furniture/place", transform.position);
+        // 持ち上げの音（家具の位置から鳴らす）。置いた音は落ちて着いたときに鳴らす（LandedRpc）
+        if (newValue && !oldValue)
+            GameAudio.PlayAt("furniture/pickup", transform.position);
+        if (!newValue) ClearLocalHeldPose();
 
         ApplyHeldState(newValue);
     }
@@ -218,6 +366,8 @@ public class NetworkFurniture : NetworkBehaviour
         placed.SetMoving(isHeld.Value);
 
         furnitureColliders = GetComponentsInChildren<Collider>(true);
+        visualRoot = visual.transform;
+        localBoundsReady = false;
         ApplyHeldState(isHeld.Value);
         gameObject.name = "Furniture_" + item.id;
     }
@@ -232,6 +382,7 @@ public class NetworkFurniture : NetworkBehaviour
 
         if (!TryGetHolderPlayer(out _))
         {
+            transform.position = lastSafePosition;
             isHeld.Value = false;
             holderClientId.Value = ulong.MaxValue;
             holderPlayerObjectId.Value = ulong.MaxValue;
@@ -250,7 +401,9 @@ public class NetworkFurniture : NetworkBehaviour
                 furnitureCollider.enabled = !held;
         }
 
-        if (placed != null) placed.SetMoving(held);
+        if (placed != null) placed.SetMoving(held || dropping);
+        // 持ち上げたら落下を止める（落ちている途中で持ってもよい）
+        if (held && IsServer && body != null) { dropping = false; body.isKinematic = true; }
     }
 
     private bool TryGetRequestingPlayer(
@@ -288,6 +441,16 @@ public class NetworkFurniture : NetworkBehaviour
     /// いまの位置から真下の床を探して、その上に載せ直す（サーバーのみ）。
     /// 買った家具が配達地点の高さのまま床に埋まるのを防ぐ。
     /// </summary>
+    public void ServerRelease()
+    {
+        if (!IsServer || !isHeld.Value) return;
+        transform.position = SnapPositionToGround(transform.position, null);
+        isHeld.Value = false;
+        holderClientId.Value = ulong.MaxValue;
+        holderPlayerObjectId.Value = ulong.MaxValue;
+        ApplyHeldState(false);
+    }
+
     public void ServerPlaceOnGround()
     {
         if (!IsServer) return;
@@ -304,7 +467,7 @@ public class NetworkFurniture : NetworkBehaviour
             origin,
             Vector3.down,
             8f,
-            ~0,
+            placementSurfaceMask | (1 << 0),
             QueryTriggerInteraction.Ignore);
         System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
 
@@ -315,15 +478,23 @@ public class NetworkFurniture : NetworkBehaviour
             if (playerObject != null &&
                 hit.collider.transform.IsChildOf(playerObject.transform))
                 continue;
+            // Default レイヤーは購入家具だけを受け入れる。プレイヤーや小物を床と誤認しない。
+            if ((placementSurfaceMask.value & (1 << hit.collider.gameObject.layer)) == 0)
+            {
+                var supportingFurniture = hit.collider.GetComponentInParent<NetworkFurniture>();
+                if (supportingFurniture == null || supportingFurniture == this || supportingFurniture.IsHeld)
+                    continue;
+            }
             if (Vector3.Dot(hit.normal, Vector3.up) < 0.45f) continue;
 
-            return new Vector3(
+            lastSafePosition = new Vector3(
                 requestedPosition.x,
                 hit.point.y + bottomOffset + 0.01f,
                 requestedPosition.z);
+            return lastSafePosition;
         }
 
-        return requestedPosition;
+        return lastSafePosition;
     }
 
     private float GetBottomOffset()

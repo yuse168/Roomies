@@ -278,13 +278,19 @@ internal static partial class RoomiesTownRebuild
             }
         }
         // 大通りの出口：奥に仮囲い、手前にバリケード
-        var closure = EncFrame(g, "West road closure", new Vector3(WestClosureX, EncGround, 0), 90);
-        EncHoarding(closure, ClosureHalf * 2, 3f);
-        var site = EncFrame(g, "West construction site", new Vector3(WestClosureX - 2f, EncGround, 0), 90);
-        EncScaffold(site, ClosureHalf * 2 - .4f, 10f, 8f);
+        const float passageHalf = 4.25f;
+        float wingWidth = ClosureHalf - passageHalf;
+        foreach (float side in new[] { -1f, 1f })
+        {
+            float z = side * (passageHalf + wingWidth / 2f);
+            var closure = EncFrame(g, "West road closure wing", new Vector3(WestClosureX, EncGround, z), 90);
+            EncHoarding(closure, wingWidth, 3f);
+            var site = EncFrame(g, "West construction site wing", new Vector3(WestClosureX - 2f, EncGround, z), 90);
+            EncScaffold(site, wingWidth - .2f, 10f, 8f);
+        }
         EncClosureFloor(g, WestClosureX, -40f);
         var bar = EncFrame(g, "West barricade", new Vector3(-40.8f, 0, 0), 90);
-        EncBarricades(bar, 5.4f);
+        EncBarricades(bar, 5.4f, 4.25f);
     }
 
     /// <summary>倉庫の裏の面（+Z が町の方、x は -L/2〜L/2）：波板・腰の壁・高窓・扉・換気扇・配管・とい。</summary>
@@ -353,6 +359,7 @@ internal static partial class RoomiesTownRebuild
         for (float x = -W / 2 + .1f; x <= W / 2; x += 2.5f)
             Box(t, "Hoarding post", x - .05f, x + .05f, 0, H, -.15f, -.05f, dark);
         // 注意の板（黄と黒の帯）
+        if (W < 4f) return; // Narrow wings keep panels, band and posts.
         Box(t, "Notice board", -1.2f, 1.2f, 1.2f, 2.2f, .08f, .11f, Mat("frame_express"));
         for (int i = 0; i < 6; i++)
         {
@@ -382,12 +389,13 @@ internal static partial class RoomiesTownRebuild
             Box(t, "Site column", x - .15f, x + .15f, H - 1f, H + 1.6f, -D * .5f - .15f, -D * .5f + .15f, Mat("hydrant"));
         Box(t, "Site beam", -W / 2 + .45f, W / 2 - .45f, H + 1.3f, H + 1.6f, -D * .5f - .12f, -D * .5f + .12f, Mat("hydrant"));
         // 会社の看板（白い板）
+        if (W < 4f) return; // Keep the full-width sign out of the passage.
         Box(t, "Site sign", -2.4f, 2.4f, H - 2.6f, H - 1.4f, 0, .1f, Mat("frame_works"));
         Box(t, "Site sign band", -2.4f, 2.4f, H - 2.6f, H - 2.4f, .1f, .11f, Mat("flag_blue"));
     }
 
     /// <summary>バリケード（+Z が町の方、x は -half〜half）：A形の台に赤白の板、黄色の灯、両端にコーン。</summary>
-    static void EncBarricades(Transform t, float half)
+    static void EncBarricades(Transform t, float half, float openingHalf = 0f)
     {
         int units = Mathf.Max(1, Mathf.RoundToInt(half * 2 / 3.6f));
         float uw = half * 2 / units;
@@ -395,6 +403,12 @@ internal static partial class RoomiesTownRebuild
         for (int u = 0; u < units; u++)
         {
             float x0 = -half + u * uw + .1f, x1 = x0 + uw - .2f;
+            if (openingHalf > 0f)
+            {
+                if (x0 < 0f && x1 > -openingHalf) x1 = -openingHalf;
+                if (x1 > 0f && x0 < openingHalf) x0 = openingHalf;
+                if (x1 - x0 < .3f) continue;
+            }
             foreach (float x in new[] { x0 + .1f, x1 - .1f })
             {
                 RBox(t, "Barricade leg", new Vector3(x, .5f, .22f), new Vector3(.06f, 1.05f, .06f), new Vector3(-14, 0, 0), dark);

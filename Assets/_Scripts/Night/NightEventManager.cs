@@ -95,10 +95,11 @@ public class NightEventManager : MonoBehaviour
     // サーバー側の持ち越し状態
     private NightEventType lastEvent = NightEventType.Peace;
     private bool fridgeBroken;      // 次の食費請求が2倍になる
+    public bool FridgePenaltyPending => fridgeBroken;
+    public void ServerRestoreFridgePenalty(bool pending) { if (IsServer) fridgeBroken = pending; }
     private bool serverBlackoutActive;
 
     // 各クライアントの持ち越し状態
-    private bool sleepyMorning;     // 次の朝だけ移動が重くなる
     private bool sleepyApplied;
 
     private void Awake()
@@ -118,6 +119,8 @@ public class NightEventManager : MonoBehaviour
 
         DayManager.OnNightArrived += OnNight;
         DayManager.OnMorningArrived += OnMorning;
+        if (HouseBreaker.Instance != null && HouseBreaker.Instance.IsSpawned)
+            SyncBlackout(HouseBreaker.Instance.IsTripped);
     }
 
     private void OnGameUIReady(GameUIRefs ui)
@@ -153,6 +156,7 @@ public class NightEventManager : MonoBehaviour
 
         var dm = DayManager.Instance;
         if (dm == null) return;
+        dm.ServerSetSleepyMorning(false);
 
         int day = dm.CurrentDay;
 
@@ -190,6 +194,7 @@ public class NightEventManager : MonoBehaviour
                     // ブレーカーを落とす（夜のうちに上げ直せる）
                     if (HouseBreaker.Instance != null) HouseBreaker.Instance.ServerTrip();
                 }
+                if (type == NightEventType.NoisyNeighbor) dm.ServerSetSleepyMorning(true);
                 dm.ServerSendNightEvent((byte)type, 0);
                 break;
 
@@ -449,7 +454,6 @@ public class NightEventManager : MonoBehaviour
 
             case NightEventType.NoisyNeighbor:
                 ShowBanner("隣の部屋がうるさい！", "ドンドン響いて眠れない……明日の朝は体が重いぞ。", StyleInfo);
-                sleepyMorning = true;
                 break;
 
             case NightEventType.Lottery:
@@ -522,11 +526,17 @@ public class NightEventManager : MonoBehaviour
         }
 
         // 隣人の騒音があった夜の翌朝だけ、寝不足で体が重い
-        if (sleepyMorning)
-        {
-            sleepyMorning = false;
-            ApplySleepPenalty();
-        }
+        if (ShouldApplySleepPenalty(DayManager.Instance)) ApplySleepPenalty();
+    }
+
+    private static bool ShouldApplySleepPenalty(DayManager day) =>
+        day != null && day.IsSpawned && !day.IsNight && day.SleepyMorning;
+
+    private void Update()
+    {
+        bool shouldApply = ShouldApplySleepPenalty(DayManager.Instance);
+        if (!sleepyApplied && shouldApply) ApplySleepPenalty();
+        else if (sleepyApplied && !shouldApply) ClearSleepPenalty();
     }
 
     // ---- 寝不足（ローカル：自分のプレイヤーだけ） ----
@@ -558,6 +568,12 @@ public class NightEventManager : MonoBehaviour
     }
 
     // ---- 停電（ローカル演出） ----
+
+    public void SyncBlackout(bool active)
+    {
+        if (active) ApplyBlackout();
+        else RestoreBlackout();
+    }
 
     private void ApplyBlackout()
     {

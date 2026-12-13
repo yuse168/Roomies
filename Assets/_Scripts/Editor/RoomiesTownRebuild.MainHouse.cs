@@ -23,7 +23,8 @@ internal static partial class RoomiesTownRebuild
     const string MainHouseGroup = "Town main house";
     // 1階の箱（Demo/pCube11）と2階の壁の面
     const float HX0 = 12.9f, HX1 = 22.9f, HZ0 = 13.7f, HZ1 = 23.7f, HFloor2 = 3.3f;
-    const float WinY0 = 4.255f, WinY1 = 5.455f, UpperTop = 5.86f, RoofBase = 6.12f;
+    // 2 階の壁の上と屋根の下は、部屋の天井を上げた分（RoomiesRoomSimple.CeilingRaise）だけ上げる（2026/12/04）。窓の高さはそのまま
+    const float WinY0 = 4.255f, WinY1 = 5.455f, UpperTop = 5.86f + RoomiesRoomSimple.CeilingRaise, RoofBase = 6.12f + RoomiesRoomSimple.CeilingRaise;
     const float HT = .25f;                                   // 1階の外壁の厚さ
     const int StairSteps = 13; const float StairRun = .32f;   // 段の数と踏み面
     const float StairZ0 = 12.15f, StairZ1 = 13.45f, LandX1 = 23.0f, LandZ0 = 12.0f;

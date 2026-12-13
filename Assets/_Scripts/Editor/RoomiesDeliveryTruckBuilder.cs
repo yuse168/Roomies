@@ -31,6 +31,22 @@ internal static partial class RoomiesDeliveryTruckBuilder
     static readonly Vector3 TruckOffsetFromZone = new Vector3(0f, 0f, 0.6f);
     const float TruckYaw = 0f;
 
+    [MenuItem("Roomies/Delivery/4 Build Damage Notices In Open UI Scene")]
+    private static void BuildDamageNotices()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+        var hud = Object.FindAnyObjectByType<HudThemer>(FindObjectsInactive.Include);
+        var refs = Object.FindAnyObjectByType<GameUIRefs>(FindObjectsInactive.Include);
+        if (hud == null || refs == null || hud.gameObject.scene.name != "GameRoomUI")
+        { Debug.LogError("GameRoomUI を開き、先に Build HUD を実行してください。"); return; }
+        hud.EditorBuildDamageNotices();
+        var so = new SerializedObject(refs);
+        so.FindProperty("hud").objectReferenceValue = hud;
+        so.ApplyModifiedProperties();
+        EditorSceneManager.MarkSceneDirty(hud.gameObject.scene);
+        Debug.Log("[Delivery] 事故表示を配置しました。見た目を確認してシーンを保存してください。");
+    }
+
     // ---- 1. 値札 ----
 
     [MenuItem("Roomies/Delivery/1 Build Price Tags")]
@@ -239,6 +255,7 @@ internal static partial class RoomiesDeliveryTruckBuilder
             .Where(c => !c.transform.IsChildOf(truck.transform) && c.transform.position.y > p.y + 0.15f)
             .Select(c => c.name).Distinct().Take(8).ToArray();
 
+        TruckRouteBuilder.Place(scene, truck);
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
         string report = $"truck placed at {p} yaw {TruckYaw} ground {(groundHits.Length > 0 ? groundHits[0].collider.name : "none")}. overlaps: {(overlaps.Length == 0 ? "none" : string.Join(", ", overlaps))}";

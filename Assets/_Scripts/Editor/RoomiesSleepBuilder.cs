@@ -26,13 +26,13 @@ internal static class RoomiesSleepBuilder
     private const string RootName = "Beds";
 
     // 置き場所（家の共用スペース。床 y=3.3、壁は x 13.1〜22.8 / z 14.0〜23.5）
-    // 西側の壁ぎわに、部屋の内側（+X）へ頭を向けて5台ならべる。
+    // 西側の壁ぎわに、壁側（-X）へ頭を向けて5台ならべる。
     private const float BedFloorY = 3.3f;
     private const float BedWallX = 14.3f;
     private const float BedFirstZ = 15.2f;
     private const float BedSpacingZ = 1.55f;
     private const int BedCount = 5;          // 最大5人ぶん
-    private const float BedYaw = 90f;        // 頭（+Z）が +X を向く
+    private const float BedYaw = -90f;       // 頭（+Z）が壁側の -X を向く
 
     [MenuItem("Roomies/Night/Rebuild Bed Prefab")]
     private static void RebuildPrefab()

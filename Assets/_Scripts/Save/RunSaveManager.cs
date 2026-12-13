@@ -43,6 +43,8 @@ public class RunSaveManager : MonoBehaviour
     private bool applied;
     private bool deletedForThisRun;
     private readonly List<SavedPlayerMoney> pendingPlayerMoney = new List<SavedPlayerMoney>();
+    private readonly Dictionary<ulong, SavedPlayerMoney> connectedPlayerMoney = new Dictionary<ulong, SavedPlayerMoney>();
+    private NetworkManager observedNetwork;
 
     private void OnEnable()
     {
@@ -52,11 +54,19 @@ public class RunSaveManager : MonoBehaviour
     private void OnDisable()
     {
         PlayerNameDisplay.ServerPlayerNamed -= OnServerPlayerNamed;
+        if (observedNetwork != null) observedNetwork.OnClientDisconnectCallback -= OnClientDisconnected;
+        observedNetwork = null;
     }
 
     private void Update()
     {
         if (!IsServer) return;
+
+        if (observedNetwork == null)
+        {
+            observedNetwork = NetworkManager.Singleton;
+            observedNetwork.OnClientDisconnectCallback += OnClientDisconnected;
+        }
 
         if (!applied)
         {
@@ -92,8 +102,7 @@ public class RunSaveManager : MonoBehaviour
         if (data == null) return;
 
         // 中身が変わっていないときは書かない（ディスクを触る回数を減らす）
-        string signature = $"{data.day}/{data.time}/{data.sharedMoney}/{data.rentSurcharge}/{data.furniture.Count}" +
-                           $"/{data.casinoKeysBought}/{data.casinoKeysUsed}";
+        string signature = BuildSignature(data);
         bool forced = forceSaveInterval > 0f && Time.time >= nextForceSaveTime;
         if (signature == lastSignature && !forced) return;
 
@@ -101,6 +110,35 @@ public class RunSaveManager : MonoBehaviour
         {
             lastSignature = signature;
             nextForceSaveTime = Time.time + forceSaveInterval;
+        }
+    }
+
+    [System.Serializable]
+    private sealed class PlayerSaveSignature { public List<SavedPlayerMoney> players; }
+    [System.Serializable]
+    private sealed class FurnitureSaveSignature { public List<SavedFurniture> furniture; }
+
+    private static string BuildSignature(RoomiesSaveData data) =>
+        $"{data.day}/{data.time}/{data.sharedMoney}/{data.rentSurcharge}" +
+        $"/{data.casinoKeysBought}/{data.casinoKeysUsed}/{data.mansionJobUsedDay}" +
+        $"/{data.fridgeStocked}/{data.fridgeBroken}/{data.fridgePenaltyPending}" +
+        $"/{data.sleepyMorning}" +
+        $"/{string.Join(",", data.stockHoldings)}" +
+        $"/{string.Join(",", data.stockPrices)}" +
+        $"/{JsonUtility.ToJson(new PlayerSaveSignature { players = data.players })}" +
+        $"/{JsonUtility.ToJson(new FurnitureSaveSignature { furniture = data.furniture })}";
+
+    private void OnClientDisconnected(ulong clientId)
+    {
+        if (!IsServer || !applied) return;
+        if (observedNetwork != null && observedNetwork.ConnectedClients.TryGetValue(clientId, out var client) &&
+            TryCapturePlayer(client.PlayerObject, out var current))
+            connectedPlayerMoney[clientId] = current;
+        if (connectedPlayerMoney.TryGetValue(clientId, out var saved))
+        {
+            pendingPlayerMoney.Add(saved);
+            connectedPlayerMoney.Remove(clientId);
+            lastSignature = null;
         }
     }
 
@@ -129,6 +167,12 @@ public class RunSaveManager : MonoBehaviour
         CasinoAccess casino = CasinoAccess.Instance;
         if (casino != null && !casino.IsSpawned) return;
 
+        // 株の市場（シーンにあれば）も準備ができるまで待つ
+        StockMarket stocks = StockMarket.Instance;
+        if (stocks != null && !stocks.IsSpawned) return;
+        NightFridge fridge = NightFridge.Instance;
+        if (fridge != null && !fridge.IsSpawned) return;
+
         RoomiesSaveData data = SaveSystem.PendingLoad;
         applied = true;
         nextCheckTime = Time.time + checkInterval;
@@ -144,13 +188,21 @@ public class RunSaveManager : MonoBehaviour
         SaveSystem.ClearPendingLoad();
 
         day.ServerApplySavedState(data.day, data.time, data.remainingSeconds, data.rentSurcharge);
+        day.ServerSetSleepyMorning(data.sleepyMorning);
         money.ServerRestoreBalance(data.sharedMoney);
+        MansionJob.Instance?.ServerRestoreUsedDay(data.mansionJobUsedDay);
         if (casino != null) casino.ServerRestore(data.casinoKeysBought, data.casinoKeysUsed);
+        if (stocks != null) stocks.ServerRestore(data.stockPrices, data.stockHoldings, data.stockCostBasis);
+        if (fridge != null) fridge.ServerRestore(data.fridgeStocked, data.fridgeBroken);
+        NightEventManager.Instance?.ServerRestoreFridgePenalty(data.fridgePenaltyPending);
 
         int spawned = 0;
         foreach (SavedFurniture saved in data.furniture)
         {
-            if (day.ServerSpawnFurniture(saved.catalogIndex, saved.position, saved.yaw) != null) spawned++;
+            var furniture = day.ServerSpawnFurniture(saved.catalogIndex, saved.position, saved.yaw);
+            if (furniture == null) continue;
+            if (saved.effectActive) furniture.ServerActivateEffect();
+            spawned++;
         }
 
         pendingPlayerMoney.Clear();
@@ -183,27 +235,46 @@ public class RunSaveManager : MonoBehaviour
     private void OnServerPlayerNamed(PlayerNameDisplay display)
     {
         if (!IsServer || !applied || display == null) return;
-        if (pendingPlayerMoney.Count == 0) return;
 
         string name = display.PlayerName;
         if (string.IsNullOrEmpty(name)) return;
 
-        for (int i = 0; i < pendingPlayerMoney.Count; i++)
+        int match = FindSavedPlayer(pendingPlayerMoney, display.ServerSteamId, name);
+        if (match >= 0)
         {
-            if (pendingPlayerMoney[i].name != name) continue;
-
-            int amount = Mathf.Max(0, pendingPlayerMoney[i].earning);
-            pendingPlayerMoney.RemoveAt(i);
-
-            if (amount <= 0) return;
-
+            SavedPlayerMoney saved = pendingPlayerMoney[match];
+            int amount = Mathf.Max(0, saved.earning);
             var earning = display.GetComponent<PlayerEarning>();
             if (earning == null) return;
+            pendingPlayerMoney.RemoveAt(match);
 
-            earning.AddEarning(amount);
+            // 所持金は「稼いだ」に数えずに戻す。結果画面の数（稼いだ・使った）もそのまま戻す
+            earning.ServerRestoreSaved(amount, saved.earned, saved.spent);
+            var day = DayManager.Instance;
+            if (day != null)
+                day.ServerSetDayStart(display.NetworkObjectId,
+                    saved.dayStartDay == day.CurrentDay ? saved.dayStartEarning : earning.GetEarning());
+            if (TryCapturePlayer(display.NetworkObject, out var restored))
+                connectedPlayerMoney[display.OwnerClientId] = restored;
             Debug.Log($"[Save] {name} の所持金 ¥{amount} を戻しました");
             return;
         }
+
+        var currentDay = DayManager.Instance;
+        if (currentDay != null && !currentDay.ServerTryGetDayStart(display.NetworkObjectId, out _))
+            currentDay.ServerSetDayStart(display.NetworkObjectId, display.GetComponent<PlayerEarning>()?.GetEarning() ?? 0);
+        if (TryCapturePlayer(display.NetworkObject, out var current))
+            connectedPlayerMoney[display.OwnerClientId] = current;
+    }
+
+    private static int FindSavedPlayer(List<SavedPlayerMoney> saved, ulong steamId, string name)
+    {
+        if (steamId != 0)
+            for (int i = 0; i < saved.Count; i++)
+                if (saved[i].steamId == steamId) return i;
+        for (int i = 0; i < saved.Count; i++)
+            if (saved[i].steamId == 0 && saved[i].name == name) return i;
+        return -1;
     }
 
     // ---- いまの状態を集める ----
@@ -220,6 +291,7 @@ public class RunSaveManager : MonoBehaviour
             remainingSeconds = day.RemainingSeconds,
             sharedMoney = money.CurrentMoney,
             rentSurcharge = day.RentSurcharge,
+            sleepyMorning = day.SleepyMorning,
             hostName = LocalPlayerName(),
         };
 
@@ -230,6 +302,18 @@ public class RunSaveManager : MonoBehaviour
             data.casinoKeysUsed = casino.KeysUsed;
         }
 
+        StockMarket stocks = StockMarket.Instance;
+        if (stocks != null && stocks.IsSpawned) stocks.ServerCapture(data);
+
+        data.mansionJobUsedDay = MansionJob.Instance != null ? MansionJob.Instance.UsedDayForSave : 0;
+        var fridge = NightFridge.Instance;
+        if (fridge != null && fridge.IsSpawned)
+        {
+            data.fridgeStocked = fridge.IsStocked;
+            data.fridgeBroken = fridge.IsBroken;
+        }
+        data.fridgePenaltyPending = NightEventManager.Instance != null && NightEventManager.Instance.FridgePenaltyPending;
+
         foreach (NetworkFurniture furniture in FindObjectsByType<NetworkFurniture>(FindObjectsSortMode.None))
         {
             if (furniture == null || !furniture.IsSpawned) continue;
@@ -238,30 +322,42 @@ public class RunSaveManager : MonoBehaviour
             data.furniture.Add(new SavedFurniture
             {
                 catalogIndex = furniture.CatalogIndex,
-                position = furniture.transform.position,
-                yaw = furniture.transform.eulerAngles.y,
+                position = furniture.SavePosition,
+                yaw = furniture.SaveYaw,
+                effectActive = furniture.EffectActive,
             });
         }
 
+        data.players.AddRange(pendingPlayerMoney);
         NetworkManager nm = NetworkManager.Singleton;
         if (nm != null)
         {
             foreach (var client in nm.ConnectedClientsList)
             {
-                if (client.PlayerObject == null) continue;
-
-                var display = client.PlayerObject.GetComponent<PlayerNameDisplay>();
-                var earning = client.PlayerObject.GetComponent<PlayerEarning>();
-                if (display == null || earning == null) continue;
-
-                string name = display.PlayerName;
-                if (string.IsNullOrEmpty(name)) continue;
-
-                data.players.Add(new SavedPlayerMoney { name = name, earning = earning.GetEarning() });
+                if (!TryCapturePlayer(client.PlayerObject, out var saved)) continue;
+                connectedPlayerMoney[client.ClientId] = saved;
+                data.players.Add(saved);
             }
         }
 
         return data;
+    }
+
+    private static bool TryCapturePlayer(NetworkObject player, out SavedPlayerMoney saved)
+    {
+        saved = null;
+        if (player == null) return false;
+        var display = player.GetComponent<PlayerNameDisplay>();
+        var earning = player.GetComponent<PlayerEarning>();
+        if (display == null || earning == null || string.IsNullOrEmpty(display.PlayerName)) return false;
+        saved = new SavedPlayerMoney { name = display.PlayerName, steamId = display.ServerSteamId, earning = earning.GetEarning(), earned = earning.RunEarned, spent = earning.RunSpent };
+        var day = DayManager.Instance;
+        if (day != null && day.ServerTryGetDayStart(player.NetworkObjectId, out int baseline))
+        {
+            saved.dayStartEarning = baseline;
+            saved.dayStartDay = day.CurrentDay;
+        }
+        return true;
     }
 
     private static string LocalPlayerName()

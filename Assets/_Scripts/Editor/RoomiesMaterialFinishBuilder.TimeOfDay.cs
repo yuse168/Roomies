@@ -37,7 +37,7 @@ internal static partial class RoomiesMaterialFinishBuilder
     static readonly (string name, Vector3 pos, float intensity, float range)[] NightTownFill =
     {
         ("Night town fill - store front", new Vector3(26.0f, 4.0f, -2.5f), 1.6f, 16f),
-        ("Night town fill - street west", new Vector3(4.0f, 4.0f, -2.5f), 1.3f, 16f),
+        ("Night town fill - street west", new Vector3(4.0f, 4.0f, -2.5f), 2.9f, 19f),
         ("Night town fill - street east", new Vector3(46.0f, 4.0f, -2.5f), 1.3f, 16f),
     };
     static readonly Color NightTownFillColor = new Color(.62f, .7f, 1f);
@@ -129,7 +129,7 @@ internal static partial class RoomiesMaterialFinishBuilder
         var white = Get<WhiteBalance>(); white.temperature.Override(-3); white.tint.Override(0);
         var split = Get<SplitToning>(); split.shadows.Override(new Color(.47f, .49f, .55f)); split.highlights.Override(new Color(.55f, .54f, .52f)); split.balance.Override(0);
         var smh = Get<ShadowsMidtonesHighlights>(); smh.shadows.Override(new Vector4(1, 1, 1.02f, 0)); smh.midtones.Override(new Vector4(1, 1, 1, 0)); smh.highlights.Override(new Vector4(1, 1, 1, -.05f));
-        var bloom = Get<Bloom>(); bloom.threshold.Override(1.1f); bloom.intensity.Override(.3f); bloom.scatter.Override(.65f); bloom.tint.Override(Color.white);
+        var bloom = Get<Bloom>(); bloom.threshold.Override(1.5f); bloom.intensity.Override(.3f); bloom.scatter.Override(.65f); bloom.tint.Override(Color.white);
         var vignette = Get<Vignette>(); vignette.intensity.Override(.12f); vignette.smoothness.Override(.4f); vignette.color.Override(new Color(.04f, .04f, .06f));
         EditorUtility.SetDirty(profile);
         AssetDatabase.SaveAssets();

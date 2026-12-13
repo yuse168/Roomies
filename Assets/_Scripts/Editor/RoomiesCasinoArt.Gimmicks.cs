@@ -63,7 +63,7 @@ internal static partial class RoomiesCasinoArt
         var p = new List<Vector2>();
         float hw = BjWidth / 2 - inset, back = BjBackZ + inset, arcZ = -.3f, rz = BjFrontZ - inset - arcZ;
         p.Add(new Vector2(hw, back));
-        const int n = 10;
+        const int n = 24;
         for (int i = 0; i <= n; i++) { float a = Mathf.PI * i / n; p.Add(new Vector2(Mathf.Cos(a) * hw, arcZ + Mathf.Sin(a) * rz)); }
         p.Add(new Vector2(-hw, back));
         return p.ToArray();
@@ -93,7 +93,7 @@ internal static partial class RoomiesCasinoArt
         lp.Box(new Vector3(.74f, BjTop + .01f, -.5f), new Vector3(.96f, BjTop + .1f, -.48f), "card");
         lp.Box(new Vector3(-.98f, BjTop + .008f, -.8f), new Vector3(-.76f, BjTop + .1f, -.56f), "red_dark");
         foreach (var (x, z, n, c) in new[] { (-.55f, .42f, 5, "chip_red"), (.3f, .56f, 7, "chip_blue"), (.78f, .3f, 4, "chip_green") })
-            lp.Cyl(new Vector3(x, BjTop + .009f, z), .045f, n * .012f, 8, c, false, "chip_white");
+            lp.ChipStack(new Vector3(x, BjTop + .009f, z), .045f, n, c);
     });
 
     // ================================================================ ルーレットの台（遊ぶ人の側が +Z。遊ぶ人から見て左が +X）
@@ -125,7 +125,7 @@ internal static partial class RoomiesCasinoArt
                  new Vector3(RlLayoutX0 - RlLayoutW, y, RlLayoutZ0), new Vector3(RlLayoutX0, y, RlLayoutZ0), r, Vector3.up);
         // 盤の受け皿（回らない外側）
         lp.Push(new Vector3(RlWheelCenter.x, RlTop, RlWheelCenter.z));
-        lp.Lathe(new[] { (.5f, 0f), (.5f, .07f), (.45f, .07f), (.43f, .02f) }, 16, b => b == 2 ? "wood_dark" : "wood", 0, false);
+        lp.Lathe(new[] { (.5f, 0f), (.5f, .07f), (.45f, .07f), (.43f, .02f) }, 40, b => b == 2 ? "wood_dark" : "wood", 0, false);
         lp.Pop();
         // 立て札（盤の奥）
         lp.Box(new Vector3(RlWheelCenter.x - .04f, RlTop, -.72f), new Vector3(RlWheelCenter.x + .04f, 1.42f, -.64f), "gold_dark");
@@ -135,13 +135,13 @@ internal static partial class RoomiesCasinoArt
     /// <summary>回る盤（真上から見た絵を貼った円盤と、真ん中のつまみ）。原点は盤の中心。</summary>
     internal static Mesh RouletteWheel() => Build("roulette_wheel", lp =>
     {
-        var disc = Ellipse(RlWheelRadius, RlWheelRadius, 24);
+        var disc = Ellipse(RlWheelRadius, RlWheelRadius, 48);     // 大きい円は、辺の数を多く（角が見えないように）
         lp.Prism(disc, -.02f, 0, "wood_dark");
         // 絵は「上が +Z（0 のマス）、右が +X」。TopImage は「絵の上が -Z、左が +X」なので、半回転して貼る
         lp.Push(Vector3.zero, new Vector3(0, 180, 0));
         lp.TopImage(disc, .001f, ImageRect(Img.Wheel), new Rect(-RlWheelRadius, -RlWheelRadius, RlWheelRadius * 2, RlWheelRadius * 2));
         lp.Pop();
-        lp.Lathe(new[] { (.09f, 0f), (.07f, .05f), (.025f, .07f), (.025f, .13f), (.045f, .15f), (0f, .17f) }, 8, "gold", 0, false);
+        lp.Lathe(new[] { (.09f, 0f), (.07f, .05f), (.025f, .07f), (.025f, .13f), (.045f, .15f), (0f, .17f) }, 16, "gold", 0, false);
         for (int i = 0; i < 4; i++)
         {
             lp.Push(Vector3.zero, new Vector3(0, i * 90, 0));
@@ -239,39 +239,130 @@ internal static partial class RoomiesCasinoArt
     });
 
     // ================================================================ 店の人（Bob とは別のキャラ。丸い体・短い手・単純な目）
-    internal static Mesh Clerk() => Build("clerk", lp =>
+    internal static Mesh Clerk() => Clerk("clerk", "purple_dark", "felt", "felt_dark");
+
+    /// <summary>店の人（制服の色と、ひさしの色を変えられる。key は形の名前）。カジノは Clerk()、コンビニは制服をさんご色にした物。</summary>
+    internal static Mesh Clerk(string key, string vest, string visor, string visorDark) => Build(key, lp =>
     {
-        // 体：下からズボン・ベスト・顔
-        lp.Lathe(new[] { (.22f, 0f), (.36f, .08f), (.44f, .38f), (.45f, .72f), (.42f, 1.0f), (.34f, 1.24f), (.2f, 1.4f), (0f, 1.46f) }, 10,
-            b => b == 0 ? "ink" : b <= 2 ? "purple_dark" : "teal_pale", Mathf.PI / 10, false, true);
-        // シャツの前とボタン、蝶ネクタイ
-        lp.Box(new Vector3(-.1f, .42f, .4f), new Vector3(.1f, .78f, .455f), "white");
-        foreach (float y in new[] { .5f, .62f }) lp.Box(new Vector3(-.02f, y, .455f), new Vector3(.02f, y + .04f, .47f), "gold");
+        // 2026/12/08 ゆせさんの依頼（#5）：輪郭のかくかくと、平らな板の蝶ネクタイを直す。
+        // 体の縦の線を曲線で細かく分け（ClerkBodyRings）、周りは 40 角。顔・服の部品は体の面に沿わせて置く。
+        // カジノ（Clerk()）とコンビニ（clerk_store）で同じ形。色だけが引数で変わる。
+        var body = ClerkBodyRings();
+        lp.Lathe(body, ClerkSides, b =>
+        {
+            float y = (body[b].y + body[b + 1].y) / 2;
+            return y < .08f ? "ink" : y < .72f ? vest : "teal_pale";
+        }, Mathf.PI / ClerkSides, false, true);
+        // ベストの境目の細いふち（色の切り替わりが板の継ぎ目に見えないように、少しだけ盛る）
+        ClerkBand(lp, .70f, .735f, .006f, vest);
+        // シャツの前：体の面に沿って曲がった板（前の 28°ぶん）。ボタンは小さな丸
+        ClerkPatch(lp, .40f, .80f, -14f, 14f, .012f, "white");
+        foreach (float y in new[] { .5f, .62f }) ClerkStud(lp, 0f, y, .02f, .01f, "gold", 1f, .012f);
+        // 蝶ネクタイ：結び目から左右へふくらむ羽（厚みと、真ん中の絞り＝折り目）。結び目は丸い玉
+        float tieY = .815f, tieZ = ClerkSurface(tieY, 0f) + .012f;
         foreach (float s in new[] { -1f, 1f })
         {
-            // 羽：結び目から外へ広がる台形（正面から見た形）
-            Vector3 a = new Vector3(s * .02f, .8f, .46f), b = new Vector3(s * .02f, .84f, .46f), c = new Vector3(s * .13f, .88f, .45f), d = new Vector3(s * .13f, .76f, .45f);
-            lp.Quad(a, b, c, d, "pink", Vector3.forward);
+            lp.Push(new Vector3(s * .018f, tieY, tieZ), new Vector3(0, 0, -90f * s), new Vector3(1f, 1f, .42f));
+            lp.Lathe(new[] { (.022f, 0f), (.034f, .025f), (.03f, .045f), (.05f, .075f), (.058f, .098f), (.05f, .115f), (.026f, .124f), (0f, .126f) }, 16, b => b <= 1 ? "pink_dark" : "pink", 0, false, false);
+            lp.Pop();
         }
-        lp.Box(new Vector3(-.03f, .785f, .44f), new Vector3(.03f, .855f, .475f), "pink_dark");
-        // 目（縦長の黒）とほっぺ
+        lp.Push(new Vector3(0, tieY, tieZ + .004f), default, new Vector3(1f, 1.15f, .8f));
+        var knot = new (float r, float y)[9];
+        for (int i = 0; i < 9; i++) { float a = Mathf.PI * i / 8; knot[i] = (Mathf.Sin(a) * .03f, -Mathf.Cos(a) * .03f); }
+        lp.Lathe(knot, 20, "pink_dark", 0, false, false);
+        lp.Pop();
+        // 目（縦長のまるい黒）とほっぺ（丸い）。体の面にのせる
         foreach (float x in new[] { -.14f, .14f })
         {
-            lp.Box(new Vector3(x - .03f, 1.08f, .4f), new Vector3(x + .03f, 1.2f, .43f), "black");
-            lp.Box(new Vector3(x * 1.75f - .035f, 1.0f, .37f), new Vector3(x * 1.75f + .035f, 1.04f, .4f), "pink_pale");
+            ClerkStud(lp, x, 1.14f, .032f, .016f, "black", 1.9f);
+            ClerkStud(lp, x * 1.75f, 1.02f, .04f, .009f, "pink_pale", .55f);
         }
-        // 緑のひさし（サンバイザー）
-        lp.Lathe(new[] { (.37f, 1.3f), (.37f, 1.36f), (.3f, 1.4f) }, 10, "felt", Mathf.PI / 10, true);
+        // ひさし（サンバイザー）：丸く巻いた帯と、ふちを丸めたつば
+        lp.Lathe(new[] { (.30f, 1.27f), (.352f, 1.272f), (.368f, 1.285f), (.376f, 1.31f), (.377f, 1.34f), (.37f, 1.365f), (.352f, 1.385f), (.32f, 1.397f), (.29f, 1.4f) }, ClerkSides, visor, Mathf.PI / ClerkSides, true);
         lp.Push(new Vector3(0, 1.3f, .2f), new Vector3(12, 0, 0));
-        lp.Prism(Offset(Ellipse(.36f, .26f, 8), new Vector2(0, .16f)), 0, .03f, "felt_dark", "felt", true);
+        lp.Loft(Offset(Ellipse(.36f, .26f, 40), new Vector2(0, .16f)), new[] { (0f, .965f), (.008f, 1f), (.022f, 1f), (.03f, .975f) }, visorDark, visor, true);
         lp.Pop();
-        // 短い手
+        // 短い手（袖は白、先は体の色）
         foreach (float s in new[] { -1f, 1f })
         {
             lp.Push(new Vector3(s * .44f, .72f, .1f), new Vector3(-30, 0, s * -28));
-            lp.Lathe(new[] { (.075f, 0f), (.09f, .1f), (.08f, .22f), (0f, .27f) }, 6, b => b == 2 ? "teal_pale" : "white", 0, false, true);
+            lp.Lathe(new[] { (.07f, 0f), (.084f, .03f), (.092f, .09f), (.088f, .16f), (.08f, .2f), (.066f, .235f), (.042f, .262f), (0f, .275f) }, 20, b => b >= 4 ? "teal_pale" : "white", 0, false, true);
             lp.Pop();
         }
     });
+
+    const int ClerkSides = 40;
+    /// <summary>目・ほっぺ・ボタンを体の面から浮かせる量（m）。</summary>
+    const float StudLift = .004f;
+    /// <summary>店の人の体の縦の線（下から 半径, 高さ）。元の 8 点を曲線（Catmull-Rom）でつないで細かく分ける。</summary>
+    static readonly (float r, float y)[] ClerkBodyKeys = { (.22f, 0f), (.36f, .08f), (.44f, .38f), (.45f, .72f), (.42f, 1.0f), (.34f, 1.24f), (.2f, 1.4f), (0f, 1.46f) };
+    static (float r, float y)[] ClerkBodyRings()
+    {
+        var k = ClerkBodyKeys; var list = new List<(float r, float y)>();
+        Vector2 P(int i) => new Vector2(k[Mathf.Clamp(i, 0, k.Length - 1)].r, k[Mathf.Clamp(i, 0, k.Length - 1)].y);
+        for (int i = 0; i < k.Length - 1; i++)
+        {
+            // 足元の角（0→1）は丸めすぎないように少なく、頭の上は細かく
+            int steps = i == 0 ? 2 : i >= k.Length - 3 ? 8 : 6;
+            for (int s = 0; s < steps; s++)
+            {
+                float t = s / (float)steps;
+                Vector2 p0 = P(i - 1), p1 = P(i), p2 = P(i + 1), p3 = P(i + 2);
+                Vector2 q = .5f * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t * t * t);
+                list.Add((Mathf.Max(0f, q.x), q.y));
+            }
+        }
+        list.Add(k[k.Length - 1]);
+        return list.ToArray();
+    }
+
+    /// <summary>高さ y・正面からの角度 deg（度。+ は +X の側）での、体の表面までの距離（中心から）。</summary>
+    static float ClerkRadius(float y)
+    {
+        var rings = ClerkBodyRings();
+        for (int i = 0; i < rings.Length - 1; i++)
+            if (y >= rings[i].y && y <= rings[i + 1].y)
+                return Mathf.Lerp(rings[i].r, rings[i + 1].r, Mathf.InverseLerp(rings[i].y, rings[i + 1].y, y));
+        return 0f;
+    }
+    /// <summary>正面（+Z）で、横に x だけずれた所の体の表面の z。</summary>
+    static float ClerkSurface(float y, float x) { float r = ClerkRadius(y); return Mathf.Sqrt(Mathf.Max(0f, r * r - x * x)); }
+
+    /// <summary>体の表面に沿って曲がった板（高さ y0〜y1、正面からの角度 a0〜a1 度、表面から lift だけ浮かせる）。</summary>
+    static void ClerkPatch(Lp lp, float y0, float y1, float a0, float a1, float lift, string color)
+    {
+        const int cols = 10, rows = 8;
+        Vector3 P(float y, float deg) { float r = ClerkRadius(y) + lift, a = deg * Mathf.Deg2Rad; return new Vector3(Mathf.Sin(a) * r, y, Mathf.Cos(a) * r); }
+        for (int j = 0; j < rows; j++)
+            for (int i = 0; i < cols; i++)
+            {
+                float ya = Mathf.Lerp(y0, y1, j / (float)rows), yb = Mathf.Lerp(y0, y1, (j + 1f) / rows);
+                float da = Mathf.Lerp(a0, a1, i / (float)cols), db = Mathf.Lerp(a0, a1, (i + 1f) / cols);
+                Vector3 mid = P((ya + yb) / 2, (da + db) / 2);
+                lp.Quad(P(ya, da), P(ya, db), P(yb, db), P(yb, da), color, new Vector3(mid.x, 0, mid.z));
+            }
+    }
+
+    /// <summary>体の表面にのる、まるい粒（目・ほっぺ・ボタン）。stretch で縦長にする。</summary>
+    static void ClerkStud(Lp lp, float x, float y, float radius, float height, string color, float stretch = 1f, float lift = 0f)
+    {
+        // 2026/12/08（ゆせさん 18:17「店員の目が埋まってる」）：頭は上へいくほど細いので、まっすぐ立てた粒は上の半分が体に沈む。
+        // 粒を体の面の傾き（半径の変わり方）に合わせて上へ倒し、表面から少し浮かせる（StudLift）。
+        float slope = (ClerkRadius(y + .01f) - ClerkRadius(y - .01f)) / .02f;   // 高さ 1 あたりの半径の変わり方（細くなると負）
+        float tilt = Mathf.Atan(-slope) * Mathf.Rad2Deg;
+        float z = ClerkSurface(y, x) - .002f + StudLift + lift;
+        float yaw = Mathf.Atan2(x, Mathf.Max(z, 1e-4f)) * Mathf.Rad2Deg;
+        lp.Push(new Vector3(x, y, z), new Vector3(90 - tilt, yaw, 0), new Vector3(1f, 1f, stretch));
+        // 回したあとの y が外向き。ふちを丸めた円盤
+        lp.Lathe(new[] { (radius, 0f), (radius, height * .55f), (radius * .82f, height), (0f, height * 1.08f) }, 16, color, 0, false, false);
+        lp.Pop();
+    }
+
+    /// <summary>体を 1 周する細い帯（表面から lift だけ盛る）。</summary>
+    static void ClerkBand(Lp lp, float y0, float y1, float lift, string color)
+    {
+        float r0 = ClerkRadius(y0), r1 = ClerkRadius(y1), rm = ClerkRadius((y0 + y1) / 2) + lift;
+        lp.Lathe(new[] { (r0 - .002f, y0), (rm, (y0 * 2 + y1) / 3), (rm, (y0 + y1 * 2) / 3), (r1 - .002f, y1) }, ClerkSides, color, Mathf.PI / ClerkSides, false, false);
+    }
 }
 #endif

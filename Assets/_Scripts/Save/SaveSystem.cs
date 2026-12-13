@@ -100,8 +100,7 @@ public static class SaveSystem
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             File.WriteAllText(temp, JsonUtility.ToJson(data, true));
 
-            if (File.Exists(path)) File.Delete(path);
-            File.Move(temp, path);
+            CommitTemporaryFile(temp, path);
             return true;
         }
         catch (System.Exception e)
@@ -109,6 +108,13 @@ public static class SaveSystem
             Debug.LogWarning($"[Save] セーブの書き込みに失敗: {e.Message}");
             return false;
         }
+    }
+
+    // 同じディレクトリの一時ファイルを使い、既存ファイルを先に削除しない。
+    public static void CommitTemporaryFile(string temp, string path)
+    {
+        if (File.Exists(path)) File.Replace(temp, path, null);
+        else File.Move(temp, path);
     }
 
     /// <summary>セーブを消す。</summary>

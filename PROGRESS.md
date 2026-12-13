@@ -1,4 +1,1037 @@
-# PROGRESS.md
+## 2026/12/14 未明｜館・宝箱・家具の運び方・持ち方・トラック・長い名前・衣装 B（Claude「くろ」、ゆせさんの 9 項目の依頼）
+
+- 5 部屋の「怪しい館」の看板 → 壁のチラシ（Codex の絵。`JobFlyer.prefab` の `Visual/Placeholder`）。6 冷蔵庫の向き：扉が −Z の形なのに 180 度で置いていて、北の壁（約 0.2m 先）を向いていた → 0 度に（`RoomiesRoomFixes.FridgeYaw`）。コミット ed540ec
+- 7・8 右下に手で持つ（ハンマー・宝箱。`CarryableObject.handHold`。見た目だけ持っている人の画面で毎フレーム手元に置く）／家具：毎フレームなめらかに動かし送るのは 1/30 秒ごと、家具の大きさの箱を飛ばして壁の手前で止める、置き先のプレビュー（半透明の家具と接地の印。置けない所は赤）、手を離した所から物理で落として止まったら固定（`NetworkFurniture`）。コミット cad0b84
+- 9 トラックの荷台・運転台への当たりと、荷台の中の箱どうしの当たりでは値段を下げない（`CargoBed`。配達と館のトラック）。コミット 37e9d56
+- 4 Steam の名前：同期を 32 → 128 バイト（日本語 32 文字が入る）、ロビー・みんなの稼ぎ・ゲームオーバーは自動で縮める（省略記号は最後の手段）。テストの上限も 125 バイトに。コミット 4fd0670
+- 1 宝箱：クルミ材・鉄の帯・真鍮の角・鋲・錠・ビロードの内張り（形は `RoomiesMeshKit`、絵は `ArtSource/Treasure`）。コミット ff97e0e
+- 2 館：綺麗な館（コンセプト 01、`MansionJob`）とボロい館（06 を元に 07、新しい `MansionJob_Ruined`）。吹き抜けの大広間・大階段・ギャラリー・応接間（暖炉）・書斎（本棚）・食堂・書き物部屋・奥の廊下（大時計）・塔・ポーチ・屋根・砂漠（メサ・サボテン・給水塔・柵）。
+  ボロ版は破れた壁紙・板を打った窓（外と中）・床の穴・大広間の天井と屋根の穴（光が差す）・がれき・ゴミ袋の山・布をかぶせた家具・クモの巣・ほこり。
+  お宝 5 種（青い花の壺・大皿・額の絵・金の馬・ゴミ袋）・トラック（古いピックアップ）・ゴミ捨て場・帰りのベルの見た目。着く場所を館の正面（z −22、館を向く）に、帰ると出発したときの向きに戻す（前は 0 度＝町の壁）。
+  片付けバイトの板（館の種類・残り時間のバー・積荷・割った額・帰る人数・やることの案内。積荷が増えると音、残り 15 秒で赤と音）と到着の知らせ。光る物（窓・ろうそく・火）は Unlit（Lit の発光が出なかったため）。反射プローブは作ったときに写して保存。
+  配置ツール `Roomies/Mansion/Art/1〜6`。コミット 086ed9c
+- 3 衣装 B（いまの衣装は残す）：警察 B（白い帽子と市松の帯・蛍光ベストと POLICE・無線・笛・ベルト）、売人 B（中折れ帽・丸い色眼鏡・トレンチコート・金の鎖）。元のプレハブの Variant（`Police_OutfitB` / `Dealer_OutfitB`）。シーンの NPC はまだ置き替えていない。コミット 3d1a1b2
+- 画像の依頼（Codex 向け）：`Roomies_review_20261214/kuro2/image_requests.md`（肖像画 2・風景画 2・あれば壁紙・敷物・クモの巣）。前後の写真は同じ kuro2 フォルダ
+- 確認（エディタ・Play Mode、ホスト 1 人、見張り役つきの一時スクリプト）：ハンマーと宝箱の持ち方、家具のプレビュー・壁の手前で止まる・机の上に落ちる、トラックの荷台に落とすと 300→300（地面は 300→108）、
+  館：到着の位置と向き・板の表示・荷台に投げ入れて積荷 300・ゴミ捨て場で +20・帰宅の位置と向き（123 度のまま）・ボロ版への行き来。荷台の上から前へ投げたとき（12/14 の途中の試しで 300→235）は、ボンネットに当たり判定が無く、荷物がすり抜けて地面に落ちて減っていた → ボンネットの当たり判定を足し、同じ投げ方で 300→300（ボンネットの上で止まる）。地面から荷台へ投げ入れて 積荷 +150・減りなし。確認の途中で、荷物を持った人が地面の下へ落ち、荷物ごと落ち続けたことがあった（y −113）。原因は、確認のために人を坂の当たり判定の中（y 0.3）へ移したため、薄い当たり判定（地面 0.4m・坂 0.1m）から下へ押し出されたこと。地面と坂の上を下向きに光線で調べて穴は無かったが、押し出されても抜けないよう地面を 4m・坂を 0.4m の厚さにした（上の面の高さは同じ）。同じ移し方で、人は坂の上に立ち、荷物は荷台に入った。EditMode 336 合格・失敗 3（♠ と、Library/PackageCache の UnitySkills のテスト 2 件。環境の物）・スキップ 2
+- 未確認：2 人以上での同期（家具の動き・持ち方・館）、長い Steam 名の実際の表示、衣装 B を歩かせたときの付き方とシーンへの置き替え、肖像画などの本物の絵（Codex 待ち）、館の性能（頂点 約 25 万・明かり 14）
+- 注意：館のメッシュは大きい（綺麗 27MB・ボロ 30MB、LFS）。セーブは毎回控え（save_backup5）から戻した。確認用の一時スクリプト（KuroTempDayCheck・KuroTempTestRun）は最後に外した
+
+## 2026/12/13 深夜｜今日の収支のカードを不透明に（Claude）
+
+- 不透明度 .97 でも、カードの後ろの共同口座の HUD の明るい文字（¥・あと〇日）が薄く透けていた（UI は線形の色で重なるため）。カードの面と合計の帯を不透明（1.0）にした
+- `Roomies/UI/Rebuild Result And Morning Screens` で作り直して GameRoomUI を保存。Play Mode で同じ見本データを撮り直し、透けが無いことを確認（`kuro/12_after_result_black_final.png`。前の画像は `12_mid_black_final_alpha097_leak.png`）
+- EditMode 339/341（♠ は以前から）。セーブは控えから戻した
+
+## 2026/12/13 夜｜館の送迎受付（町の MansionOffice）の質感を作り直し（Claude、ゆせさんの追加の依頼）
+
+- 怪しい夜のバイトの受付に：青緑のペンキがはがれた板張り（下に土はね・上にすす・釘から錆のすじ）、錆とこけの波板屋根と雨どい・たて樋、
+  汚れたガラス 3 枚（1 枚は少し開く）越しに暗い事務所、「受」の管だけ切れかけたピンクのネオン「館 送迎受付」、窓の中の「営業中」、
+  ほうろうの「片付けバイト」札、貼り紙（高収入・送迎あり 詮索無用・求ム片付け人・関係者以外立入禁止）、裸電球 2 つと弱い明かり 1 つ（影なし）、
+  待合のベンチ・「送迎車のりば」の札・木箱
+- 配置ツール `Roomies/Mansion/4 Build Town Office Visual`（`RoomiesMansionOfficeBuilder`）。触るのはプレハブの `Visual/Placeholder` だけ。
+  ルートの当たり判定・NetworkObject・MansionOffice は変えていない。寸法はコードの数字（プレハブを手で直すと次の実行で消える）
+- 絵は `python ArtSource/Mansion/make_office_art.py`（`Assets/_Art/Mansion/Office`。文字は M PLUS だけ）。マテリアルは `Assets/_Materials/Dispatch/Office`（URP Lit。看板は切り抜き＋発光、ガラスは透明）。
+  メッシュは材料ごとに 1 つ（`OfficeMeshes.asset`、三角形 920）。前の焼いたメッシュ `MansionOffice_0〜8.asset` は参照が無くなったので消した（前のマテリアルは橋と共有なので残した）
+- 軒は前の見た目（±2.24m）の内側（±2.22m）。ベンチ・木箱・札の柱の当たり判定は「Ignore Raycast」（歩くとぶつかるが、見ても受付の案内は出ない）
+- 確認（エディタ・Play Mode、ホスト 1 人）：カウンターの前で「E 館へ出発 参加／取り消し」が出る → 参加 → 館へ移る（MansionJob のシーンが読み込まれ、自分が館の入口へ）→
+  出口で帰る → 町の元の場所へ戻る（館のシーンは外れる）。例外なし。EditMode テスト 339/341（♠ は以前から）。写真は `D:/Bonchan/Roomies_review_20261213/kuro/13_*`
+- 未確認：2 人以上での見え方、夜の写真はネオンを少し明るくする前のもの（最後の値では未撮影）、ゲームの中から歩いて近づいたときの当たり判定の感触
+
+## 2026/12/13 夜｜今日の収支の発表と、次の日の朝の演出を作り直し（Claude、ゆせさんの指名）
+
+- 収支：うちわけ（項目ごとの共同口座の増減）・ひとりずつ（その日の稼ぎ。自分の行に黄色いふち）・今日の合計を、1 行ずつカウントアップして出す。
+  決めの瞬間は 黒字＝白い光・きらめき・光の輪・揺れ・「黒字！」の判子・当たりの音／赤字＝画面のふちが赤く・数字がガクッと沈む・「赤字…」の判子・外れの音／±0＝「とんとん」
+- うちわけは `DayLedger`（サーバーだけが数える。`SharedMoneyManager` の入出金のたびに記録、日の始まりに 0）。家賃は発表のあとに払うので入れない。館のバイトは入金の理由が配達と同じなので、文脈の「館」で分ける。
+  配る中身は `DayResultData`（D/C/P/T の行の文字）。合計は共同口座の増減（ひとりずつの稼ぎの合計とは一致しないことがある）
+- 朝：夜の藍色に沈む・星・「1日目 おやすみなさい」→ 数字がめくれて「2日目」→ 下から朝焼けと朝日・鳥の声と朝の音・「あさ になりました」→ 幕が上がり、ゲームの空の夜明け（DayManager の dawn）が明るくなっていくのが見える。約 4.1 秒。
+  鳥の声 `day/birds` は計算で作った（`ArtSource/Day/Audio/make_day_sfx.py`）。`day/morning` は演出中は朝日の瞬間に鳴らす
+- 収支が消えていくのに重ねて夜を落とす（家賃の日は、家賃の画面が消えていくのに重ねる）。間に何もない時間を作らない
+- ホストは Backspace でとばせる（`DayManager.HostSkipPresentation`。収支は最後の形にしてすぐ夜へ、日付が変わったあとなら朝へ）。全員の画面が RPC で同じに進む。秒数はサーバーとクライアントで同じ計算（`DayResultUI.DurationFor`）
+- 中身はシーンに実体で置く：`Roomies/UI/Rebuild Result And Morning Screens`（GameRoom と GameRoomUI を開いて実行）。行は最大数ぶん置いて使う分だけ出す（前は実行時に行を作っていた）。
+  絵は保存してある物だけ（`Assets/_Art/UI/Pc` の角丸、スロットの光の絵、`Assets/_Art/UI/Day` の空・朝日・輪。`ArtSource/Day/make_day_art.py`）。組み立ての道具は `DayScreenKit`（エディタ専用）
+- 直したこと：はじめはカードが灰色に透けた。UI は線形の色で重なるので、不透明度 .9 の濃い面でも下の白いふちと後ろの HUD が透ける → .97 に
+- 確認（エディタ・Play Mode、ホスト 1 人）：黒字（実際の流れ・4 人分の見本）・赤字・とばす・家賃の日（3→4 日目）を連続写真で確認。EditMode テスト 341 件中 339 合格・1 件は前からの ♠ の字形・1 件スキップ。
+  写真は `D:/Bonchan/Roomies_review_20261213/kuro/12_*`
+- 未確認：2 人以上での同時の進み方（クライアント側の画面）、音の聞こえ方（音は鳴らしたが耳では確かめていない）、とばしたあとに収支が消えるまでの一瞬の部屋の見え方（写真の取り方で 0.3 秒ほどずれる）、続きから始めた日のうちわけ（セーブに残さないので、読み込んだあとの分だけ）
+- 注意：確認の最初の試しプレイで roomies_save.json を上書きした（21:53。前のセーブは 10 月の控えしか無い）。2 回目からは控えを取り、毎回戻した
+
+## 2026/12/12｜提出前の見た目調整（チェック表 1〜7・9〜13・15）
+
+- GameRoom に反映。再配置は Roomies/Art/Finish GameRoom Views（保存済みの GameRoom で実行。Roomies_ViewFinish を置き直し、ベッド等の見た目、照明、草、棚のメッシュを更新して保存する）。8 の反転文字・14 の生け垣は対象外。
+- 夜の街灯・寝室の照明、窓枠とカーテン、床の輪染み、布団と枕、店の照明と接地影・棚と値札、店と自宅・町工場の足元、カジノの額、高架の継ぎ目を調整。操作位置・コライダー・通信の変更なし。
+- 通常起動した Unity 6000.4.7f1 で作業。未保存変更なし（dirty=False）を確認。元の15視点と高架の寄りを D:/TK230088/roomies_review_astra_20261212/after/ に保存。全項目を画像で確認。Play Mode・通信・ビルドは未確認。
+- 撮影用シーンの切り替え時に URP の ReflectionProbeManager と ZBinningJob で例外を記録した。撮影・確認用の一時スクリプトは削除。
+
+## 2026/12/10 2時｜窓の部屋を反映して撮影（ゆせさん 01:21「閉じて操作してもいい」）
+
+- エディタ（PID 24288、GameRoomUI）に CloseMainWindow だけ送り、10 秒で普通に閉じた（保存の確認は出なかった。強制終了なし）。Unity.exe 0・ロックなしを確かめてから、毎回同じ確認をして batchmode
+- batchmode の入口 `RoomiesInteriorBatch`（HousesAndShops・PoliceStation・CaptureShots。中身はメニューと同じ）を足した
+- `3 Houses And Shops`：窓 117 枚（家 102・町工場 10・配送 5）に部屋の絵 17 枚・手前の絵 8 枚。見た目の組み合わせ 83 種（いちばん多い組み合わせで 5 枚）。消灯は朝 52・夜 43 枚（描いた消灯の絵を使うのは朝 44・夜 36）。
+  シェーダーのエラーなし。プレハブの差分は窓の 13 個の素材を M_Interior_Town にしただけ
+- 警察署の絵の圧縮：1 px 足して 1256（4 の倍数）にしても、この Unity では 2 のべき乗でないとミップ付きの BC7 にならず RGBA32 のままだった（Texture2D を作る形でも、PNG の取り込みでも）。
+  元の PNG を 1024・BC7・ミップあり・トライリニア＋異方性 8 で取り込む形にした（約 8MB → 約 1.4MB。範囲は比率なので変わらない）。途中で作った Packed/ と T_C_*.asset は、コミットしていないこと・どこからも参照されていないことを確かめて消した
+- 撮影の 1 回目：消灯の絵の窓が真っ黒（消灯の絵の明るさは点灯の約 4%。光らせる強さ .35 では点灯の 2%）→ `_OffArtEmission` を 2.5 に（点灯の約 15%。素材とグラフの既定値）。
+  上から見る場所がカジノの中、西と東が建物の中だった → 家の前の空いた所（z -22.5）へ動かした。2 回目で 9 か所 × 朝夜 = 18 枚
+- 写真：`Roomies_save_reports/windows_variety_20261209/shots/`（PNG 18 枚と cameras.txt）。確認ページ `D:/TK230088/Leica/brain/tmp_roomies_windows_ingame/index.html`（JPEG 18 枚、合計 1.36MB）。ログは同じフォルダの logs/
+- 写真で見えたこと：部屋・カーテン・ブラインド・子どもの絵・消灯の違いは出ている。奥の壁のずれは目立たなかった。家の正面は朝も日陰で暗い（町の明かりのまま）。
+  1 階の居間と台所は 12/8 の平たい絵のままで、新しい写実寄りの絵と並ぶと調子が違う。夜は家の壁がほとんど見えず、窓だけが光る
+- 未確認：Play Mode・2 人での見え方、エディタを開き直したときの表示、性能
+
+## 2026/12/10｜窓の部屋の新しい絵を取り込み・撮影のメニュー（ゆせさん 00:43「部屋に実装して写真見せて」）
+
+- Unity のエディタが開いていた（PID 24288、Temp/UnityLockfile あり）。Unity MCP は「接続が取り消された」のまま。batchmode は使わず、コードとアセットの準備まで
+- 絵：Leica の写実寄りの絵（部屋 12 枚＋消灯 12 枚、1024×1024）を `Assets/_Art/Restyle/Interiors/D_*.png`、手前の透過の絵 8 枚を `Interiors/Overlays/O_*.png` に。
+  PNG の取り込みは軽く（1024・ミップなし・ふつうの圧縮。配列を作るときにファイルから読むだけ）。ゲームで使うのは配列（1024・BC7・ミップあり。1 枚約 1.4MB）
+- 奥の壁の範囲は back_wall_bounds.csv の概算（上から測った値を下が 0 に直した）。寝室だけ目で見て合っていた。ほかは撮った写真で確かめる
+- 消灯：描いた消灯の絵の配列 `T_InteriorRoomsOff` を足した。消灯の絵がある部屋は絵をそのまま（`_OffArtEmission` .35 で弱く光らせる）、無い部屋（12/8 の 5 枚）は前のとおりシェーダーで暗くする
+- 12/8 の版の素材（警察署など）：1254 の PNG をそのまま使っていて非圧縮（約 8MB）だったので、まわりに 1px ずつ足して 1256 にし BC7 にした `T_C_0〇_〇〇.asset`（約 2MB）に。
+  奥の壁の範囲は足した分だけずらす。`1 Build Materials` か `2 Police Station` を押したときに替わる
+- 撮影：`Roomies/Art/Interior/5 Capture Window Shots`（新しい `RoomiesInteriorShots`）。保存済みの GameRoom を開き、家の並び・町工場・配送の 9 か所を朝と夜で撮って、
+  PNG を `Roomies_save_reports/windows_variety_20261209/shots/`、スマホのページ（JPEG と index.html）を `D:/TK230088/Leica/brain/tmp_roomies_windows_ingame/` に書く。撮ったあとシーンを開き直して変更を捨てる。保存していないシーンがあれば撮らない
+- 押す順：`Roomies/Art/Interior/3 Houses And Shops` → `2 Police Station`（警察署の圧縮。任意）→ `5 Capture Window Shots`
+- 確認：dotnet の csc で 3 つの Editor スクリプトのコンパイルエラー 0（プロジェクトの Assembly-CSharp などを参照）。fxc で hlsl の文法エラー 0
+- 未確認：メニューを押していないので、配列・焼き込み・写真・確認ページはまだ無い。Unity での Shader Graph の読み込み、奥の壁の範囲の合い方、撮る場所が建物で隠れないか、夜の見え方
+
+## 2026/12/09 夜｜町の窓の部屋を窓ごとに変える仕組み（ゆせさん 20:30「景色が同じすぎる・カーテンで差別化・電気の消えた部屋も」）
+
+- 調べた結果：部屋の絵を使う窓 120 枚に絵 7 種。家の窓 102 枚は居間 46・台所 56。玄関の扉のガラス 11 枚と 1 階正面 11 枚が全部同じ居間、2 階より上の正面 26 枚のうち 24 枚が台所。
+  配送の建物の 2 階の事務所の窓 4 枚のうち 2 枚が倉庫の絵。並べた図と数は `Roomies_save_reports/windows_variety_20261209/`（now_repetition.png・survey_windows_20261209.json。まとめたメッシュの YAML を外で読んだ）
+- 新しいシェーダー `RoomiesInteriorVaried.shadergraph`（中は `RoomiesInteriorVaried.hlsl`）。12/8 の `RoomiesInterior` と警察署の素材は変えていない。
+  部屋の絵は Texture2DArray（`T_InteriorRooms.asset`、1 枚 1024・BC7）。窓ごとに：何枚目の絵か・左右反転・手前の層（カーテン開き/片側/閉め・ブラインド・レース・すりガラスはシェーダーで描く。植木・ネコ・障子などは `T_InteriorOverlays` の絵）・消灯の乱数・場所（家/店/事務所/倉庫）
+- 窓ごとの値はまとめたメッシュの窓の頂点の UV2・UV3 に焼く（`RoomiesInteriorVariety.cs`。種 20261209 で固定。同じ建物・同じ高さの隣と同じ部屋にしない）。素材は `M_Interior_Town` 1 つ
+- 場所ごとの部屋：玄関＝玄関の中、1 階＝居間・食堂・和室・台所、2 階より上＝寝室・子ども部屋・書斎・若い人の部屋、屋根の小窓＝屋根裏、町工場＝店・作業場・バックヤード、配送＝事務所・休憩室・仕分け場・倉庫。
+  絵が無い部屋は選ばない（いまは 12/8 の 5 枚だけで回る。2 階は居間と台所を半々に、配送の 2 階は事務所だけに）
+- 消灯：素材の `_OffRatioDay`（家 .45・店 .1・事務所 .2・倉庫 .4）と `_OffRatioNight`（家 .3・店 .45・事務所 .65・倉庫 .7）。全体で朝 4 割・夜 3.5 割ほど。消灯の窓は発光 0・`_OffColor` で青っぽく暗く。
+  朝夜は `RoomTimeOfDayLighting` が全体の値 `_RoomiesNightAmount` を配る（変わるときだけ。エディタでは 0 = 朝の割合）
+- メニュー：`Roomies/Art/Interior/3 Houses And Shops` が新しい版になった（前の版は `ApplyOthersSingle` に残した）。押すのはゆせさんか Leica（エディタが開いているので batchmode なし・未実行）
+- 新しい絵の依頼は `Roomies_save_reports/windows_variety_20261209/image_brief.md`（部屋 12 枚・手前の絵 8 枚）
+- 確認：dotnet の csc で RoomiesInteriorVariety・RoomiesInteriorMapping・RoomTimeOfDayLighting のコンパイルエラー 0。fxc（ps_5_0）で hlsl の文法エラー 0（Shader Graph の宣言をまねた包みで）
+- 未確認：Unity での Shader Graph の読み込み、メニューの実行、配列の作成、見た目（撮影なし）、夜の切り替え、性能。Unity MCP は接続が取り消されていて使えなかった
+
+## 2026/12/09 17時｜漫画の吹き出し・遊び方のメーター・警察署の正面の窓（ゆせさん 16:52）
+
+- エディタが開いているので batchmode は使わず、コードだけ直した。シーン・プレハブ・メッシュは、ゆせさんがメニューを押して直す（下）
+- 吹き出し（`RoomiesIntroComicBuilder`・`RoomiesComicArt`）：しっぽを枠の上に重ね、しっぽの上の白い所で枠の下のふちを隠した（絵は版 tail2 で描き直す。GUID はそのまま）。
+  同じ行の吹き出しの高さをそろえた（前は 1 つおきに 26 下げていた）。話す人の色の丸を枠の線の上から内側へ。→ `Roomies/Story/Build Intro Comic`
+- メーター（`RoomiesTutorialBuilder`）：丸い絵（ふち 31px）を高さ 8 に伸ばしていたので端が横長のだ円になっていた。pixelsPerUnitMultiplier でふちを高さの半分に。
+  → `Roomies/Tutorial/Fix Meter Ends In Open UI Scene`（メーターだけ直す。押したあと GameRoomUI を保存）。Build Tutorial UI も同じ値で作る
+- 警察署の正面の窓：表（`JailStation`）を glass 無しに（`Facades` は glass が null ならガラスを置かない）。すでにまとめたメッシュからは
+  `Roomies/Art/Interior/4 Police Front Windows See-Through` で正面の窓の板だけ外す（town_jail.asset を外で読んで、範囲に入るのは正面の 4 枚 48 三角形だけと確かめた）。横・裏・ほかの建物は変えない
+- 確認：dotnet で Editor のコンパイルエラー 0。吹き出しとメーターは Unity の 9 スライスをまねた絵で前後を確かめた（`Roomies_save_reports/fix_20261209_ui/`）
+- 未確認：エディタでの実際の見た目（メニュー未実行）、警察署の外から格子の奥の室内が見えるか、Play Mode
+
+## 2026/12/09｜日本語の文字崩れを修正
+
+- 原因：MainMenuSteam のタイトル・帯は MPLUSU-Black（静的8192、ClearDynamicDataOnBuild=0、Source=null、MultiAtlas=0、fallback空）だが、m_fontMaterial は LiberationSans の1024アトラスを参照。TMP の SetOutlineThickness が古い個別材質を再利用する。
+- MPLUSU-Bold も静的。LogoSerif/Alt は動的・元フォント参照あり。ビルド resources.assets から MPLUSU の8192アトラスを抽出し、文字画像の同梱を確認。player_boot*.log にフォント欠落の警告なし。
+- UITextOutline と UITheme の縁取り前に TMP の個別材質を同期。ビルド用シーン複製では全 TMP（非表示の説明カード・HUD・PC も対象）の不一致キャッシュを除去する。保存シーンと既存フォントYAMLは変更しない。
+- 静的調査：MainMenuSteam の参照不一致2件。GameRoom は45 TMP/個別材質0、GameRoomUI は362 TMP/個別材質1。再ビルドは Roomies/Build/Windows Playtest（Game_fixed/Roomies.exe）。
+- 確認：フォント座標からタイトル文を画像化し正常、既存ビルドのアトラスも正常。Unity は操作・起動・終了せず、batchmode不使用。コンパイル、Editor Play、修正ビルドの実表示は未確認。
+- 文書との不一致：MenuThemer の概要コメントは「上半分にはUIを置かない」とあるが、現行のタイトル配置は上部。配置は現行コードに従い変更なし。
+## 2026/12/09 16時｜ハンマーをピコピコハンマーの見た目に（ゆせさん 15:59「もっとポップなおっきいピコピコハンマーみたいな見た目にして」）
+
+- 形：`ArtSource/Hammer/blender/build_hammer.py` を作り直し（金づちの版は 16941f1）。輪郭を回した形で、白い蛇腹の円柱（山 8 つ）・赤いカップと黄色の輪・少しふくらんだ赤い打つ面、
+  青い太い持ち手・黄色のゴムの握り（みぞ付き）・赤い端の玉。全長 0.6m、頭は横 34cm・太さ 12cm。Blender 6,483 頂点（Unity 9,893）・12,766 三角形・材質 5 枠
+- 頭の太さは当たり判定の箱の高さ（12cm）で決まる。箱は変えず、収まるいちばん大きな太さにした（判定を大きくするかはゆせさん待ち）
+- 材質：テンプレの子のプラスチック 4 色（赤・黄・白・青）とゴム（黄）。`Templates/Variants/{Plastic,Rubber}/Props/piko_*`。金づちの材質 4 つは消した
+- Unity：`Roomies/Hammer/3 Rebuild Look` で Visual の中だけ入れ替え（Unity.exe とロックが無いのを確かめて batchmode）。当たり判定・ルート・スクリプト・シーンは変えていない
+- 確認：床に置いた・持った（1 人称）・振った・横からの写真を `Roomies_save_reports/hammer_art_20261209/`（金づちの版は `claw/`）。EditMode 312 件中 310 成功・既知の ♠ 1 件失敗・1 スキップ
+- 未確認：Play Mode で実際に拾って振る見た目・2 人・夜
+
+## 2026/12/09｜ハンマーの見た目を完成品の形に（ゆせさん 15:23「ハンマーローポリすぎない？」）
+
+- 形：`ArtSource/Hammer/blender/build_hammer.py`（Blender 5.3 をコマンドで。家具の道具 `furniture_common.py` を使い、書き出しの設定も同じ）→ `hammer.blend` と `Assets/_Art/Props/Hammer/hammer.fbx`。
+  家にある釘抜き付きの金づち：だ円で首が細く握りが太い木の持ち手、赤く塗った端とひもの穴、八角の首と面取りした丸い打つ面、二股に曲がる釘抜き、上の面の木口とくさび。
+  全長 54cm（実物大で作って 1.3 倍。持つと 2m 先に浮かぶため）。3,947 頂点（Unity では 5,792）・7,858 三角形・材質 4 枠
+- Unity：`Roomies/Hammer/3 Rebuild Look`（`RoomiesHammerBuilder`）が `Visual` の中だけを入れ替える（`Placeholder` を消して子 `Model`）。`1 Build Prefab` も同じ形を置く。
+  材質は部屋・家具と同じテンプレの子（`Templates/Variants/{Wood,PaintedMetal,Metal}/Props/hammer_*`）。当たり判定・ルート・PlayHammer・CarryableObject・ネットワークは変えていない。シーンは変えていない
+- 形は当たり判定の箱の中（底は箱の底と同じ高さ）。寝かせた向きのまま持つ（持つ向き・振る処理は前のまま）
+- 確認：Unity.exe・ロックファイルが無いことを毎回確かめて batchmode。床に置いた状態・手に持った状態（1 人称・振りの途中と頂点・横から）の写真を `Roomies_save_reports/hammer_art_20261209/`（Blender の絵も同じ所）。
+  EditMode 312 件中 310 成功・既知の ♠ 1 件失敗・1 スキップ。撮影用の一時コードはレポートのフォルダへ移した
+- 未確認：Play Mode で実際に拾って振る見た目・2 人での見え方・夜の明るさ
+
+## 2026-12-09 起動と家具設置の確認
+
+- 元ビルドは MainMenuSteam 読込時に level1 破損でクラッシュ。UI 演出3種類の不正なシーン内スクリプト参照を独立スクリプトに修正し、再ビルドで欠落警告が消えた。
+- 修正版は25秒稼働し SteamAPI 初期化成功、ログに例外・破損なし。画面画像は他アプリのダイアログに覆われ、タイトル目視未確認。起動プロセスはパスと PID の両方を照合して終了。
+- 家具12種のプレハブは Default。Default 上の購入家具のコライダーのみを設置面に加えた。購入・配送・床・家具上の実操作と2人接続は未確認。
+- EditMode 310成功、既知の ♠ 1失敗、1スキップ。旧ZIPを残し修正版ZIPを作成。
+
+## 2026-12-09 試遊ビルドと家具調査
+
+- ハンマーを E でも持ち離しできるよう修正。家具の購入・配送・配置は実操作未確認。設置面検索は FurnitureSurface のみ。
+- Windows 64bit 非 Development ビルド成功、App ID 480 を同梱。タイトル実行は Computer Use の自動承認拒否で未確認。Steam 2 人接続も未確認。
+- GameRoomUI の欠落スクリプト警告あり。配布 ZIP とログ・配置画像は Roomies_save_reports/hammer_20261209 と Roomies_builds/playtest_20261209 に保存。
+- 全 EditMode は変更前に 310 成功、既知の ♠ 1 失敗、1 スキップ。ビルド向けコード変更後の全テストと Play Mode は未確認。
+
+## 2026-12-09 ハンマー（配置段階）
+
+- Visual/Placeholder を差し替え可能なプレハブと配置メニューを作り、GameRoom の床に 1 本配置。編集時の配置画像を hammer_20261209 に保存。
+- 全 EditMode 312 件中 310 成功、既知の ♠ 字形 1 件失敗、1 件スキップ。持って振る画像と Play Mode・2 人の動作は未確認。
+
+## 2026-12-09 ハンマー（コード段階）
+
+- 持ち運び中のクリック、サーバー判定、押し出しと間隔を追加。プレハブとシーン配置は未着手。
+- EditMode の範囲・間隔テスト 2 件成功。実際の操作と複数人の同期は未確認。
+
+## 2026/12/08｜店員の目と、窓の部屋の絵の質（ゆせさん 18:17）
+
+- 店員の目（dced9db）：頭が上ほど細いので、立てた目の上半分が体に沈んでいた。目・ほっぺ・ボタンを面の傾きに合わせて倒し、4mm 浮かせて厚みを足した。カジノとコンビニの両方を撮影。
+- 窓の絵（47742d5）：1254 の絵が「近い 2 のべき乗」で 1024 に縮み、普通の圧縮・バイリニア・異方性なしだった。元の大きさ・高品質の圧縮・トライリニア＋異方性 8 に。シェーダーは絵の上の変わり方でミップを選ぶ（面の境目だけ窓の UV）。batchmode では RGBA32 で読まれた（ビルドでの圧縮の形は未確認）。
+- 絵そのものは描き込みが少ない（受付は壁が広く空いている）。警察署の 2 枚は別の Codex が作り直し中で、届いたら差し替える。前後は design_20261208/index.html。Play Mode 未確認。
+
+## 2026/12/08｜#13 葉・草のカードと #12 窓の部屋（interior mapping）
+
+- Codex の画像 11 枚（葉 2・草 2・部屋 7）を取り込み。絵は加工せず、Max Size 1024・余白は UV・奥の壁の範囲は素材の値で合わせた。Unity.exe 不在を毎回確認して batchmode。前後の写真は design_20261208/index.html に追加。
+- #13（32f402c）：小物の鉢の丸い葉を葉のカード（プレハブの子。焼いたメッシュに入れると UV が消えるため）に。警察署ロビーと家の玄関・階段の鉢は、まとめたメッシュから丸い円柱の葉を外し、ふちの輪（土より 3.5cm 高い）と葉のカードを置いた。花壇 8 つに草のカード。素材は Roomies/Foliage Lit。配置ツール Roomies/Nature/6 Pot Plants To Cards、元の配置ツール（JailStation・MainHouseParts・Garden）もそろえた。
+- #12（1d8d491・c42e63a）：Shader Graph RoomiesInterior（Custom Function の RoomiesInterior.hlsl）。警察署（明るい窓＝受付、暗い窓＝事務室）で試してから、町の家（居間・台所）・店の並び（店・事務所・配送の建物の倉庫）へ広げた。カジノ・コンビニ・メインの家は本物の室内なので替えない。配置ツール Roomies/Art/Interior/1〜3。警察署の表は町の素材のキー interior_〇〇 にした。
+- 未確認：Play Mode、夜の明るさ、遠くの葉の見え方と風、描画負荷。家と店の並びは表のキーを替えていない（まとめたメッシュの素材だけ替えたので、9 Combine や Material Templates をかけ直したら 3 Houses And Shops を実行し直す）。配送の建物は区画のまとめ方の都合で、窓の一部が「店」の絵になる。
+
+## 2026/12/08｜デザイン側の直し（#5・#2仕上げ・#13の土）。#13のカードと#12は画像待ち
+
+- Unity.exe 不在を確認して batchmode で作業（毎回起動前に確認）。前後の写真と比較ページは Roomies_save_reports/design_20261208/（index.html）。撮影用コード RoomiesDesignCapture はレポート側へ退避。
+- #5 店員（3ccd0f8）：体の縦の線を曲線で細かく、40角。蝶ネクタイを厚み・くびれのある羽と丸い結び目に。目・ほっぺ・ボタンを体に沿った丸い粒に。カジノとコンビニは同じ形（色だけ別）。メニュー Roomies/Casino/Rebuild Clerk Shapes。
+- #2 仕上げ（1d8e0c8）：警察の扉を元の扉の見た目（窓とカーテン・取っ手）で Pivot_Door/Visual の形に。外壁の動かない扉の板は表を Kind.Doorway にし、まとめたメッシュからも外した。Codex の仮の青い板（PoliceDoor backing）を外し、開けると中が見える。ゲートと集荷シュートは決まりの形のプレハブ（DeliveryGate・DeliveryChute）にして置き直し（トラックの gatePivot・受け台の当たり判定・箱の出る位置は前と同じ）。鍵メニューは家賃画面と同じ作りに。Codex 版は GraphicRaycaster が無くボタンを押せなかったので付けた。
+- #13 土（14fcbe9）：花壇8つをふち4本＋ふちより4cm低い土に。庭の木と鉢を土の上へ。小物の鉢のふちを輪にし、土を3cm下げた。鉢の焼き直しで ColorMat が4素材のつやを戻したので、控え（materials_before_revert.diff）を取って戻し、ColorMat を呼ばない形に直した。
+- 未確認：Play Mode（扉の開け閉め・ゲートの上下・箱の落下・鍵メニューのクリック）、複数人。草・枝のアルファカード（#13）と窓の室内（#12）は画像生成待ちで未着手。
+- 文書とコードの食い違い：AGENTS.md は「まとめたメッシュは手で直さない」だが、既存コード（Codex の #8）と今回の扉は、まとめたメッシュの三角形を道具で外している。ゲームUIのシーンには UITheme が作った絵と UIButtonJuice のスクリプトが埋め込まれている（前からある形に合わせた）。
+
+## 2026/12/08｜既存ベッド5台の回転反映・撮影確認
+
+- Get-CimInstanceでUnity.exe不在を確認。GameRoomのgit diff --binaryと原本をfix_20261208へ退避。既存Bed 1〜5のlocalRotation.yだけ0.7071068→-0.7071068（Yaw90→-90）。5行のみ変更を照合。
+- batchmode撮影は終了コード0。beds_before.png / beds_after.pngで5台の頭板と枕が壁側になったことを目視確認。撮影用コードはレポート側へ退避、シーン保存なし。
+- 文字はOverlay・PixelPerfect無効・PC RenderScale1・MSAA無効、ExtraPadding無効、AtlasPadding5、SDF101pt/8192/Bilinear、Sharpness/Outline/Underlay関連値0。カードは1.2度傾斜・表示時scale .92→1。12/7控えは別の2フォント。原因未確定のため文字設定変更なし。
+- 説明2枚目は撮影中のみCamera Canvasへ切替えてtutorial_current_camera_capture.pngに保存。実際のOverlay/PlayModeと同一条件ではなく、文字改善は未確認。詳細・候補はfix_20261208/report.txt。
+
+## 2026/12/08｜ベッド配置角度の修正・文字調査（未完了）
+
+- RoomiesSleepBuilder.BedYaw を90から-90へ変更。頭側+Zを西壁の-Xへ向ける。既存5台はシーン保存前のエディタ未保存確認ができないため未反映。既存名をスキップする配置ツールの再実行だけでは既存台は直らない。
+- 説明カードはTutorialGuide / RoomiesTutorialBuilder、GameRoomUIのOverlay Canvas。MPLUSU-Black SDFは8192四方・101pt・SDF(4165)・Bilinear、OutlineWidth/Softness/Sharpness=0。文字原因は未確定、フォント未変更。OverlayなのでBloomの直接適用はない。
+- Unityのウィンドウ・プロセスを検出できず、画面・コンソール・Play Mode未確認。batchmode起動なし、シーン変更なし。提供画像をRoomies_save_reports/fix_20261208/before_*_supplied.pngに保存。修正後画像なし。
+- 文書とコードの不一致：AGENTS.mdはUIThemeをエディタ用とするがUITheme冒頭コメントはランタイム生成用と記載。今回そこは変更なし。
+
+## 2026/12/07｜発光材質の調整
+
+- Bloom 1.5を維持。指定8材質のEmission RGBを1.6倍、alphaは維持。除外3材質は変更なし。控えと前後表はRoomies_save_reports/emission_backup_20261207とemission_changes_20261207.md。
+- 材質だけを単独コミット。既存未コミット変更のstatus一致を確認。
+- 比較撮影はRestoreSceneManagerSetup例外で失敗。材質変更前に撮影が開始したため出力画像は調整後の検証には使用しない。にじみの目視は未確認。
+
+## 2026/12/07｜Bloom前後の撮影とオフライン比較ページ
+
+- ユーザーから指定された RoomiesBloomCapture.BatchCapture を Unity 6000.4.7f1 の描画ありbatchmodeで実行（PID 56480、-nographics は付けない）。画面付きUnityは開き直していない。
+- 朝・夜各4視点（ネオン、カジノ、通り、PC）の前後16画像・比較8画像PNG、8組のJPEG（1600×450）を保存。D:/Bonchan/Roomies_save_reports/bloom_compare_20261207/ に原本・cameras.txt・capture-unity.log。
+- 比較ページ D:/TK230088/Leica/brain/tmp_bloom_compare/index.html を作成。JPEG合計838,292 bytes、朝1.1/夜1.0→1.5の表示、狭い画面では前後を縦並び。外部依存なし。390pxと1440px幅の画像表示を確認し、スクリーンショットをcaptureフォルダへ保存。時間帯フィルターのブラウザー自動クリックはツールの待機タイムアウトで未確認。公開はしていない。
+- ローカルfile URLは禁止されていたため、127.0.0.1だけの一時サーバーで表示を確認し、確認後にサーバーを正常終了。確認用タブは保持指定していない（自動後片付け対象）。
+- 撮影直前と直後の11シーン/プロファイル全ファイルのSHA256が一致し、git statusも完全一致。hashes-before.json / hashes-after.json / verification.json / git-status-before.txt / git-status-after.txt を保存。現在シーン・プロファイルのgit差分なし。
+- 撮影自体とページ出力は成功ログあり。ただしfinallyの初期シーン復帰で ArgumentException: Invalid SceneManagerSetup: No loaded scene found. One active scene is required. Number of active scenes: 0（RoomiesBloomCapture.cs:138）。初期シーンが無いbatchmodeでRestoreSceneManagerSetupを呼ぶため。画像保存後の終了処理だけでコード1となった。担当のソースは変更せず、このエラーを隠さず報告する。
+- 今回のシーン/prefabコミットは27b8ea6（pushなし）。追加のコード・設定・テスト参照修正・PROGRESSは「シーンとprefabだけ」の指定に従い未コミット。全EditMode結果は前記の306通過・1失敗（既存♠字形不足）・1スキップ。複数人Steamプレイは未確認。
+
+## 2026/12/07｜Unityを終了し6メニュー配置・全EditModeを実行
+
+- Unity.exe の CommandLine で D:/Bonchan/Roomies_save を開いた PID 23800 を確認。CloseMainWindow() の要求だけで正常終了（強制終了なし）。Unity 6000.4.7f1 の batchmode で実行し、画面付きエディタは再起動していない。
+- 新規 RoomiesBatchSetup.RunAll は各メニューを ExecuteMenuItem で呼び、必要なシーンを EditorSceneManager で開いて保存し、生成物・参照を検証。館1→GameRoom入口2→GameRoomUI表示3→配達事故4→PC購入後表示4→MainMenuSteam友達の始め方が最終全てPASS。館は20品・ゴミ4個、必須参照あり。
+- 初回は未保存の空シーンから館をAdditive生成しようとして館1だけ失敗。入口を保存済みGameRoomから開始する形に修正して再実行、6件PASS。初回も attempt-1 に保存している。
+- Unityコンパイル・NGO IL処理通過。前任 MansionJobRulesTests は asmdef から Assembly-CSharp を直接参照していたため、既存のテスト規約どおりリフレクションへ変更（期待値は変更なし）。
+- 全EditMode: 308件中306通過・1失敗・1スキップ。館3件は通過。失敗は RoomiesCasinoTests.CasinoTextsHaveTheirGlyphs：MPLUSU-Black SDF で ♠ が見つからない（フォールバック表は空、既存フォントの問題。フォントの修正は今回行わない）。スキップは UnitySkills の Cinemachine 未導入分岐テスト：導入済みなので対象外。
+- 詳細ログ・メニュー別結果・NUnit XML・事前控え: D:/Bonchan/Roomies_save_reports/batch_setup_20261207/。テストXMLは editmode-results.xml。初回UI配置前のシーン控えは before/。
+- ユーザー指定の「シーンとprefabだけ」を守り、今回の4シーン・館prefab・付随metaだけをコミット。既存の Player.prefab / casino_window_glass.mat や撮影担当の変更は対象外。batch入口・館テスト参照修正・PROGRESS・生成されたBuild Settings/NetworkPrefabs等の設定やimport更新はローカルに残し、今回のアセットコミットへ含めない。GameRoom保存によるライトNearPlaneのUnity正規化2箇所を含む。
+- 撮影（Bloom前後）は別担当のメソッド名の連絡待ち。まだ撮影を実行していない。複数人Steam実プレイ・生成シーンの画面目視は未確認。
+- 今回見つけた既存文書/コードの食い違い：テストの既存方式・コメントは本体をリフレクション参照するが、旧館テストだけ直接参照していたため修正。前回記録の既存操作チップ実行時生成とAGENTS規約の差異は未変更。
+
+## 2026/12/07｜Effects 制作用 Look Preview・Bloom 比較
+- 朝夜の共有Profileと照明プレビュー、任意シーン配置・Undo、比較撮影コードを追加。控え後に本編参照4プロファイルと再生成2コードのthresholdだけ1.5へ統一、材質候補一覧を記録。両csprojビルド確認／Unity操作・撮影・Undo目視は未実施。
+
+## 2026/12/07｜館の片付けバイト：仮館の配置メニューと確認手順
+
+- `Roomies/Mansion/1 Create Mansion Scene` → GameRoom で `2 Place Job Flyer In Open Scene` → GameRoomUI を追加で開いて `3 Build Status In Open UI Scene`。2・3 の後に各シーンを保存。1 は館・20品・トラック・捨て場・帰還ベルの prefab と新シーンを作り、Build Settings へ追加してから館を閉じる。既存の館・配置済み入口・UIは再生成しない。
+- 移動中だけ GameInputBlock を通して操作を停止。投票後に家具を持った場合も出発時に解除し、帰宅確認は保存した町の位置との距離で判定（館の位置に依存しない）。NetworkFurniture にサーバー用の解除を追加。
+- 詳細・数値・2人以上での受入確認は `Docs/mansion_job_setup.md`。Clean / Ruined の選択データとシーンの差替点、途中終了時の扱いも記録。
+- 確認: 最終の両アセンブリ dotnet build エラー0・既存警告16。生成csprojに未収録の新規ファイルは一時 targets で補った（本体未変更）。前任の純C# NUnit計算テスト3本は独立した .NET runner で全通過。Unity EditModeランナー・NGO IL処理・配置メニュー・目視・複数人Steamは未確認。シーン・prefab・assetファイルはこの作業で直接書き換えていない。
+- 規約と既存コードの不一致: AGENTS.md はUIThemeをエディタからだけ使用する方針だが、既存 PlayerInteract.Start は UITheme.BuildInteractChip で操作チップを実行時生成。既存の操作経路を踏襲し、この既存部分は未変更。新規UIはGameRoomUIへエディタ配置。
+
+## 2026/12/07｜館の片付けバイト：ホスト主導のイベント本体
+
+- 前任 e1c3f9d / 4415614 の MansionJobRules を使用。HomeAppliance の既存 E 操作で参加・取消。NGO の Additive 読込完了後に PlayerSpawnSync.ServerTeleport で全員移動。町と GameRoomUI、日付・口座・家具を残し、館の間は日付の時計を停止。
+- 人数・残り時間・積荷・損傷・結果を NetworkVariable から全員へ表示。接続中の全員一致、途中参加・切断、読込失敗・タイムアウト中止、帰還してから館をアンロード。制限時間か帰還ベルの全員一致でホストが1回だけ入金。持ち中のお宝は対象外。家具を持った出発は不可。
+- DeliveryItem に既存配達箱と独立した任意の初期価格（0含む）を追加。CarryableObject と既存の衝突減額・破損・値札を利用。ゴミは専用捨て場で少額報酬を貯め、帰還精算。
+- GameBalance: mansionJobIntervalDays=3（朝だけ・同日1回）、mansionJobSeconds=300、mansionTrashReward=20、mansionJobKinds=[Clean,Ruined]。依頼日順でホストが種類を選び同期。JobFlyer の cleanScene / ruinedScene は両方 MansionJob（仮）で、後で別シーンに差替可。Clean=03.png（成金のゴミ屋敷マンション）、Ruined=07_boro_b.png（1番洋館のボロいB）。今回はアート未変更。
+- 消化した依頼日を既存セーブ形式へ追加し、ロードし直した同日の再受注を防止。館の途中で終了した場合は町から再開（途中の館・未精算荷物は保存しない）。既存のセーブバージョンは維持。
+- 控え: D:/Bonchan/Roomies_save_reports/mansion-backup-20261207。開始時の casino_window_glass.mat / Player.prefab 等の未コミット変更は触らず、コミット対象外。
+- 確認: Assembly-CSharp と Assembly-CSharp-Editor の dotnet build がエラー0（既存警告16）。生成csprojには前任 MansionJobRules と今回の新規C#が未収録のため、プロジェクト外の一時 mansion-validation.targets の Compile で補って検証（csprojは未変更）。Unity再生成後の通常ビルド、NGO IL処理・配置メニュー実行・EditModeテスト・複数人Playは未確認。次の区切りで配置メニューと確認手順を記録。
+
+## 2026/12/07繝ｻ迚・ｻ倥￠繝舌う繝医・險育ｮ暦ｼ井ｽ懈･ｭ騾比ｸｭ・・
+- 蜿ょ刈閠・・蜩｡縺ｮ遒ｺ隱阪・≡鬘阪・蜉邂励・謳榊､ｱ縲・幕蛯ｬ譌･縺ｮ險育ｮ励ｒ `MansionJobRules` 縺ｫ霑ｽ蜉縺励・ditMode 繝・せ繝医ｒ逕ｨ諢上＠縺溘・- 繧､繝吶Φ繝域悽菴薙・壻ｿ｡縲√す繝ｼ繝ｳ遘ｻ蜍輔・・鄂ｮ繝｡繝九Η繝ｼ縲；ameBalance 縺ｨ縺ｮ謗･邯壹・譛ｪ螳溯｣・ゅユ繧ｹ繝亥ｮ溯｡後ｂ譛ｪ遒ｺ隱阪・# PROGRESS.md
+
+- 2026/12/07 追記：結果行のプレハブ配置・batchmode入口を確認。EditMode は285件通過・1件失敗（CasinoTextsHaveTheirGlyphs：♠ のフォント不足、終わり方の差分とは無関係）・1件スキップ。
+- 実際に遊んでの確認・写真は未確認（PC Use が Unity 操作を拒否）。既存フォントの未コミット変更は変更・コミット対象外。
+
+## 2026/12/07｜④ 友達と始める手順を表示
+
+- ロビーに「ホストが部屋を作る → 友達がSteamの招待から参加 → ホストが開始」と全員Steam起動・ログイン必須の短い案内。既存フォント・メニュー様式を使用。新規VCなし。
+- ゆせさん実行待ち：MainMenuSteamで Roomies/UI/Add Friend Start Guide In Open Menu Scene。シーン未変更。案内文のEditModeテスト追加、画面付きUnity起動中のためテスト実行・実画面とSteam招待の通し確認は未実施。
+
+## 2026/12/07｜③ 家具購入後の残高を表示
+
+- 各家具カードに購入後の口座残高と家賃との差（不足・余り）を追加。購入不可は必要資金を表示。家具の効果は既存のFurnitureCatalog由来のEffectTextを維持（比較ページで有無未確認だが、元から表示あり）。
+- ゆせさん実行待ち：GameRoomUIで Roomies/PC/4 Add Purchase Previews In Open UI Scene（既存カードを残して追加）。シーン未変更。残高・差額のEditModeテスト追加。画面付きUnity起動中のためテスト実行・レイアウトと実購入未確認。
+
+## 2026/12/07｜② 配達事故を近くの人に表示
+
+- 既存減額の実損額を0.6秒間隔で集約し、サーバーで18m以内のプレイヤーだけにRPC。既存の減額音と「ガシャッ / −¥」をHUDの固定4枠でその場に表示。箱の消滅後も短く残す。
+- ゆせさん実行待ち：GameRoomUIで Roomies/Delivery/4 Build Damage Notices In Open UI Scene。シーン未変更。実損額のEditModeテスト追加、画面付きUnity起動中のためテスト実行・複数人の表示と音は未確認。
+
+## 2026/12/07｜① 家賃HUDを補強
+
+- 既存の口座カードの不足額を明記。支払い当日=1に合わせ日数を表示し、前夜・当日夜の開始時だけ既存 mining/warning と短い揺れ。シーン変更なし。
+- EditModeに不足額・警告時刻のテストを追加。画面付きUnity起動中のためテスト実行・試聴・実プレイ未確認。比較ページでは不足額の有無が未確認だが、既存HUDには表示あり。
+
+## 2026/12/07｜終わり方を R.E.P.O. 型に（家賃がだんだん急に上がる・結果画面に日数といちばん稼いだ人／使った人）
+
+- 依頼（ゆせさん 12/7 15:57〜15:58 の決定。12/7 の洗い出しの 1 番）。クリア画面は作らない
+- 家賃：`GameBalance.RentForCycle` に `rentGentleCycles`（3）と `rentIncreaseGrowth`（50）を足した。最初の 3 回（Day3・6・9：500・650・800）は前と同じ、
+  4 回目から上がり幅が 200・250・300…と増える（Day12 1,000 → Day21 1,900 → Day30 3,250 → Day45 6,500）。`maxRent` は 0＝上限なしに変えた（前は 2,000 で止まっていた）。
+  数字は `GameBalance.asset` で直せる
+- 結果画面：`GameOverScreen` に「暮らした日数」「いちばん稼いだ人」「いちばん使った人」の行を足した。ホスト（`DayManager.ServerShowGameOver`）が数えて、
+  同じ文字を全員へ RPC で配る（貧乏神ずもうのあとも同じ道）。同じ額なら「A・B」、だれも動かしていなければ「だれも稼がなかった」など
+- 数え方：`PlayerEarning` にサーバーだけの `RunEarned`（入ってきた合計）・`RunSpent`（出ていった合計）。賭け・罰金・食費の割り勘は今までの SpendEarning で、
+  家具・カジノの鍵・家具の使用料・冷蔵庫・コンビニの買い物は `PlayerEarning.ServerAddSpent` で数える。株の売り買い・家賃・夜イベントの請求は個人に数えない。
+  ルーレットの賭け金の取り消しは稼ぎに数えない（`RefundSpent`）。「もう一度」で 0 に戻す。セーブにも残す（`SavedPlayerMoney.earned / spent`。古いセーブは 0 から）。
+  選び方は `RunResult.PickTop`（Unity に触らない計算）
+- 見た目：配置ツール `Roomies/UI/Add Results To Game Over Screen`（`GameOverScreenBuilder`）がプレハブ `GameOverScreen.prefab` の中だけを書き換える
+  （シーンの画面はプレハブのインスタンスで、上書きはルートの位置だけなのでシーンは触らない）。カードは HUD の面の色（`UITheme.MenuInk`・縁 `MenuEdge`）と M PLUS U Black に、
+  日数は `UITheme.Sun`、稼いだ人は Lime・使った人は Pink の帯
+- テスト：`RoomiesBalanceTests` に家賃の上がり方（最初の 3 回が同じ・上がり幅が減らない・上限なし・桁あふれ・同梱の資産の値）と、いちばんの人の選び方（最大・同点・0・空・名前なし）を足した
+- 確認：作業のときエディタが起動していなかった（Unity のプロセス・ロックファイルなし）。生成済みの .csproj を一時的に写して dotnet でビルド
+  → ゲーム本体・Editor・テストの 3 つともコンパイルエラー 0。家賃の式と PickTop は Unity の外で同じ値を確かめた（全部一致）
+- **未確認**：Unity でのコンパイル・EditMode テストの実行・配置ツールの実行（プレハブにはまだ結果の行が無い。行が無くても画面は前のまま出る）・
+  Play Mode で 2 日遊ぶ確認・結果画面の写真。エディタを開いたら `Roomies/UI/Add Results To Game Over Screen` を 1 回実行して保存する
+
+## 2026/12/06 18:13〜｜コインの縁の刻みを弱める（ほかはそのまま。GUID は前のまま）
+
+- 依頼（ゆせさん 18:13「ちょっと周りのぼこぼこ強い」）
+- `build_coin.py`：刻み 30 個・深さ 1.1mm → 36 個・0.55mm。歯 1 つの頂点を 4 → 6 にして山の角だけ小さく面取り（真上から見て円の輪郭が残る）。
+  縁の上の面の内側と地は外側の半分の分割（平らな面なので見た目は同じ）。1,920 → 2,592 三角形
+- 浮き彫り・縁の段差・色・テクスチャは前の版のまま
+- 確認：Blender の絵だけ。Unity は今回の版も未確認（batchmode は使わない指示。前々回の版は読み込み確認済み）。push はゆせさんの OK 待ち
+
+## 2026/12/06 18 時｜金色のコインにメリハリ（デフォルメの太さはそのまま、角を立てる。GUID は前のまま）
+
+- 依頼（ゆせさん 18:06「なんか少し丸みがかかっててギザギザとか模様とかはメリハリつけて」）
+- 形（`build_coin.py`）：縁の刻みを丸い 18 個 → 角ばった台形の歯 30 個（深さ 1.1mm）。面取りは 0.4mm に小さく、縁の上の面・側面・地との段差（1.8mm、ほぼ垂直）の境目は角。
+  側面と面取りは平らな面で陰影を出す。1,728 → 1,920 三角形
+- 模様（`make_coin_textures.py`）：王冠・星・点・宝石・輪の浮き彫りを、上の面が平らで側面が急な形に（ふっくらした断面をやめた。`BEVEL` 11px・強さ 14）。形の角の丸めも小さく
+- 確認：Blender の絵（`ArtSource/Coin/preview/`）。**Unity は今回の版は未確認**（前回の版は batchmode で読み込み確認済み）。
+  batchmode は D: の HDD で Leica 本体を数分止めたので、ゆせさんの指示で今回は動かしていない。.meta と GUID は変えていない
+- 未確認：Unity での見た目と読み込み・ゲームの中で使う場面。push はゆせさんの OK 待ち
+
+## 2026/12/06 夕方｜金色のコインをデフォルメ寄りに作り直し（同じファイルを差し替え。GUID は前のまま）
+
+- 依頼（ゆせさん 17:45「リアル感はいいけどもう少しデフォルメっぽく」）
+- 形（`build_coin.py`）：厚さ 6.4mm → 9mm。縁は太く丸く（地は半径の 75% まで）、刻みは細かい溝 48 本 → 大きく丸い刻み 18 個。面取りも大きく。1,536 → 1,728 三角形
+- 模様（`make_coin_textures.py`）：スロットの絵から取るのをやめ、ここで太い形を描く。表は 3 つの山と玉の王冠（帯に宝石 3 つ）、裏は面取りした太い星と点 5 つ。
+  唐草・細い点・地の筋は外した。浮き彫りは深く（ノーマルの強さ 6 → 16、ふっくらした断面）
+- 色：金は明るく黄色寄り（1.00, 0.84, 0.30）。地は fx_coin の赤紫の中央値（0.44, 0.02, 0.12）。なめらかさは金 0.68・地 0.45 で映り込みを控えめに。テクスチャは前と同じ 1024px × 3 枚
+- 確認：batchmode（一時スクリプト。確認後に消した）でエラーなし、プレハブのメッシュ 1,728 三角形・マテリアル・テクスチャの参照 OK。.meta は変わっていない。
+  Blender と Unity の絵を撮り直した
+- 未確認：開いたエディタでの見た目・ゲームの中で使う場面。push はゆせさんの OK 待ち
+
+## 2026/12/06｜金色のコインの 3D モデル（Blender。シーン・既存のプレハブ・スクリプトは変えていない）
+
+- 依頼（ゆせさん 17:06「３Dモデル作ったらプッシュしたらりゅうしんにおくって」）。りゅうしんさんがコインのモデルとテクスチャの場所を知りたがっていた。
+  前からあるのはスロットの 2D の絵（`Assets/_Art/Casino/Slot/fx_coin.png`）と、まねきねこの円柱だけで、3D のコインは無かった
+- 形：`ArtSource/Coin/blender/build_coin.py`（Blender 5.3 をコマンドで。家具と同じ書き出し設定）→ `coin.blend` と `Assets/_Art/Props/Coin/coin.fbx`。
+  直径 5cm・厚さ 6.4mm、1,536 三角形。縁のギザギザ（溝 48 本）・面取り・盛り上がった縁と一段低い地は形で作る
+- 絵：`ArtSource/Coin/make_coin_textures.py`（Pillow と numpy）→ 1024px の BaseColor・Normal・Metallic/Smoothness（R = 金属、A = なめらかさ）。
+  表の王冠はスロットのコインの絵（codex の `slot_fx_coin.png`）の金の所を盛り上げたレリーフ、裏は星と点の輪（ここで描いた）
+- Unity：`Assets/_Art/Props/Coin/` に `Coin.mat`（URP Lit）と `Coin.prefab`（ルートは足元、表は +Z、見た目は子の `Visual`。当たり判定なし）
+- 確認：Blender で書き出した FBX を読み直して 1,536 三角形・UV あり。Cycles の絵 `ArtSource/Coin/preview/coin_front.png`・`coin_lineup.png`
+- Unity：エディタが起動していなかったので、.meta・マテリアル・プレハブは手で書き、batchmode（一時的な確認スクリプト。確認後に消した）で確かめた。
+  取り込みとコンパイルのエラーなし。プレハブのメッシュ（1,536 三角形・接線・UV あり）・マテリアル（URP Lit）・3 枚のテクスチャの参照は切れていない。
+  Unity は .meta を書き換えなかった。メッシュの参照は FBX の .meta の `internalIDToNameTable`（43: 4300000 = coin）で固定している
+- 未確認：開いたエディタでの見た目（batchmode のカメラで撮った絵だけ）・ゲームの中で使う場面（まだどこにも置いていない）
+
+## 2026/12/05｜ショップの家具 12 品の見た目を作り直し（Blender。当たり判定・向き・効果はそのまま）
+
+- 依頼（ゆせさん 05:23「家具ローポリじゃない？貯金箱とか自販機とか」）。調べると 12 品すべて Unity の箱・球・円柱を並べた物で、絵も無かった
+- 形：`ArtSource/Furniture/blender/`（`furniture_common.py` が道具、`build_furniture.py` が貯金箱・自販機、`build_furniture_more.py` が残りの 10 品）。
+  Blender 5.3 をコマンドで動かして `Assets/_Art/Furniture/Models/<id>.fbx` に書き出す。寸法と部品はコードの数字（直すときはコードを直して実行し直す）
+  `blender.exe -b --factory-startup --python ArtSource/Furniture/blender/build_furniture.py -- <id …>`（id を省くと全部）。形の確認の絵は `preview.py`
+- 絵：`ArtSource/Furniture/make_furniture_textures.py`（缶のラベル・自販機の看板と横の絵・値段・エナドリ缶・冷蔵庫の帯・アーケードの画面と看板・時計の文字盤・配達端末の画面・マット）。
+  実在の商品名・ロゴ・ゲームのキャラは入れない（アーケードは架空の「STAR RUSH」、敵はオリジナルのくらげ）。外部の素材は使っていない
+- Unity：`Roomies/Furniture/1 Rebuild Looks`（`RoomiesFurnitureArtBuilder`）が `Resources/RoomiesArt/Furniture/<id>.prefab` の見た目の子を入れ替える。
+  大きさは前の見た目の箱（初回にプレハブの「Fit box (editor)」に覚える）に収める。材質は材質の枠の名前（fx_〇〇）→ 表（`MatFor`）で、
+  部屋と同じテンプレの子（`Templates/Variants/<型>/Furniture/`）か、絵を貼った URP Lit（`Assets/_Materials/Furniture/`）。新しい枠の名前を使うときは表に足す
+- 当たり判定・置いたときの向き・家具の効果（NetworkFurniture・カタログ）は変えていない。プレハブのルートと当たり判定には触れていない
+- 時計：まとめた部品の回転がメッシュに残って寝てしまう不具合 → まとめたあとに変形を確定（`finish`）。文字盤は正面から貼る UV
+- 頂点（Unity）：自販機 15,688・ベッド 11,488・貯金箱 11,414・ミラーボール 9,061・配達端末 8,154・冷蔵庫 6,756・まねきねこ 5,502・アーケード 5,140・トランポリン 4,880・コーヒー 4,646・時計 1,762・マット 772
+- 確認：開いているエディタで作り直し → 同じ角度の前と後の写真（`2 Shots`、`Logs/RoomiesFinish/furniture/`）→ 部屋の確認（夜に 6 品を買う→配達所→運んで置く 6/6→「部屋の上」5 個）OK。確認ページに前と後を足した
+- 未確認：家具をたくさん置いたときのフレームレート・2 人での確認。自販機・ベッド・貯金箱は目安の 1 万頂点を少し超える。材質の数が多い（自販機 23）ので、重ければ 1 枚の絵にまとめる
+
+## 2026/12/04｜メインの部屋：天井を高く・最初の部屋をシンプルに（家具を買って並べる楽しみを優先）
+
+- 依頼（ゆせさん 22:21「天井が少し低い」「PC は最初からあるけどそれ以外はシンプルなのにして」）
+- 天井：床から 2.65m → **3.25m**（`RoomiesRoomSimple.CeilingRaise` = 0.6m の 1 か所）。窓・ドアの高さは変えない。
+  `Roomies/Room/1 Raise Ceiling (House Prefab)`：町のプレハブの家の窓の上の壁・正面の壁・屋根の当たり判定・屋根の笠・梁を上げ、ドアの上に壁（Upper door wall）を足す（前の数字から決めるので何度実行しても同じ）。
+  外まわりの家（`RoomiesTownRebuild.MainHouse` の UpperTop・RoofBase）・部屋の作り直し（`RoomiesRoomRestyleBuilder.Ceiling`）・部屋の反射プローブの高さも同じ値で上げた。
+  吊りランプ・ちょうちんは天井から吊る長さを少し長くし、床からの高さは前とほぼ同じ
+- シンプルな部屋（GameRoom だけ。タイトルの部屋は前のまま）：PC の机（RoomComputer の見た目）だけを置く。
+  外した物：ソファとこたつ（上のピザ・缶）、テレビのすみ、棚（スロットのおもちゃ・箱）、台所の台（水槽・電子レンジ）とネコのネオン、南の壁の飾り（ダーツ・バスケのゴール・目標の貼り紙・ポスター・電飾）、
+  すみの物（段ボールとサメ・扇風機・観葉植物・洗濯物・ボール・靴）、床に散らばった小物 62 個、ラグ、台所の吊りランプとネオン・テレビ・水槽・スロット・電飾の光。
+  家に残っていた飾り（植木 2・洗濯かご・スリッパ・玄関マット・かべ掛け時計）も隠した（消さずに非表示）
+- 残した物（コードが使う）：ベッド 5 台（SleepManager）・冷蔵庫（NightFridge）・クローゼット（CharacterCloset。消すと実行時に家の外へ作り直される）・ブレーカー（HouseBreaker）・PC（RoomComputer）・出てくる所・配達所の印・FurnitureEditController。
+  目標の貼り紙はただの飾りだった（DailyRequestManager とは無関係）ので外した。カーテン・天井の板・吊りランプ・ちょうちんは残した
+- 光と色：真ん中の吊りランプ（影）と入口のちょうちんはそのまま。壁を照らす暖かい光を 2 つ、入口の明かり、PC のそばに淡い紫の差し色（ネオンの代わり）、窓の側にうすい青
+- 家具ショップと重なる物：玄関マット・かべ掛け時計（家の飾りのコピーを隠した→ショップで買える）、ベッド（本物のベッドは残した）。
+  ショップに無い物（一覧だけ）：ソファ・こたつ・テレビ・棚・台所の台・ネコのネオン・ダーツ・バスケのゴール・ポスター・電飾・扇風機・観葉植物・ラグ・段ボールとサメ
+- 確認：開いているエディタで作り直し（`Roomies/Room/All`）→ 部屋の確認（`RoomiesPlayCheck` の room：天井まで 3.25m、夜に家具 6 個を買う→配達所に届く→拾って運んで置ける 6/6、
+  床に置いた 5 個が「部屋の上」。壁の時計は床ではないので数えない）→ いつもの通しの確認 29 項目 OK。前と後の写真は確認ページ
+  （前の部屋では、置き場所に物があって家具がその上に乗り、「部屋の上」が 0 個だった）
+- 作り直しの道具がいつもどおり作り直す物（町のまとめたメッシュ・仕上げの絵と材質・反射プローブ）も一緒にコミットした
+- 未確認：2 人での確認。床のしみ（デカール）はそのまま（質感の一部として残した）
+
+## 2026/12/04｜貧乏神ずもうの画面の仕上げ（HUD を隠す・白い板・紙袋の横の面）
+
+- ずもうの間は、ふだんの HUD（日・時計、共同口座・家賃、いまの目標）のキャンバスを隠し、ずもう用の表示だけにした（`BinbouSumoUI.hideDuringSumo`。Build Sumo UI が HudThemer の下のキャンバスを入れる）。終わると戻る
+- 土俵の手前に浮いて見えた白い板は、真ん中の「仕切り線」の飾り（影の無い白い箱）。一人称で近くから見ると浮いた板に見えるので外した
+- 紙袋：紙の絵を箱の 1 面ずつに縮めて貼っていたため、細い横の面が木目のように見えた。横・上・底は無地のクラフト色、前と後ろだけ紙の絵（薄い板）に
+- 確認：開いているエディタで配置ツール → 写真 → Play の通し確認。29 項目 OK（ずもうの間は HUD が隠れる・終わると戻る を足した）。確認ページの写真を差し替えた
+- 未確認：2 人での確認
+
+## 2026/12/04｜batchmode で配置ツールを実行・エディタの Play で通し確認・見つけた不具合の直し
+
+- Unity が起動していないのを確かめてから（Roomies_save を開いている Unity.exe 0 件）、batchmode で 12/4 の配置ツールを実行（`RoomiesBatchFinish.Build`）。
+  1 回目はテストのアセンブリから新しい型が見えずコンパイルエラー → 既存のテストと同じリフレクションに書き直した。2 回目で 9 つすべて OK、前からの物は名前で比べて消えていない
+- batchmode の写真で見つけた不具合：**コミックの折り返す文（ナレーション・吹き出し）の幅が 0 で、字が縦に 1 文字ずつ並んだ**（非表示の親の下で TMP の幅を測っていた。表示している親の下で測るようにした）。
+  スキップの「▶」がフォントに無く □ になる → 「>>」。配達所の看板がトラックの札に隠れる → 4.5m へ。貧乏神の紫のもやの球が体を隠す → 外した
+- ゆせさんの「開いていいよ」（20:14）のあと、ふつうのエディタ（6000.4.7f1）で開き、Play で通す道具 `RoomiesPlayCheck`（メニュー `Roomies/Finish/Play Check (12-04)`）で確認。
+  タイトル → あそぶ → 部屋をつくる → 部屋 → コミック 6 ページ（1 コマずつ）→ スキップ → 遊び方 1・2 枚目 → 配達所・クローゼット・ブレーカー → ゲームオーバー → 貧乏神ずもう（説明・試合・落ちて戻る・崩れる・結果）→ ゲームオーバーの画面。**27 項目すべて OK**
+  - Steam のロビーは作らず、「部屋をつくる」を押したあとは確かめる道具と同じくホストで直接入った（Steam の画面は未確認）
+  - 貧乏神ずもうは 2 人から出る決まりなので、確かめる間だけ sumoMinPlayers をメモリの上で 1 にした（保存していない・戻した）。セーブと遊び方の印は控えを取って戻した
+- Play で見つけた不具合：
+  - ゲームオーバー（貧乏神ずもう）の間も遊び方のカードと目標が出ていた → 出さない（`TutorialGuide`）
+  - P3-2 の吹き出しがコマの下へはみ出す → 細いコマは字を小さく
+  - コミックの暗幕の後ろに HUD の目標の紙が透ける → 暗幕を濃く
+  - **ブレーカーが前から 180° 逆に置かれていて、レバーのある正面が家の外を向いていた**（前の仮の箱では分からなかった）→ `Roomies/Finish/5 Breaker Faces Room`：正面が部屋（いちばん近い SpawnPoint）の方を向くよう、同じ所を占めたまま回す
+- 開いているエディタへの頼みごと：`Logs/RoomiesFinish/cmd.txt` に build・shots・play を書くとエディタが実行する（unity-mcp はエディタ側の許可が無く使えなかったため）。保存していない印のシーンは、中身がディスクと同じときだけ先へ進む
+- 材質の差分は URP が古い項目（_MainTex・_Color）を自動でそろえた物
+- 未確認：2 人での確認（Multiplayer Play Mode の 2 人目は使っていない）、Steam のロビーを通す流れ、EditMode テスト、音を耳で
+
+## 2026/12/04｜Codex の絵 29 枚の組み込み（依頼の (e)）
+
+- 元：`D:\TK230088\Leica\research\roomies_art_20261204\`（消していない）。1 枚ずつ見た：字の入った絵・別人に見える絵は無し。
+  依頼と違う所：P1-3 のアオが笑顔（驚き顔のはず）、P4-3 の背景が倉庫、G1 の大家のめがねがサングラス、G2 は着地でなく歩いている
+- 取り込み：`ArtSource/Story/make_story_art.py`（JPG 品質 92・最大 2048px（空だけ 4096px）。PNG のままだと 108MB で LFS でもなかったため。いまは 29MB）。
+  縄 T2・空 T4 は左右の端を 160px・96px なじませた（3 枚並べて継ぎ目が見えないのを確かめた）。紙袋 S3 は前の面だけ切り出し。床 S2 はくり返さず床 1 枚に 1 回（黄色い線の継ぎ目を出さない）。説明は `ArtSource/Story/README.md`
+- 取り込みの設定は配置ツールが合わせる（`RoomiesArtImport`：くり返す面・空の絵。コミックは Sprite）
+- 導入コミックの割り付けを直した：ページを本のような縦長にして、コマの縦横を絵の縦横（2:1・2:3・1:1）にそろえた（前は横に広いページで、絵の上下が半分近く切れていた）。
+  ページは形を保ったまま画面に入るいちばん大きな大きさ（高さ 940・幅 1760 まで）。表紙と最後は横長
+- 貧乏神ずもう：土 T1・縄 T2（縄に UV を付けた）・岩 T3・空 T4 を使う。土の模様は石ごとに UV を回して、土俵全体でつながるように。説明のカードは G1 を 2.4 秒見せてから G2。
+  貧乏神の形を B1 に合わせた（縄の帯・白い毛を何本か）
+- 配達所：看板の板に S1、床に S2。紙袋の胴に S3
+- 確認：dotnet でコンパイル エラー 0。見取り図（Unity の画面ではない。配置ツールと同じ割り付けを Python で描いた）でコミック 6 ページに絵が切れずに入ることを確かめた。
+  未確認：Unity での取り込み・配置・見た目・Play（エディタが起動していない）。T4 の真上・真下のゆがみ
+
+## 2026/12/04｜貧乏神ずもう（ゲームオーバーのあとの押し相撲。依頼の (d)）
+
+- ルール（Leica 経由で決定：押し付け合う・持っていた合計時間が長い人の負け）：ゲームオーバー → 2 人以上なら全員を奈落の上の土俵へ。
+  説明と 3・2・1 → 60 秒の試合。左クリックで体当たり（相手が飛ぶ）。貧乏神を持っている人が当てると相手へうつる（うつした相手へは 1.5 秒戻せない）。
+  落ちたら 3 秒で土俵へ戻る（貧乏神は付いたまま）。残り 20 秒・8 秒で土俵のふちが外から崩れる。終わったら持っていた秒数がいちばん長い人が「今回の貧乏神」
+  （同じなら最後に持っていた人）。結果を 7 秒見せて、全員を部屋へ戻し、前からのゲームオーバーの画面（もう一度／メインメニュー）。
+  罰は見た目だけ：負けた人の頭に、次の回の 1 日目だけ小さな貧乏神が乗る。1 人のときは押し相撲をせず、前のとおりゲームオーバーの画面。ホストは Backspace でとばせる
+- ルールの数字は 1 か所：`GameBalance` の「貧乏神ずもう」（sumoMinPlayers・sumoIntroSeconds・sumoMatchSeconds・sumoCrumbleAtSecondsLeft・sumoCrumble2AtSecondsLeft・
+  sumoRespawnSeconds・sumoShoveCooldown・sumoShoveRange・sumoShoveAngle・sumoShoveSpeed・sumoShoveLift・sumoPassImmunity・sumoResultSeconds・sumoFallDepth）。
+  GameBalance.asset にはまだ項目が無く、コードの既定値で動く（Unity で asset を開いて保存すると項目が出る）
+- コード：`BinbouSumoRules`（決め方だけ。EditMode テスト 4 件、同じ確かめを dotnet で 11 項目 OK）、`BinbouSumoManager`（GameRoom・NetworkObject。サーバーが進める。
+  体当たりは押した瞬間に 1 回だけ RPC、当たりの確かめもその 1 回だけ。落ちたかは参加している数人の高さだけ見る）、`BinbouSumoUI`（GameRoomUI。残り時間・いまの貧乏神・持っていた秒数の表・
+  自分が持っているときの紫のふち・体当たりのたまり・説明・結果）。押されたときの勢いは `PlayerMovement.ApplyKnockback`（(b) で足した）
+- 配置ツール：`Roomies/Sumo/Build Stage In Open Scene`（GameRoom の町のはるか上 (0, 320, -380) に、真ん中と崩れる 2 つの輪の土俵・俵・吊り屋根と四房・ちょうちん・下の岩・
+  浮かぶがれき（ソファ・冷蔵庫・箱・椅子・岩）・奈落の空の球と光る雲、貧乏神の見た目（`RoomiesSumoBuilder.Binbou.cs`））、`Roomies/Sumo/Build Sumo UI`（GameRoomUI）
+- DayManager：ゲームオーバーで `BinbouSumoManager.ServerTryStart` を呼び、始まったらゲームオーバーの画面はあとで（`ServerShowGameOver`）
+- 「ニメシス」は何か分からないまま（参考にしていない）
+- 確認：dotnet でコンパイル エラー 0。未確認：Unity での配置・見た目・Play・2 人での確認・音
+
+## 2026/12/04｜仮の見た目の仕上げ：クローゼット・紙袋・ブレーカー・配達所（依頼の (c)）
+
+- 配置ツール `RoomiesFinishBuilder`（`Roomies/Finish/1〜4`・`All`）。Unity が起動していないので**まだ実行していない**（プレハブ・シーンはまだ前のまま）
+  - 1 クローゼット：Visual を作り直す（台輪・本体・笠木・扉 2 枚と鏡板・縦の取っ手・蝶番・背板・上に段ボール 2 つ）。材質は前からの ClosetBody・ClosetDoor・ClosetHandle（テンプレの子）。当たり判定はルートの箱のまま
+  - 2 紙袋：Visual/Placeholder（灰色の箱）を消し、Visual/ModelRoot/Bag に口を折ったクラフト紙の袋（折り返し・まち・テープ・マジックの×印）。SmugglingAppearance の placeholder を外す
+  - 3 ブレーカー：分電盤の形（小さなブレーカー 6 つ・主レバーの台・注意のシール・配線の管）。前は主レバーが Visual の中にあって**倒れていなかった**（Pivot_Lever/Visual は空）。Pivot_Lever/Visual に赤い主レバーを置いた
+  - 4 配達所：DeliveryZone の水色の箱の見た目を隠し（判定はそのまま）、GameRoom に「Roomies_DeliveryYard」（コンクリートの床・縁石・白線と黄色い線・荷物置き場の縞と字・車止め・パレットと段ボール・三角コーン）。
+    町のプレハブの看板を日本語に（「配達センター」「荷物はトラックの荷台へ／朝の終わりに発車」）、トラックに隠れていた看板を上へ、浮いていたふちの線と止めたボタンの台を隠す
+- トラックは 11/14 に作り直してあり（角の丸い運転席など）、今回は触っていない
+- **依頼・調査と食い違い**：12/2 の調査と依頼の「泥棒（HouseBreaker）」は、コードでは泥棒ではなく停電の夜に上げる**ブレーカー**（`HouseBreaker : HomeAppliance`、「ブレーカーを上げる」）。ブレーカーとして仕上げた。夜の出来事の泥棒（空き巣）には、3D の見た目は無い（バナーだけ）
+- 確認：dotnet でコンパイル エラー 0。未確認：配置ツールの実行・見た目・Play
+
+## 2026/12/04｜導入コミック（仮の絵で流れ）と遊び方の説明（依頼の (b)）
+
+- **Unity エディタが起動していなかった**（Unity のプロセスなし。最後のコンパイルは 11/26、ログは 11/30）。決まりどおり batchmode は使わず、
+  エディタも勝手に起動していない。今回はコードと配置ツールまで。コンパイルは、Unity が作った csproj を写して新しいファイルを足し、dotnet build で確かめた（エラー 0、警告は前からある 16 件だけ）。
+  シーンへの配置（配置ツールの実行）・Play での確認・.meta はまだ
+- 導入コミック：
+  - `IntroComicSync`（GameRoom に 1 つ、NetworkObject）：何コマ目かをホストが配る。進める・とばすのはホストだけ。途中から入った人も今のコマから。
+    コミックの間は DayManager の時間を止める（`IntroComicSync.HoldsClock`）。タイトルの「あそぶ」（はじめから）で入ったときだけ出す
+    （`IntroComicSync.RequestOnNextGame`。続きから・やり直し・確かめる道具で直接入ったときは出さない）
+  - `IntroComicUI`（GameRoomUI）：コマがパッと出る→吹き出し・効果の文字がはじける→ページを左へたたんでめくる。クリック・スペース・Enter・E で次へ（出きっていなければ先に出しきる）。右下にスキップ（ホストだけ）
+  - 配置ツール `Roomies/Story/Build Intro Comic`（台本からページ・コマ・吹き出しを組んで GameRoomUI に置く。絵が `Assets/_Art/Comic/<コマID>.png` にあれば貼り、無ければ仮の絵）・
+    `Roomies/Story/Place Intro Comic Sync`（GameRoom）。コミック用の小さな絵（紙・網点・枠・吹き出し）と文字の材質は `RoomiesComicArt` が計算で作る
+  - 台本に仮の絵の説明（`art:`）を足した。台本を読む `IntroComicScript`（EditMode テスト 2 件。dotnet で同じ読み込みを走らせて 6 ページ・16 コマ・警告 0 を確かめた。Unity のテストは未実行）
+- 遊び方の説明：`TutorialGuide`（GameRoomUI。自分の画面だけ）。はじめて遊ぶ人に 7 枚のカードを順に（歩く → 共同口座 → 家賃 → 朝と夜 → 見て E → 稼ぐ → 夜になったら PC と寝ること）。
+  言うことをすると次へ・読むだけのカードは数秒で次へ。説明している HUD（時計・口座・家賃の行）を光る枠で囲む。左下の「いまの目標」にもカードの目標を出す（`HudThemer` が `TutorialGuide.Objective` を見る）。
+  H でとじる。終えたら PlayerPrefs（Roomies.TutorialDone）に覚える。`Roomies/Tutorial/Reset Done Flag` でもう一度出せる。配置ツール `Roomies/Tutorial/Build Tutorial UI`。文中のキーはキー設定に合わせて置きかえる
+- 効果音：`comic/page`・`panel`・`pop`、貧乏神ずもう用の `sumo/*` 7 つ（`ArtSource/Story/Audio/make_story_sfx.py`。耳では聞いていない）
+- ほかの人のファイルに足した所：`PlayerMovement`（演出の間は止める `GameInputBlock.Movement`・押されたときの勢い `ApplyKnockback`・`knockbackDecay`）、
+  `PlayerInteract`（`GameInputBlock.Interact`）、`DayManager`（コミックの間は時間を止める 1 行）、`MainMenuManager`（はじめからで `RequestOnNextGame`）、`HudThemer`（目標の 2 行）
+- 未確認：Unity でのコンパイル・配置ツールの実行・Play・2 人での確認・音
+
+## 2026/12/04｜導入コミックの台本・絵の依頼書・貧乏神ずもうのルール案（依頼の (a)）
+
+- 依頼（ゆせさん 12/4 18:53）：仮の見た目の仕上げ・遊び方の説明・スタート後のアメコミ風の導入・ゲームオーバー後の押し相撲。順に (a)〜(e) で進める。今回は (a) だけ
+- 台本 `Assets/_Story/IntroComic.txt`（ゲームが読む予定の文。書き方はファイルの頭）：表紙＋5 ページ・16 コマ。
+  3 人がそれぞれ職と家とお金を失う → 1 枚のルームメイト募集のはり紙で出会う → 大家さん「家賃は 3 日ごと、最初は ¥500」→ 共同口座 ¥1,000 →
+  稼ぎ方（配達・カジノ・コンビニ・株）とあぶない稼ぎ方・夜の出来事 → 目標の貼り紙 → 窓の外から貧乏神 → DAY 1 の朝
+- 絵の依頼書 `Docs/comic_art_brief.md`：コミック 16 枚・ゲームオーバーのつなぎ 2 枚・設定画 2 枚（貧乏神・土俵）・土俵のテクスチャ 4 枚・配達所と紙袋の絵 3 枚。
+  絵に字を入れない（吹き出しと看板の字はゲームの側）。Codex 用の英語の依頼文つき。コミックの同期（ホストが進める）と押し相撲のルール案も同じファイルの §7
+- ゲームのコード・シーン・プレハブは変えていない
+- 未確認：「ニメシス」が何のゲームか（検索で見つからず）。IntroComic.txt の .meta はエディタが取り込んだあとで足す
+
+## 2026/11/26｜部屋の PC：株のニュースを数回で控えめに・家具 12 種の絵
+
+- ゆせさんの返事（11/26 11:14）の 2 つ
+- 株のニュース：出た回から `GameBalance.stockNewsShowSteps`（3）回の値動きまで出し、そのあとは帯を残したまま、薄い字の「ニュース：いまはありません」
+  （消すと帯の位置が動くので、控えめな表示にした）。全員が同じ tickCount と newsTick を見るので、2 人でも同じに見える（`StockMarket.NewsVisible`・`IsNewsVisible`）
+- 町の出来事のニュース（`ServerNudge` の見出し）がその回に決まっているときは、たまたまのニュースを出さない（前は同じ回に上書きされることがあった）
+- 家具の絵：Codex の 12 枚（D:\TK230088\Leica\brain\tmp_roomies_furniture_art_20261126）を `ArtSource/Room/pc/make_furniture_art.py` で取り込み
+  （README の表と家具の名前で対応。ArtSource/Room/pc/codex_furniture に控え、Assets/_Art/UI/Pc/Furniture/pc_furn_<id>.png）。元のファイルは消していない。
+  家具ショップのカードは頭の字のタイルを絵に（家具の id で引く。絵が無い家具はタイルのまま）。家具の効果のアプリの行にも小さな絵
+- 確認の道具：PC の確認 30 項目 OK（12 枚の絵が出る・ニュースが 3 回まで出てから「いまはありません」など）。ニュースの確認の間は、ゲームの 6 秒ごとの値動きとたまたまのニュースを止める
+  （`StockMarket.DebugHoldAutoTicks`、確認の道具だけが使う。終わったら戻す）。EditMode にニュースの回数のテストを足した。EditMode 274 件・失敗 0。セーブの控えを取って戻した（ハッシュ一致）
+- 未確認：2 人での確認
+
+## 2026/11/25｜エモート：ダッシュの Shift と分ける・エモート中は三人称の視点
+
+- 依頼（ゆせさん 21:46「シフトダッシュのエモート別にして。エモート中は tps みたいな周りが見れるような視点にして」）
+- キー：最初の割り当てはダッシュ = LeftShift・エモート = G で重なっていなかった。この PC の設定（PlayerPrefs）は「エモート = LeftShift・ダッシュ = G」になっていた
+  （キーの設定でエモートに Shift を選ぶと、重なったダッシュが入れ替わりで G に移る）。Shift でエモートの輪が開き、ダッシュのあとで離すとエモートが出ていた
+- `GameSettings.MigrateKeyBindings`：キーの割り当ての版（Settings.BindingVersion）を 2 にして、1 回だけ、エモートが Shift ならダッシュを Shift に戻し、エモートを空いているキー（G から順）にする。
+  2 回目からは何もしない（あとで自分で選んだ割り当ては変えない）。この PC はダッシュ = LeftShift・エモート = G に戻った
+- 三人称の視点（`PlayerMovement`、自分の画面だけ）：エモートを始めると、カメラが 0.35 秒でキャラの正面 3 m・少し上へ。マウスで体ではなくカメラを回す（上下 −20〜60 度）。
+  壁や家具にめり込まないよう、太さ 0.22 の球を飛ばして縮める（自分の体と、通り抜けられる判定は数えない）。数値はインスペクター（emoteCamera〇〇）
+- 戻る：歩く・跳ぶ（前から）に加えて、E・F・R・しゃがむ・ダッシュのキーでエモートを止めて一人称に戻る。一回きりのエモートは、動き（アニメーターの Emote_〇 の状態）が終わると戻る。
+  ダンス（くり返す）は続けている間は三人称のまま。三人称の間は、`PlayerInteract` の案内と操作を止める（カメラが体の外にあり、狙った物と違う物に当たるため）
+- 前からの不具合：一回きりのエモートが終わったあとに歩くと、アニメーターの EmoteCancel の合図が残り、次のエモートがすぐ止まっていた。始めるときに `ResetTrigger(EmoteCancel)`（動きそのものは変えていない）
+- 確認の道具：`Roomies/Player/Emote Check (Play Mode)`（`RoomiesEmoteCheck.cs`。キーとマウスは InputSystem に入力を送る）→ 8 項目 OK
+  （キーが重ならない・Shift+W でダッシュして輪が出ない・正面からの三人称・マウスで見回す・壁で 0.78 m に縮む・歩くとなめらかに戻る・E でも戻る・一回きりは 1.7〜3.2 秒で戻り、ダンスは続く）。
+  写真 4 枚は Temp/RoomiesPc/emote/。EditMode にキーの移行のテストを 1 件足した（PlayerPrefs は終わったら元に戻す）
+- 確認：EditMode 274 件・失敗 0。Play Mode のたびにセーブの控えを取って戻した（ハッシュ一致）
+- 未確認：2 人での確認（相手の画面に三人称のカメラが出ないこと・エモートの動きが見えること）
+- 確認の道具の直し：コンビニの確認は、夜に戻したときの夜の出来事で冷蔵庫が壊れると 9 項目落ちていた（今日 2 回）→ お会計の前にもう一度直す。
+  PC の確認の「買った直後の値段」は、ゲームの 6 秒ごとの値動きが間に入ると落ちていた → いまの値段と画面が同じかを見る
+- 回帰：PC 28 OK・コンビニ 31 OK・バイト 49 OK・カジノ 133 OK・歩行の NG は配達ゾーン 1 か所（前と同じ）
+
+## 2026/11/25｜株アプリ：写真で値段が急に下がって見えた件・ニュースと前回比が食い違って見えた件
+
+- Leica の指摘 2 つを確かめた
+- 1（買った直後に ¥263 → ¥217・前回比 0.0%）：ゲームの不具合ではなかった。確認の道具が、買ってから写真を撮るまでに値動きを 4 回（＋ゲームの 6 秒ごとの 1 回）進めていた。
+  グラフも 263 のあと一度上がってから下がり、最後の 2 点が 217 で同じ（値段は円の整数なので、小さな動きは 0.0% になる）。
+  値動きのたびに「グラフのいちばん新しい点＝画面の値段＝売り買いの値段」「前回比＝最後の 2 点から」を確かめる項目を足した（4 回とも一致）。写真は買った直後と、値動きのあとの 2 枚に分けた
+- 2（▼ のニュースなのに +2.7%）：ニュースは出たその回の値動きに効いていた（確認：−20% のニュースで同じ回に 121 → 97）。ニュースの文は次のニュースまで残るので、
+  あとの値動きの前回比と並ぶと食い違って見えていた。画面のニュースに「いまの値動き」「N 回前の値動き」を出すようにした（`StockMarket.NewsAge`・`NewsStock`）
+- 確認：PC の確認 28 項目 OK、EditMode でゲームのテストの失敗なし（UnitySkills のパッケージのテストが 1 件、ときどき落ちる物）。セーブの控えを取って戻した（ハッシュ一致）
+
+## 2026/11/25｜部屋の PC：P キーのショップを PC にまとめる・ホーム画とモニターの待ち受けを作り込む
+
+- 依頼（ゆせさん 17:42「P キーのショップを消して PC にまとめる」「PC の見た目をもっと作り込む」「いま PC はバイト中になってるけど変えて。PC の画面にして」）
+- P キーの家具ショップと、その帯（実行時に作る UI）を消した。`FurnitureEditController` はカタログを持つだけの係にした（GameRoom に置いたまま）。
+  注文は PC の「家具ショップ」アプリだけ（前からの `DayManager.BuyFurnitureServerRpc`）。DayManager から前のショップへの結果の呼び出しを外し、`FurniturePurchaseResult` だけにした
+- O キーの「家具の効果」の一覧（実行時に作る板）も消し、PC の 3 つ目のアプリ「家具の効果」に移した（みんなの移動の速さ・毎朝の収入・置いた家具 10 個までと、部屋の中か・効いているか）
+- HUD の夜の目標の文を「部屋の PC で家具を買って、夜の街を楽しもう」に。FURNITURE_NETWORK_SETUP.md・NIGHT_FURNITURE_TODO.md の操作の説明を直した
+- 机のモニターの「バイト中… 稼ぎ ¥18,000」：部屋の作り直しの道具（RoomiesRoomRestyleBuilder.Desk）が置く飾りで、どの仕組みともつながっていなかった。
+  道具の表から外し、シーンからも外した（`Roomies/PC/2 Place In Open Scene` が外す。モニターの光も緑から暖色に）。
+  代わりに RoomComputer のプレハブの Visual/Screen に待ち受けの絵（Codex の monitor_home。光を受けない材質、色を少し落として白く飛ばない）と、時計（ゲームの残り時間・DAY）
+- ホーム画：Codex の壁紙（部屋が既定・町は「壁紙」のボタンで切り替え。選んだ壁紙はその PC の PlayerPrefs に覚える）、アイコン 3 つ（家具ショップ・株トレード・家具の効果。名前の字はゲームの側）、
+  右上に時計と日・共同口座と家賃のウィジェット、起動の画面（Codex のしるし＋ROOMIES OS の字＋伸びる棒、0.7 秒）、アプリの窓がぽんと開く動き。窓の見出しにもアイコン
+- 絵の取り込み：`ArtSource/Room/pc/make_pc_art.py`（Codex の 7 枚を ArtSource/Room/pc/codex に控えて、Assets/_Art/UI/Pc/pc_*.png に書く。元のファイルは消さない）
+- 確認：PC の確認 24 項目 OK（モニターの待ち受けと時計・前の飾りが無い・起動の画面・壁紙の切り替え・3 つのアプリ・注文・家具の効果に並ぶ・株の売り買い・セーブ・朝は注文できない・字の欠け・閉じる）、
+  EditMode 273 件で失敗はゲームのテストに無し（UnitySkills のパッケージのテストが 1 件、ときどき落ちる物）。Play Mode のたびにセーブの控えを取って戻した（ハッシュ一致）
+- 未確認：2 人での確認、音、家具ショップのカードの絵（いまは色の板と頭の字）
+
+## 2026/11/25｜部屋の PC（デスクトップ・家具ショップのアプリ・株トレードのアプリ）
+
+- 依頼（ゆせさん 11/25 06:21「部屋にあるPCで買い物ができるように。PCの画面が全体で写るようにしてアプリを置く。バフが付く家具を買うアプリ、株トレードのアプリ」）
+- 部屋の PC：`RoomComputer`（HomeAppliance。プレハブ `Assets/_Prefabs/Room/RoomComputer.prefab`、机の位置に置く）。見て E →「パソコンを使う」→ 画面全体に PC のデスクトップ
+  （`RoomComputerUI`、GameRoomUI に置く。`GameUIRefs.ComputerUI` で受け取る）。アイコンでアプリを開閉、Esc か「とじる」で部屋に戻る。
+  開いている間は、その人の移動・視点・操作・Esc メニュー・家具ショップの P キーが止まる（`RoomComputerUI.IsOpen`。手元の画面だけの状態なので、ほかの人には関係ない）。
+  日の切り替え・ゲームオーバーのときは閉じる。ほかのお知らせの帯（9000）より上、日の切り替え（10000）より下に出す（9200）
+- 家具ショップのアプリ：前からの注文の仕組み（`DayManager.BuyFurnitureServerRpc`。代金・配達・夜だけ・残高の確認はサーバー）をそのまま使う。
+  結果を PC の画面にも知らせるため、`DayManager.FurniturePurchaseResult`（その人の画面だけの event）を足した。P キーの家具ショップはそのまま残している
+- 株トレードのアプリ：`StockMarket`（GameRoom に 1 つ）。架空の銘柄 6 つ（ルーミー不動産・ねこ鉱業・アフターアワーズ娯楽・こたつ電機・コーナー商店・ハコビ急便）。
+  値段はホストが `stockTickSeconds` ごとに動かして全員に配る（NetworkList。日の切り替え中・ゲームオーバー中は止まる）。値動き = e^((ドリフト + 変動 × 正規乱数 + ニュース)/100)。
+  ときどきニュースで 1 銘柄が大きく動く。町の出来事と連動させる入口 `StockMarket.ServerNudge(銘柄, %, 見出し)`。
+  売り買いは共同口座（理由 `StockBuy`・`StockSell`、手数料 1%）。持ち株は部屋の全員の共同。持ち株・損益（評価額 − 払った額）・値動きのグラフ（`UILineChart`、40 点）
+- 調整値は `GameBalance`：stockTickSeconds 6・stockFeePercent 1・stockMaxShares 99・stockNewsChance 0.05・stockNewsPercent 6〜16・stockPriceRange 5〜5000・銘柄の表（略号・名前・最初の値段・変動・ドリフト）
+- セーブ：値段・持ち株・払った額（`RoomiesSaveData.stockPrices / stockHoldings / stockCostBasis`。前のセーブでは空 → 最初の値段から。版は上げない）
+- 見た目：art_rules.md の色（UI の黒・紫・紙・ソファの黄・キッチンの緑）、角の丸い板（`Assets/_Art/UI/Pc/` の 9 スライスの絵）、文字は HUD と同じ MPLUSU-Black SDF。
+  配置ツール `Roomies/PC/1 Build Prefab`・`2 Place In Open Scene`・`3 Build Desktop UI`（`RoomiesPcBuilder.cs`）
+- 音：`pc/open`・`pc/close`・`pc/click`（`ArtSource/Room/Audio/make_pc_sfx.py`）。注文・売り買いの成功は store/register・store/coins
+- 確認の道具：`Roomies/PC/Check (Play Mode)`（`RoomiesPcCheck.cs`）→ 20 項目 OK（モニターを見ると「E パソコンを使う」・開く・動かない・家具を 1 つ注文（¥300、家具が 1 つ増える）・
+  値動き・5 株買う・全部売る・持っていない株は売れない・セーブの書き出しと戻し・朝は家具を注文できない・字が欠けていない・閉じる・もう一度開ける）。
+  写真は `Temp/RoomiesPc/shots/`。テキストの枠の高さが足りず、TMP の Ellipsis で行ごと消えていた値段を、Overflow にして直した
+- 確認：EditMode 273 件・失敗 0（テスト 2 件追加）、コンビニ 31 OK・バイト 49 OK、1 人での通し確認（下）。Play Mode のたびにセーブの控えを取って戻した（ハッシュ一致）
+- 未確認：2 人での確認（2 人が同時に PC を開く・値段が同じに見える・片方の売り買いがもう片方の画面に出る）、音を耳で聞くこと、
+  家具の効果の一覧（O キー）を PC へ移すこと
+
+## 2026/11/24｜制作進捗の動画を撮る道具（今週の変更：カジノ・コンビニ・レジ打ちのバイト）
+
+- 依頼（ゆせさん 21:07「修正したところをメインに。今週もルーミーズの制作進捗確認があるから、動画を撮り直して」）
+- 動画：`D:\TK230088\Leica\research\roomies\20261124_progress\roomies_progress_20261124.mp4`（2 分 53 秒・1920×1080・30fps・音あり）。場面の時間は同じフォルダの `notes.md`
+- 撮る道具（ゲームのコードは変えていない。エディタの道具だけ）：`RoomiesProgressVideo.cs`（録る仕組み）・`RoomiesProgressVideo.Scenes.cs`（場面）。
+  メニュー `Roomies/Video/Test Capture (Play Mode)`・`Record Progress (Play Mode)`。Game ビューを 1920×1080 に固定して（終わったら戻す）、毎フレームの絵（HUD も含む）を ffmpeg に渡す。
+  時間は 1/30 秒ずつ（Time.captureFramerate）、音は AudioRenderer。録る間だけエディタの音量（AudioListener.volume。この PC では 0 になっていた）を 1 にして、終わったら戻す。
+  映像は `Temp/RoomiesVideo/clips/`。撮り直す場面だけを `Temp/RoomiesVideo/scenes.txt` に書ける。新しいパッケージは入れていない（Unity Recorder は使っていない）
+- 映画のカメラの場面は、吹き出しや浮かぶ文字がそのカメラを向くよう、撮る間だけそのカメラを MainCamera にする
+- 字幕・カード・つなぎ・音の大きさ（-16 LUFS）は Leica のフォルダの `work/build_video.py`（先週の動画と同じ形の字幕。字のないフォントは止める）
+- バイトは撮る間だけお客さん 2 人（GameBalance はメモリの上だけ変えて、終わったら戻した。資産は変わっていない）
+- 確認：Play Mode のたびにセーブの控えを取って戻した（ハッシュ一致、5 回）、EditMode 271 件・失敗 0
+- 未確認：動画を音を出して通しで見ること（波形と音の大きさだけ測った）、2 人での確認
+
+## 2026/11/24｜コンビニ：浮かぶ文字が出た瞬間に 1 コマ左右反対になるのを直す
+
+- Leica の指摘（strip_job_scan の「¥560 お預かり」が左右反対）。写真だけの問題ではなかった：浮かぶ文字（`StoreShop.popText`）は毎フレーム Update で
+  見ている人のカメラへ向けるが、演出のコルーチンから文字を出すと Update のあとになり、その 1 コマだけ前の文字の向き・大きさのまま描かれていた
+  （ゲームの中でも、見る位置によっては 1 コマ裏返りえた。買い物の「+1 おにぎり」なども同じ道を通る）
+- `ShowPop` の最後で `UpdatePop` を呼び、出したその場で向きと大きさをそろえるようにした
+- 確認の道具：1 人目のお客さんは、お札を出して「お預かり」が出るところまで撮るようにした（読み取りのコマ送り 23 コマ。すべて正しい向き）
+- 確認：バイトの確認 49 項目 OK、EditMode 271 件・失敗 0。Play Mode の前後でセーブの控えを取って戻した（ハッシュ一致）
+- 未確認：2 人での確認、音
+
+## 2026/11/24｜コンビニのバイト：帰るときの吹き出しと「お預かり」の文字を直す
+
+- Leica の指摘 2 つ（コマ送りの strip_job_bag・job_change）
+- 帰るときの吹き出しが黒い四角だった：文字は入っていた。吹き出し（`NpcSpeechBubble`）は Camera.main（プレイヤーのカメラ）のほうを向く作りで、
+  写真用のカメラ（無効にして手で描くカメラ）からは裏が写っていた。遊ぶ人の画面では表が向く（作りは変えていない）。
+  確認の道具（`RoomiesStoreJobCheck`）で、撮る間だけ写真用のカメラを有効にして MainCamera にし、終わったら戻すようにした → 白い地・黒い文字で写る
+- 帰るときのひとことを増やした：`customerThanksLines` 7 種類、お釣りをまちがえられたあとは `customerLeaveAfterMistakeLines` 3 種類（前は、まちがえたあとは何も言わなかった）
+- 「お預かり」「+¥45」などの文字（`JobPopPoint`）：お客さんの横 → お客さんの手前（カウンターの上、店員から見て顔の下）。大きさは `jobPopScale` 0.45、浮き上がる幅も同じ割合で小さく（`StoreShop.ShowPop` に大きさを足した。買い物の文字は前のまま）
+- 確認：バイトの確認 49 項目 OK（帰るときのひとことの確認を 4 つ足した。3 回とおした）、EditMode 271 件・失敗 0。Play Mode のたびにセーブの控えを取って戻した（ハッシュ一致）
+- 未確認：2 人での確認、音
+
+## 2026/11/24｜コンビニ：レジ打ちのバイト（朝だけ・NPC のお客さん 5 人）
+
+- 依頼（ゆせさん 17:03「コンビニでレジ打ちのバイトもできるようにして」）。設計は報告ページ conbini の「レジ打ちのバイト」の章
+- 始め方：カウンターの左の端のタイムカード（「アルバイト募集」の札つき）を見て E → レジの中（`Anchor_Cashier`）へ移る。R でいつでも終える（`Anchor_JobExit` へ戻る）。
+  朝だけ（夜・日の切り替え・ゲームオーバーで、その場で終わる）。レジに入れるのは 1 人だけ。お客さん役は NPC だけ
+- 1 人のお客さん：とびらから歩いてきて品物を 1〜3 個置く → E で 1 つずつ読み取る（ピッ・金額が回る・袋へ）→ お札を受け取り、ホイールでお釣りの候補 3 つから選んで E
+  （引き出し・チャリン）→ E で袋を渡す（お客さんが袋を持って出ていく）。品物の置き方・読み取り・袋・引き出しは、買い物のお会計と同じ物と音を使う
+- バイト代（GameBalance、サーバーが決める）：1 人 ¥30、品物を置いてから 10 秒以内に袋を渡すと +¥15、5 人全員ミスなしで終わりに +¥30（最大 ¥255）。
+  お釣りをまちがえる・25 秒待たせて帰らせると、その人の分は 0（お金は減らない）。1 人ずつ共同口座へ（理由 `StoreWage`）と本人の稼ぎへ。「今日のおねがい」の稼ぎにも数える
+- お客さん用の値段は `StoreShop.kindPrices`（おにぎり ¥140 など）。プレイヤーの買い物（夜・¥300・食材 1 回分）は変えていない
+- コード：`StoreShop.Job.cs`（StoreShop を partial にして、同じレジを店員の側から使う）・`GameBalance`（storeJob〇〇）・`SharedMoneyReason.StoreWage`・`DailyRequestManager`
+- プレハブ（`Roomies/Store/2 Build Gimmick Prefabs` → `3 Place In Open Scene`）：`Pick_TimeCard`・`Pick_Till`（トリガー）・`Pivot_Customer`（見た目 3 人は Visual/Look_〇、吹き出しは Anchor_Bubble）・
+  `Anchor_Cashier`・`Anchor_JobExit`・`Anchor_CustomerDoor`・`Anchor_CustomerCounter`・`Anchor_JobScreen`（店員の側の小さな画面）。形は `RoomiesCasinoArt.Store.cs`（`StoreShopper`・`StoreTimeCard`・`StoreJobScreen`・`StoreJobSign`）。新しい絵は使っていない
+- 音 4 つ（`ArtSource/Store/Audio/make_store_sfx.py` の最後に追加。前の音は変わっていない）：`store/timecard`・`job_good`・`job_miss`・`job_end`。音量の表と Audio の README に行を足した
+- 確認の道具：`Roomies/Store/Job Check (Play Mode)`（`RoomiesStoreJobCheck.cs`。結果は `Temp/RoomiesStore/job_check.txt`、写真は `Temp/RoomiesCasino/frames/storejob/`）
+- 確認：バイトの確認 45 項目 OK（3 回とおして同じ。夜は断る・5 人・お釣りのミス・待たせて帰る・バイト代 ¥135 が共同口座と本人の稼ぎに入る・ミスがあるとボーナスなし・R で終える・夜になると終わる）、
+  コンビニの確認 31 項目 OK、1 人での通し確認 133 項目 OK（歩行の NG は配達ゾーン 1 か所で前と同じ）、EditMode 271 件・失敗 0（テストを 1 件追加）。
+  重さ：同じ手順の通りから 1,440,986 → 1,442,316 三角形・描画 1,750 → 1,759。Play Mode のたびにセーブの控えを取って戻した（ハッシュ一致）
+- 写真で見て直したこと：「+¥45」などの文字がお客さんの顔に重なっていた → 横へ。店員の側の画面が真ん中をふさいでいた → 左の端へ。◀▶ の字がフォントになく □ になっていた → ＜＞ に
+- 未確認：2 人での確認、新しい音を耳で聞くこと。作っていない：制服に着替える見た目（着替えの仕組みに関わるため）。あれば良くなる絵：「アルバイト募集」のはり紙 1 枚（Codex）
+
+## 2026/11/24｜コンビニ：レジの裏の棚にラベルを貼る／ポスターを専用のテクスチャにする／EditMode の後始末を直す
+
+- レジの裏の棚（入口の左から見える棚と同じ物）：色の棒だった小物を、届いた 24 枚のラベルの使い回しに替えた
+  （上の段：小さいボトル、中：小さいカップめん、下：お菓子のラベルの小箱）。新しい絵は増やしていない。数が多いので軽い形（`lp.Lite`）
+- ポスター 2 枚：アトラス（210×280）から外して、専用の 1 枚にした。`ArtSource/Store/make_store_art.py` が `atlas/store_posters.png`
+  （1024×1024 に 512×683 を左右 2 枚）を作り、`Roomies/Store/1 Build Building` が `Assets/_Art/Store/store_posters.png` に写す
+  （最大 1024・ミップマップ・トライリニア・異方性 8・高品質の圧縮）。マテリアルは `Assets/_Materials/Store/store_posters.mat` の 1 個だけふえた。
+  ポスターは「台紙（アトラスの色）」と「絵の面（専用のマテリアル）」の 2 つに分けた（`StorePoster`・`StorePosterFace`・`StorePosterMaterial`）
+- `RoomiesRegressionTests` の後始末：`NetworkManager.Shutdown` が残った NetworkObject を `Object.Destroy` で消し、EditMode のエラーのログで
+  13 件が落ちることがあった（Play Mode のあとに続けて回したとき）。Shutdown の前に「消さずに」Despawn して、あとで DestroyImmediate するようにした
+- 確認：コンビニの確認 31 項目 OK、1 人での通し確認 133 項目 OK（Play Mode のたびにセーブの控えを取って戻した。ハッシュ一致）、
+  EditMode 270 件・失敗 0（2 回続けて）。同じ角度の写真で、裏の棚のラベルと、ポスターの文字がくっきりしたことを見た
+- 未確認：2 人での確認、音
+
+## 2026/11/24｜コンビニ：Codex の絵 24 枚を、商品・看板・ポスター・のぼりに貼る
+
+- 届いた 24 枚（`D:\\TK230088\\Leica\\brain\\tmp_roomies_store_art_20261124`）を `ArtSource/Store/codex/` に置いた。透明のある 4 枚（店の印・おにぎり・お弁当 2 枚）は、ふちを直した 15:25 の物を使った
+- `ArtSource/Store/make_store_art.py`：アトラスに入れる大きさに縮める（高品質の縮小。透明のある絵は、色に透明度を掛けてから縮め、透明な所をその絵の下に来る色で埋める）→ `ArtSource/Store/atlas/`
+- カジノのアトラス（`casino_atlas.png`、2048）の空いている所（左下と右下）へ入れた（`RoomiesCasinoArt.cs` の `Images` に `Img.Store〇〇` を 24 個）。マテリアルは増やしていない。カジノの絵の場所は変えていない
+- 形を作る道具に、絵を貼る道具を足した：`lp.Wrap`（円柱の帯に 1 周巻く）・`lp.FaceImage`（前向きの多角形）・`lp.FrontImage`・`lp.TopRectImage`。
+  手前から見ると +X が左になるので、絵の左右はそれに合わせてある（文字が正しい向きで読めることを写真で確かめた）
+- 貼った所：飲み物（ボトル・缶に巻く）・お菓子（袋の表）・カップめん（側面に巻く）・パン（袋の上）・おにぎり（前のシール）・お弁当（ふた）・牛乳（前と後ろ）・
+  店の印（看板と横の帯。前の「L 字と星」の形を、絵に差し替え）・レジ袋の印・ポスター（ガラスの内側に外向き 2 枚、売り場の仕切りに 2 枚）・のぼり（店先に 2 本、両面）
+- テクスチャの設定：アトラスは、最大 2048・ミップマップ・トライリニア・異方性 16・ミップの切り替えを遅らせる（-0.5）・高品質の圧縮のまま。元の絵は Unity に取り込まない
+- 透明のふち：黒い地・白い地に重ねて見て、黒ずみ・にじみは見えなかった
+- 説明：`ArtSource/Store/README.md`（どの絵をどこに貼っているか、差し替え方）
+- 重さ：売り場の三角形 194,692 → 204,506（ラベルの分）。カジノ前 7.27ms・1,375,222・1,570、通りから 7.85ms・1,432,222・1,739
+- 確認：コンビニの確認 31 項目 OK、1 人での通し確認 133 項目 OK、EditMode 270 件・失敗 0。歩行確認は配達ゾーンの NG（前と同じ）と、
+  「EXPRESS の荷さばき場」の NG（通り道に配達の箱が転がっていた。前にも出たことがある。箱の位置は乱数で、店からは遠い）。
+  Play Mode のたびにセーブの控えを取って戻した（ハッシュ一致）
+- 気になる点：ポスターは 210×280 に縮めたので、すぐ近くで見ると少しぼやける（アトラスの空きが足りないため）。くっきりさせるなら、ポスターだけ別のテクスチャにする
+- 未確認：2 人での確認、音
+
+## 2026/11/24｜コンビニ（CORNER STORE）：中に入れる店に作り替え、買い物の流れと店の人の会話を追加
+
+ゆせさんの依頼（11/24 12:50）「コンビニを深堀りしたい。見た目から操作する時の演出など気持ちよくして。見た目もローポリをやめて」。
+
+### 調べて分かったこと
+- 前のコンビニは、中に入れない 2 階建てのレンガの箱だった（窓は棚の絵、扉は絵、建物ぜんたいが 1 つの当たり判定）。棚・レジ・店員・買う流れ・音・UI は、どれも無かった（ほかのブランチも調べた）。
+  「いまある操作を気持ちよくする」ではなく、「買い物そのものを作る」作業になった
+- コンビニには値段もお金の決まりも無かったので、**いまある決まりだけ**を使った：買える物は「食材 1 回分」だけで、値段と決まりは冷蔵庫の前で E を押して補充するときと同じ
+  （`NightFridge.StockCost` ＝ ¥300、夜だけ・壊れていない・入っていないとき、理由は `UtilityBill`）。冷蔵庫の前で補充する流れは、そのまま残している。新しい値段や効き目は作っていない
+
+### 建物（Roomies/Store/1 Build Building。`RoomiesTownRebuild.Store.cs`）
+- 平屋の、中に入れる店にした。外形は前と同じ（x 18.6〜33.6、z -18.7〜-8.7）。前へ出すのは入口のひさし（1.3m）と、店先のごみ箱・足ふきだけ
+- 正面は大きなガラスの面と、角の丸い柱。看板の帯（上から見て角が丸く、両脇へ回りこむ）、光る板にオリジナルの印と「CORNER STORE」。帯の下の光の線、夜に正面を照らす光（朝に消える）
+- 中：床のタイル、少し光る白い天井、天井の明かり 8 つと光 4 つ、天井ぎわのさんご色の線、横の窓 2 つ
+- 町の作り直しの表（外壁・屋上・看板の灯具と光）から、前の店の分を外した（`StoreBuiltSeparately`）。表から消すため、Town/1・2・3 を実行し直した
+  （カジノのまとめた形の数は、前と同じ 49・84,504 三角形のまま）。シーンの Demo/pCube1（前の店の形のクリーム色の箱）は表示を切った（当たり判定は持っていなかった）
+- 素材を 4 つ足した（`town_store_wall`・`town_store_floor`・`town_store_ceiling`・`town_store_coral`）。小物はカジノと同じアトラスとマテリアルを使う（色見本を足した）
+
+### 売り場と買い物（Roomies/Store/2 Build Gimmick Prefabs → 3 Place In Open Scene）
+- `Assets/_Prefabs/Store/StoreShop.prefab`（`StoreShop`）：扉つきの冷蔵ケース（飲み物・牛乳）、扉のない冷蔵ケース（おにぎり・お弁当）、パンの棚、両側に並ぶ棚 2 つ（お菓子・カップめん。端にも小さな棚）、
+  アイスのケース、レジのカウンター（レジ・読み取りの台・温かい物のケース）、うしろの棚、コーヒーの台、雑誌の棚、カゴ。商品は 1 つずつ形で並べてある（棚の物は軽い形）
+- 流れ：棚を見て E でカゴへ（R で 1 つ戻す。3 つまで）→ レジを見て E でお会計 → E で支払う（共同口座から ¥300）→ E で袋を受け取る（家の冷蔵庫に食材が入る）
+- 演出：商品が棚から弧を描いて飛び、「+1 おにぎり 2/3」の文字が浮く。お会計では商品がカウンターに並び、1 つずつ読み取りの台を通って赤い光とピッという音、画面の金額が回る（¥100 ずつ。合計は冷蔵庫と同じ ¥300）。
+  支払うと引き出しが開いてベルとおつりの音、レシートが出て、袋が滑ってくる。受け取ると袋が飛んで消える
+- お金・カゴ・お会計の段階はサーバーだけが決め、動きは全員の画面に同じように出す（カゴは `FixedString128Bytes`、段階・買う人・金額は NetworkVariable、動きは RPC）。
+  あとから入った人には、いまの段階に見た目をそろえる。支払いを 25 秒待っても払わなければ取り消し（お金は動かない）、袋は 15 秒で自動で渡す
+- 冷蔵庫に足した口：`NightFridge.CurrentStockBlock`（入れられない理由）・`StockCost`・`ServerStockBought()`（払い終えた食材を入れる）。冷蔵庫の前で補充する流れは変えていない
+- `StoreDoor.prefab`（`StoreAutoDoor`）：人が近づくと 2 枚のとびらが左右に開き、チャイム。開くかどうかはサーバーが 0.12 秒おきに人の位置だけを見て決め、全員に配る。
+  とびらに当たり判定はない（通れなくならないように）。外から入ってきた人がいると、店の人が「いらっしゃいませ」
+- `StoreClerk.prefab`：カジノの店の人と同じ仕組み（`CasinoClerk`、鍵は売らずに話すだけ）。制服とひさしはさんご色。世間話 9 種類。
+  お会計の「お預かりします」「¥300 になります」「ありがとうございました」は、レジ（`StoreShop`）が同じ吹き出しで言う
+- 店の中の物は太陽の影を落とさない（屋根と壁で光が届かない。影を描く回数が 400 ほど増えていた）
+
+### 音（`ArtSource/Store/Audio/make_store_sfx.py` → `Assets/Resources/Audio/store/`）
+- 12 個：入店のチャイム（オリジナルの 2 音）・自動ドア・手に取る・戻す・カゴがいっぱい・カウンターに置く・読み取り・金額・引き出し・おつり・レシート・袋。どれも計算で作った音。音量の表に 12 行足した
+
+### 確認
+- コンビニの確認（Play Mode。`Roomies/Store/Check (Play Mode)`）：31 項目 OK（自動ドア・いらっしゃいませ・歩いて入れる・カゴ・4 つ目を断る・戻す・昼は断る・お会計・支払い（¥300 ちょうど）・冷蔵庫に入る・袋・冷蔵庫がいっぱいなら断る・カゴを空にする・世間話）
+- 1 人での通し確認 133 項目 OK、歩行確認は配達ゾーンの NG 1 件だけ（前と同じ）。「CORNER STORE の扉」の道は「入れない」から「歩いて入れる」に変えた（通った）
+- EditMode：270 件・失敗 0（`StorePrefabsAreWired`・`EveryStoreSoundUsedInCodeHasAFileAndALevel` を足した）
+- 重さ（いちばん新しい回）：通りから 8.00ms・三角形 1,421,130・描画回数 1,736、カジノ前 8.53ms・1,376,658・1,608
+  （前の回：通りから 6.6〜7.0ms・約 1,046,000・約 1,730、カジノ前 6.6〜7.4ms・約 1,127,000・約 1,590）。描画回数は同じくらい。
+  三角形は +37〜25 万（棚に並ぶ商品と、ガラスごしに見える売り場）。描画の時間は +1ms 前後に見えるが、店が見えない出発地点の画面も回ごとに 9.8〜14.4ms と大きく揺れていて、
+  店の分（三角形・中の光 4 つ）と、PC の側の揺れとを、まだ切り分けられていない。棚の商品は軽い形にして 284 万 → 142 万まで減らした。
+  店の中の物の影を切ったら、描画回数が 2,130 → 1,736 に戻った（影を描く回数が増えていた）
+- Play Mode のたびにセーブの控えを取って戻した（ハッシュ一致）。2 つ目のエディタは起こしていない。Bob は触っていない
+
+### 残り・未確認
+- **2 人での確認は未実施**（カゴ・お会計・とびら・吹き出しが 2 人の画面で同じに見えるか）
+- **音は耳で聞いていない**
+- 袋は家まで持って帰らない（受け取ると、冷蔵庫に入ったことになる）。持って帰る形にするかは、ゆせさんに決めてもらう
+- 商品のラベル・看板の印・ポスターは、いまは色だけ。Codex に 24 枚の絵を頼む一覧を作った（`D:\\TK230088\\Leica\\brain\\tmp_roomies_store_art_20261124\\REQUEST.md`）
+- 奥の壁（外）は、まだ無地に近い（線とお店の人の出入り口だけ）
+- 報告ページ：`D:\\TK230088\\Leica\\brain\\tmp_roomies_casino_build_20261123\\conbini\\index.html`
+
+## 2026/11/24｜カジノ：音の終わり方・つなぎ目・大きさの直し（Leica の波形の点検）
+
+別のセッションで波形を数字で点検した結果（Leica 経由）を受けて、`ArtSource/Casino/Audio/make_casino_sfx.py` を直して作り直した。
+測り方は、最後の 10ms と、その手前 10ms の RMS（dBFS）。点検の道具はスクラッチパッドの `sfxmeasure.py`（リポジトリには入れていない）。
+
+| 音 | 問題 | 直し | 前 → 後 |
+|---|---|---|---|
+| `slot_jackpot` | 最後まで鳴ったまま、最後の 1ms で切れる | 余韻を 0.4 → 0.6 秒にのばし、最後の 0.1 秒をなめらかに小さく（`save` の `fade`） | 最後の手前 10ms −22.0 → −48.7 dB、最後の 10ms −23.1 → −62.5 dB（長さ 3.2 → 3.4 秒） |
+| `slot_win_big` | 同じ | 余韻 0.3 → 0.5 秒、最後の 0.09 秒を小さく | −22.9 → −47.8 dB、−23.6 → −64.0 dB（長さ 1.94 → 2.14 秒） |
+| `slot_reach_miss` | 最後が急に切れる | 最後の 0.045 秒を小さく | −27.5 → −38.2 dB、−30.2 → −58.7 dB |
+| `slot_reel` | 長さ 1.0 秒なのに、0.9 秒ごとに頭から鳴らし直していた | 長さを 0.9 秒にして、最後の 0.06 秒を頭へ重ね、つなぎ目が自然につながる形に（カチカチは 0.045 秒おきで、0.9 秒にちょうど 20 回）。頭と終わりの 3ms のつなぎもしない（`loop`） | つなぎ目の値の差 0.017（山の高さ 0.45）。0.9 秒の所 −25.6 dB と、頭 −21.8 dB（頭にカチッが 1 つ入る） |
+| `roulette_stop` | 直前の回転音より 11 dB 小さい | 出だしのはねる音の鋭い山を、やわらかく抑えて（`tanh`、強さ 2.6）、全体を大きく | RMS −27.9 → −21.3 dB（+6.6 dB）、短い区間の最大 −24.4 → −17.8 dB |
+| `elevator_ding`・`slot_lose`（急がない物） | 最後が少し急に切れる | 最後の 0.15 秒・0.05 秒を小さく | −40.1 → −72.1 dB、−35.0 → −47.8 dB |
+
+- 乱数の使い方は前と同じに保った（`slot_reel` は、前と同じだけ乱数を使ってから、別の乱数で音を作る）。ほかの音のファイルは変わっていない（差分なし）
+- `Assets/Resources/Audio/README.md` のカジノの表に、`slot_*` の 15 個と `chips_slide` を足した
+- 確認：EditMode 268 件・失敗 0（`EveryCasinoSoundUsedInCodeHasAFileAndALevel` を含む）
+- **未確認：耳では聞いていない**（数字で測っただけ）。`roulette_stop` は、抑えたぶん出だしのはねる音が少しやわらかくなっている
+
+## 2026/11/24｜カジノ：ほかの音を仮に使っていた所を、専用の音に
+
+ゆせさんの依頼（11/24 06:33）の 4。
+
+- 先に、いまの状態を調べた。依頼にあった「エレベーター・ルーレット」は、11/23 夜の仕上げで、もう専用の音（計算で作った音）になっていた
+  （`casino/elevator_open`・`_close`・`_move`・`_ding`、`casino/roulette_spin`・`_stop`）。PROGRESS.md の古い記録（「仮に使っている」）が残っていただけ
+- カジノと NPC のコードで、ほかの音を仮に使っていた所は、残り 3 つだった。専用の音を足して差し替えた（どれも計算で作った音。録音や外部の素材は使っていない）
+
+  | 所 | 前（仮） | いま |
+  |---|---|---|
+  | エレベーターの階のボタン・鍵穴（`CasinoElevatorButton`） | `ui/confirm`（メニューの決定音） | `casino/elevator_button`（押し込むカチッ＋短い電子音） |
+  | 店の人から鍵を買えたとき（`CasinoClerk`） | `ui/confirm` | `casino/key_sold`（カウンターに置く音 → 鍵束の音 → 明るい 2 音） |
+  | 店の人・警察の吹き出しが出るとき（`NpcSpeechBubble`） | `ui/emote`（エモートの音） | `casino/talk`（やわらかい声のような短い音が 3 つ） |
+
+- 作り方：`ArtSource/Casino/Audio/make_casino_sfx.py` に足した。新しい音は、いつも最後に作る（途中に足すと乱数の順が変わって、前からある音が変わってしまう。
+  今回、いちど途中に足して 14 個の音が変わったので、最後へ移して元に戻した。前からある音のファイルに差分はない）
+- 音量の表（`SfxLevelsBuilder.cs`）に 3 行足し、`Roomies/Audio/Rebuild Sfx Levels` を実行した。`Assets/Resources/Audio/README.md` の表も足した
+- テストを 1 件足した（`EveryCasinoSoundUsedInCodeHasAFileAndALevel`）：コードに書いてある `casino/〇〇` の音は、どれもファイルと音量の表の行がある。上の 3 つのコードが `ui/` の音を使っていない
+- 確認：EditMode 268 件・失敗 0。1 人での通し確認 132 項目 OK（項目の数は、カードの出方で回ごとに変わる）、NPC と外観の確認 24 項目 OK、歩行確認は配達ゾーンの NG 1 件だけ（前と同じ）。
+  Play Mode のたびにセーブの控えを取って戻した（ハッシュ一致）
+- **未確認：音は、耳で聞いていない**（波形を計算して書き出しただけ）。長さは、ボタン 0.20 秒・鍵 0.90 秒・話しはじめ 0.42 秒。聞いてみて合わなければ、スクリプトの数字を直す
+- 残り：カジノの音は、すべて計算で作った音のまま。録音した音や、買った素材に替える話ではない（替えるなら、同じ名前でファイルを置けば鳴る）。
+  ブラックジャックの勝ち負けの音（`blackjack/win` など）は、前からある専用の音なので、そのまま
+
+## 2026/11/24｜テスト：前から失敗していた EditMode の 13 件を直す
+
+ゆせさんの依頼（11/24 06:33）の 3。直したのは `Assets/Tests/Editor/RoomiesRegressionTests.cs` だけ。ゲームのコードは変えていない。
+
+- 13 件とも、ゲームの不具合ではなく、テストの組み立てが EditMode に合っていなかった（10/25 の「失敗 14 件を修正」は、Unity につながらず実行されないままだった）
+- 原因と直し
+  - **11 件：`NetworkObject.Spawn()` で例外**。EditMode では `NetworkManager` の Awake / OnEnable が動かず、`NetworkManager.Singleton` が空のままだった。
+    SetUp で `SetSingleton()` を呼び、TearDown で外す形にした
+  - その先で出てきた物
+    - ゲームの管理役（`SharedMoneyManager`・`DayManager` など）は Awake で `Instance` に自分を入れる。EditMode では動かないので、テストで作った物には Awake を呼ぶ（`Wake`）。
+      `Instance` は TearDown で空に戻す
+    - 鉱石：`NetworkTransform` は補間の入れ物を Awake で作る。テストで作る鉱石は補間を切る
+    - 売る・没収する：NGO が `Object.Destroy` を呼び、EditMode では Unity がエラーのログを出す。そのログを 1 回見込む（`ExpectEditModeDestroyLog`）
+    - 家具・配達の箱：ゲームが自分で Instantiate するので、テストから Awake を呼べない。プレハブを写して補間だけ切った「見本」を渡す（`EditModeTemplate`）。数えるときは、出現した物だけを数える
+  - **2 件：`DeliveryZone` の `maxBoxCount` が無い**。箱の数は `GameBalance`（`deliveryLooseBoxes`・`deliveryMaxBoxes`）で決まる形に変わっていた。
+    テストを、いまのコードの決まり（町に出しておく数。全体の上限は超えない）に合わせた
+- 結果：EditMode 267 件 → 合格 266・失敗 0・スキップ 1（スキップは前から）。2 回続けて同じ結果。テストのあとで、シーンに物は残っていない（ルートの数は同じ・未保存の変更なし）
+- テストのあとに Play Mode で通し確認：133 項目 OK、歩行確認は配達ゾーンの NG 1 件だけ（前と同じ）。セーブは控えを取って戻した（ハッシュ一致）
+- 前の回に 2 回出た歩行確認の「EXPRESS loading dock」の NG は、今回は出なかった（配達の箱の位置は乱数。カジノの変更とは無関係と見てよさそうだが、出る回がある）
+- 残り：これらのテストは EditMode で NGO を動かしているので、「Awake を呼ぶ」「補間を切る」などの手当てに頼っている。NGO を更新したら、また直しが要るかもしれない
+
+## 2026/11/24｜カジノ：トランプの角と画質／角ばった所の直し／Codex の絵 15 枚の差し替え
+
+ゆせさんの依頼（11/24 06:33）の 1 と 2。確率・配当・勝ち負けの決まりは変えていない。
+
+### 1. トランプ（ブラックジャック・ハイ＆ロー共通）
+- **角**：札の板（表・裏）の四隅を、形で丸く切った（`RoomiesCasinoArt.Cards.cs` の `CardFace`・`CardBack`。半径は横幅の 7% ＝ `CardCorner`）。厚みのふちも付けた。
+  絵のほうは、マスいっぱいに紙の色を敷く（角を絵で切らない。絵を作るスクリプトの `CARD_RADIUS` と同じ値にする）
+- **画質**：絵 `casino_cards.png` を 2048×1024（1 枚 146×256）→ 4096×2048（1 枚 372×409、11 列 × 5 段）にした。角の数字とスートを大きく・太く。
+  取り込みは、最大 4096・トライリニア・異方性 16・ミップの切り替えを遅らせる（-0.5）・高品質の圧縮（PC は BC7）
+- **並びが変わった**：番号 = スート × 13 + 数字 − 1、番号 52 が裏面、番号 53 がチップの模様 4 色。動かす側は `BlackjackTableView.CellST`（`HiLoTableView` も使う）。
+  インスペクターの値は `atlasColumns`・`cellU`・`cellV`（`atlasRows` は無くした）
+- **ハイ＆ロー（Leica の指摘）**：めくり途中の立った札が、奥の「手持ちの額」の札に重なっていた。札を並べる所を手前へ（z 0.12 → 0.185）、額の札を奥へ（-0.12 → -0.19）、
+  めくる高さを低く（7cm → 1.5cm。`flipLift`）、札を 1.35 倍 → 1.25 倍にした。山は、札と同じ大きさ・角丸の束にして、上に裏面の札（`Visual/DeckTop`）
+
+### 2. ほかに直した所
+- ルーレット：受け皿 16 角 → 40 角、盤 24 角 → 48 角
+- チンチロ：台 24 角 → 36 角、どんぶり 20 角 → 28 角。サイコロの目を四角 → 丸にして、面の平らな所の中へ寄せた
+- 飾りのチップ（ブラックジャック・ハイ＆ロー・チンチロ・バーなどの上）：1 本の円柱 → 1 枚ずつ、色の胴と白いふちに分けて積む（`lp.ChipStack`）
+- 動くチップ（賭け金・払い戻し）：上の面に模様（`Art.ChipTop`。トランプと同じマテリアル）
+- アトラス `casino_atlas.png`（台の上の絵）：異方性 4 → 16、トライリニア、ミップの切り替えを遅らせる。元の絵（1024×1024）はそのまま
+
+### 3. Codex の絵 15 枚
+- `D:\\TK230088\\Leica\\brain\\tmp_roomies_casino_art2_20261124` の 15 枚（更新時刻 06:45〜06:48）を `ArtSource/Casino/Screen/codex/` に入れ、`make_casino_screen_art.py` で作り直した
+  （シンボル 5・背景 2・光・コイン・きらめき・トランプの裏面・絵札 3・チップの模様）
+- スロットの絵の大きさを倍にした（シンボル 256 → 512、背景 384×560 → 768×1120、光 512 → 1024、コイン・きらめき 128 → 256）。
+  取り込みは、最大サイズ 1024 → 2048（前は背景が縮められる設定だった）、トライリニア、異方性 4、高品質の圧縮
+- 透明のふち：縮めるときに、色へ透明度を掛けてから縮める形にした（`fit`）。白い地・黒い地に重ねて見て、黒ずみ・にじみは見えなかった
+- トランプの裏面：届いた絵は角の外が透明で、そのまま広げると角が黒く出た。絵のある所だけ切り出し、紙の色の札の上に白いふちを残してのせる形にした
+- 絵の感じ：シンボルと背景は、つやのある描き込んだ絵（依頼の「フラットな絵」より、にぎやか）。合わなければ `codex/` の絵を外して作り直すと、前の絵に戻る
+
+### 確認
+- 1 人での通し確認 133 項目 OK、EditMode 267 件・新しい失敗なし。Play Mode のたびにセーブの控えを取って戻した（ハッシュ一致）
+- 歩行確認：配達ゾーンの NG（前と同じ）のほかに、「EXPRESS loading dock」の NG が、最後の 2 回で出た。通り道に配達の箱（`Nomal_Box(Clone)`）があって止まっている（止まった場所は 2 回で違う）。
+  箱の置かれる位置は乱数（`DeliveryZone` の `spawnJitter`）で、カジノからは離れた場所。今回の変更と無関係と言い切れるほどは確かめていない
+- 重さ（カジノ前）：6.68ms・1,127,168・描画回数 1,588。建物の三角形は 76,536 → 84,504（飾りのチップを 1 枚ずつにした分）。
+  途中の 1 回だけ描画回数が 1,627 と出たが、次の 2 回は 1,586・1,588 だった
+- 未確認：2 人での確認、音
+- 報告ページ：`D:\\TK230088\\Leica\\brain\\tmp_roomies_casino_build_20261123\\cards\\index.html`
+
+## 2026/11/24｜カジノ：ハイ＆ローを、台の上の実物のトランプに
+
+Leica 経由の依頼（ブラックジャックの「台の上の実物」の延長）。確率・配当・勝ち負けの決まりは変えていない。
+
+- **カード**：文字（「8♠」）で出していたカードを、台の上の実物にした。`HiLoTableView`（`Assets/_Scripts/Casino/`。見た目と音だけ）が、プレハブに置いてある 6 枚（`Pivot_Card_1〜6`。ふだんは隠す）を出し入れして動かす。
+  トランプの絵・マテリアル・チップの形は、ブラックジャックと同じ物（`RoomiesCasinoArt.Cards.cs`）。台が広いので 1.35 倍で置く
+  - はじめる：賭け金のチップが置かれ、1 枚目が山（`Anchor_Deck`）から滑ってきて表になる
+  - 上か下か：次のカードが裏のまま滑ってきて（0.32 秒）、ひと呼吸おいて（0.18 秒）、めくれる（0.3 秒）。当てるたびに右へ並ぶ
+  - 外れ：賭け金のチップが親のチップ入れ（`Anchor_Tray`）へ下がる／受け取る：払い戻しのチップがチップ入れから滑ってくる／終わり：0.8 秒見せてから片付ける
+- **全員に同じ並び**：`HiLoTable` に、カードの並び `cardsNet`（FixedString32Bytes。符号は `BlackjackTableView.Encode`）と賭け金の段 `betIndexNet` を足した。
+  動きは RPC（`StartedRpc`・`RevealRpc`・`CollectedRpc`）で全員へ送り、あとから入った人・階の出し入れで表示が戻った人は `cardsNet` で台の上をそろえ直す（`SnapView`）
+- **めくる前に結果が読めないように**：手持ちの額と倍率の文字は、台の上でカードがめくれた瞬間に変える（`holdTexts`。前は、押した瞬間に変わっていた）。
+  サーバーは、値を変える前に `RevealRpc` を送る。当たり外れの音も、めくれた瞬間に鳴らす
+- **立て札**：「？」のカードを出していた板は、上と下の倍率を出す札にした（`Anchor_Card` → `Anchor_Odds`、`cardText` → `oddsText`）。台の形（`RoomiesCasinoArt.Games.cs`）は、立て札を黒い板に、チップの飾りを親のチップ入れとして右の奥へ寄せた
+- 配置ツール：`Roomies/Casino/2 Build Gimmick Prefabs`（`RoomiesCasinoBuilder.HiLoCards.cs`。続けて `3 Place In Open Scene`）
+- 確認の道具：通し確認にハイ＆ローの項目を 7 つ足した。コマ送りの写真は `Roomies/Casino/Demo/Capture HiLo Frames (Play Mode)`（6 回遊ぶ。`Temp/RoomiesCasino/frames/hilo/`）
+- 確認：1 人での通し確認 133 項目 OK、歩行確認は配達ゾーンの NG 1 件だけ（前と同じ）、EditMode 267 件・新しい失敗なし（プレハブの割り当てのテストを 1 件足した）。
+  重さ（カジノ前）：7.03ms・1,118,926・描画回数 1,585。Play Mode のたびにセーブの控えを取って戻した（ハッシュ一致）
+- 未確認：2 人での確認（並びとチップが 2 人の画面で同じか）は、まだ実行していない。音は耳で聞いていない
+- 報告ページ：`D:\\TK230088\\Leica\\brain\\tmp_roomies_casino_build_20261123\\hilo\\index.html`
+- 次（ゆせさん 11/24 06:33）：トランプの角を丸く・画質を上げる（ブラックジャックと一緒に）、Codex の絵 15 枚の差し替え、前から失敗している EditMode 13 件、仮の音
+
+## 2026/11/24｜カジノ：近くの写真で外観の飾りが消えていた件の調べ／三角形の増えの原因
+
+- **指摘**：前の回の `after_c1_front.jpg`（正面の近く）で、塔・アーチ・ひさし・電球の列・付け柱・冠が写っていなかった。まとめた部品の「描く範囲（bounds）」がおかしく、近いと消えるのでは、という疑い
+- **調べた結果：ゲームでは消えない。ただし、あの 1 枚がそう写った理由は、再現できず、突き止めていない**
+  - まとめた部品の bounds：建物の 49 個すべてで、メッシュの範囲と、頂点から計算し直した範囲が一致（`Roomies/Casino/Stats` に確認を足した。まとめた部品ごとの範囲・三角形・影の有無も書く）
+  - LODGroup は建物の中に 0 個。カリング距離の設定もない
+  - 同じカメラで、作り直した直後・スクリプトを読み込み直した直後を含めて 6 回撮り、6 回とも飾りが写った
+  - Play Mode で、正面の近く・入口の真下・左右の歩道・入口の横の 5 か所から、視界に入る飾りの部品がすべて描かれていることを確かめた
+    （`Roomies/Casino/Demo/NPC Talk Check (Play Mode)` に項目を足した。写真は `Temp/RoomiesCasino/frames/npc/facade_near_*.png`）
+  - 消えていた 1 枚は、壁と窓は写っていて、アトラスを使う部品と、隣の店の窓の明かり（今回まとめ直していない）だけが無かった。
+    作り直しで絵とメッシュのファイルを書き換えた直後の最初の 1 枚だけに起きた、撮る道具の側の出来事と見ているが、推測
+- **三角形が 5 万増えた件**：別の原因。2 素材の部品を「まとめない／まとめる」で作り直して、カジノ前の同じ場所で測り比べた
+  - まとめない：7.37ms・1,063,846・描画回数 1,657　／　まとめる：7.27ms・1,118,926・描画回数 1,586
+  - まとめると、建物じゅうの電球や照明が 1 つの大きな形になり（光る部品 19,072・小物 13,492 の三角形）、一部しか見えなくても全部を描く。三角形は増え、描画回数は 71 減る。
+    描画の時間は揺れ（0.5ms ほど）の中で同じ。前の回の「6.85ms」は揺れの範囲だった。いまは、まとめる形のまま
+- **確認の道具の直し**：NPC の確認の「警察が立ち止まる」が、ときどき NG になっていた（4 回のうち 2 回）。決まった秒数だけ待って測っていたので、立ち止まる前に歩いた分が混ざっていた。
+  立ち止まる（Greet になる）まで待ってから測る形に直した。2 回続けて OK（動き 0.00m）。警察のコード（`SmugglingPolicePatrol`）は変えていない
+- 確認：1 人での通し確認 125 項目 OK、NPC と外観の確認 24 項目 OK、歩行確認は配達ゾーンの NG 1 件だけ（前と同じ）、EditMode 266 件・新しい失敗なし。
+  Play Mode のたびにセーブの控えを取って戻した（ハッシュ一致）。2 人での確認は、まだ実行していない
+
+## 2026/11/24｜カジノ：小さな仕上げ（吹き出しの位置・屋上の冠・部品のまとめ）
+
+- **店の人の吹き出しが帽子に重なる**：`Anchor_Bubble` を 0.85 倍にして、体の中心から 1.25m 離した（x -1.25・y 1.5・z 0.2）。1 階・2 階・3 階の店の人は同じ作り（`RoomiesCasinoBuilder.Gimmicks.cs`）なので、3 人ともそろった。
+  話しかけている人の目の位置から撮って、3 人とも帽子に重ならず全文が読めることを確かめた
+- **屋上の冠が奥まって小さい**：段を高く・広くした（下の段 12.4×0.9m → 13.6×1.5m、上の段 8.8×1.1m → 10.2×1.8m、看板の板 6.8×2.0m → 8.6×2.9m、CASINO の文字 1.25 → 1.9m、王冠のネオン 2.0 → 2.8m）。
+  正面の壁より 0.5m 前へ張り出した（前のひさしの 1.5m より内側。左右は建物の幅の中）。看板を照らす夜だけの光（`Shop light - CASINO crown`）を 1 つ足した
+- **描画回数**：照明・電球の列・塔の飾り・アーチなど「ふつうの面＋光る面」の 2 つの素材を持つ部品が、まとめる対象から外れていて、1 つずつ別に描かれていた。
+  `CombineGroups`（カジノの 3 グループだけが使う）の間は、素材が 2 つ以上の形も、素材ごとに分けてまとめる形にした（`RoomiesTownRebuild.Combine.cs` の `combineMultiMaterial`）。
+  町のほかのグループをまとめる道（`9 Combine For Speed`）は前のまま。光る素材（名前に glow）は影を落とさない
+- 数：建物の部品（レンダラー）91 → 49、三角形 75,780 → 76,536、マテリアル 10 のまま
+- 重さ（カジノ前）：描画 6.85ms、三角形 1,118,926、描画回数 1,583（前の回は 7.43ms・1,064,266・1,699。描画の時間は回ごとに 0.5ms ほど揺れる）。
+  画面全体の三角形が 5 万ほど増えた理由は突き止めていない（建物そのものは 756 の増え。まとめた部品が影を落とすようになった分と見ているが、未確認）
+- 確認：1 人での通し確認 122 項目 OK（項目の数はカードの出方で回ごとに変わる）、歩行確認は配達ゾーンの NG 1 件だけ（前と同じ）、EditMode 266 件・新しい失敗なし。
+  NPC の確認は 18 項目 OK。ただし 3 回のうち 1 回、「警察が立ち止まる」が NG（止まるまでに 0.08m 動いた。合格の線は 0.05m。OK の回は 0.03m）。警察のコードは今回触っていない。確認の線がきわどい
+  （3 回のうち 1 回は、写真のフォルダを自分のシェルが開いていて消せず、確認が動かなかった。ゲームの問題ではない）
+- Play Mode のたびにセーブの控えを取って戻した（ハッシュ一致）。2 人での確認は、まだ実行していない
+
+## 2026/11/24｜カジノ：Leica の写真の確認で見つかった所の直し（塔・吹き出し・SLOTS のネオン ほか）
+
+- **角の塔が中の部屋へ突き出ていた**：塔を丸ごとの円柱で作っていたので、2 階・3 階の部屋の角にレンガの円柱が入り込んでいた。
+  屋根より下は「正面の壁の面より前に出ている弧」だけを作る形にした（`RoomiesCasinoArt.Facade.cs` の `TurretBody`・`TurretTrim`・`LatheArc`）。屋根より上（白い帯・電球・丸屋根）は丸ごとのまま。外からの見た目は同じ
+- **付け柱が窓の前を通っていた**：屋上まで通した 4 本が、2 階・3 階の窓の前にあり、中から窓ごしに白い柱が見えていた。
+  階ごとに、窓と窓の間へ置き直した（入口の両わき：ひさしの下まで／1〜2 階：x 3.8・11.8／3 階：x 5.2・10.4）。壁の面より奥へは入れていない
+- **1 階のラウンジの右のレンガ**：これは塔ではなく、通用口の開口の内側（壁の厚みの面）で、作業前からあった。中からレンガの柱のように見えるので、木の板（厚さ 1.2cm）を張った。扉の開け閉めと通り抜けは確認した
+- **店の人の吹き出しが看板に隠れる**：吹き出しを、看板（CASHIER・HOST）より下・体の横へ移した（`Anchor_Bubble` を x -1.0・y 1.45・z 0.2）。看板より下に収めたので、近くからも遠くからも隠れない。
+  話しかけている人の目の位置から撮って、全文が読めることを確かめた
+- **「SLOTS」のネオン**：ネオンの文字と線が、壁の柱（壁から 12cm 出ている）より奥にあり、真ん中の柱で O が隠れていた。柱より手前（壁から 16〜20cm）に出した
+- **¥300 の看板が裏返し**：これは看板ではなく、通りに置いてある配達の箱の値札。値札は遊んでいるときだけ、見ている人のほうを向く（`DeliveryItem.LateUpdate`）。
+  再生せずに撮った写真では向きが変わらないので、裏から見ると左右反対に写る。Play Mode で、遊ぶ人の目から正しく読めることを確かめた（写真と、確認の項目を足した）。配達の箱のプレハブは変えていない
+- **2 階のスロットの画面がピンク一色**：画面は入っている（1 階と同じ `Slot.prefab` の Variant）。写真を撮る道具が、2 階の写真だけ画面（Canvas）を出さない設定で撮っていた。出す設定で撮り直した
+- 確認：1 人での通し確認 125 項目 OK（通用口の通り抜けを含む）、NPC の確認 18 項目 OK（値札の向きを足した）、歩行確認は配達ゾーンの NG 1 件だけ（前と同じ）、
+  EditMode 新しい失敗なし。Play Mode のたびにセーブの控えを取って戻した（ハッシュ一致）
+- 重さ（カジノ前）：描画 7.43ms、三角形 1,064,266、描画回数 1,699（前の回は 6.91ms・1,059,010・1,658。描画の時間は回ごとに 0.5ms ほど揺れる）
+- 2 人での確認は、まだ実行していない
+
+## 2026/11/24｜カジノ：中の物を丸く／NPC に会話／外観を派手なカジノの形に
+
+ゆせさんの依頼（11/24 03:30）。3 つに分けて、1 つずつ確かめてコミットした。
+
+### 1. 形の作り直し（カジノの中の物）
+- 先に、形の決まりを探した。見つかったのは 2026/11/13 のベベルの決まり（部品ごとに強・中・弱。幅は短い辺に対する比率で、上限つき。`RoomiesBevelBuilder`）。
+  「緩急」という言葉そのものの記録は、AGENTS.md・PROGRESS.md・Docs・Leica のフォルダのどこにも無かった。今回は、このベベルの決まりと同じ考え方で付けた
+- 形を作る道具（`RoomiesCasinoArt.Lp`）の側で、まとめて丸みを付ける形にした。各小物のコードは寸法と色だけ
+  - 箱：角を丸める（短い辺の 22%・上限 2.5cm）。1.2cm より薄い板と、伸ばして使う箱（`lp.Sharp`）は角のまま
+  - 丸い物（円柱・回転体・丸い天板）：辺の数を倍にして（最低 12）、面をなめらかにつなぐ
+  - 角を落とした四角（`Chamfer`）：8 角形から、角丸（角 1 つを 4 つに分ける）へ
+  - 多角形の柱（天板・座面・ふち）：上の角に丸み（上限 2cm）
+  - 面の向き：となりの面との差が 50 度より小さい所はなめらかにつなぎ、それより急な折れは角のまま残す
+- 椅子・ソファ・腰かけ・机は形を作り直した：脚は下へ向けて細く、座面とクッションはふっくら（`lp.Cushion`）、背もたれは上へすぼまって後ろへ反る、ひじ掛けは上が太い
+- ブラックジャック台の丸い側は 10 分割 → 24 分割
+- 重さ：建物の三角形 22,476 → 56,570。カジノ前の同じ場所で、描画 6.34 → 6.61ms、三角形 958,522 → 1,039,564、描画回数 1,652 → 1,652
+
+### 2. NPC に会話をつける
+- 吹き出し `NpcSpeechBubble`（`Assets/_Scripts/Npc/`）：サーバーがせりふを決め、RPC で全員の画面に同じ文を出す。吹き出しはプレハブの `Anchor_Bubble`（ふだんは隠す。実行時には作らない）。
+  見ている人のカメラのほうを向く。板は自分で光るので、夜の外でも読める
+- 店の人（`CasinoClerk`）：せりふを 3 → 9 種類にして、順番ではなくランダム（前と同じ物は続けない）。鍵を買う流れは前のまま（E で買う）。鍵を売り終わったあとは世間話。
+  お金と鍵の案内は、吹き出し（全員）と、話しかけた人の知らせの帯の両方。近くの人のほうへ体を向ける（見た目だけ）
+- 3 階に、鍵を売らずに話すだけの店の人（`CasinoClerk_3F`、`sellsFloor = 0`。せりふ 8 種類）と、カウンター（HOST）を足した
+- 警察（`SmugglingPolicePatrol`）：紙袋を持っていない人が 3.2m まで近づくと、立ち止まってそちらを向く（状態 `Greet`。最長 6 秒、相手が 4.6m より離れたら巡回へ。次に止まるまで 8 秒あける）。
+  `PoliceTalk`（見て E「警察と話す」）で、ランダムなひとこと（8 種類）を吹き出しで言う
+- 悪いことをしたときの流れは変えていない：立ち止まっている間も懐中電灯の発見は続き、紙袋を持っている人には話しかける案内を出さない。追いかけている最中は、話しかけに応じない
+- 配置ツール：店の人は `Roomies/Casino/2 Build Gimmick Prefabs`、警察は `Roomies/NPC/Build Police Talk`（`Police_Placeholder.prefab` のルートに部品を足すだけ。モデル・巡回・当たり判定は触らない）
+- 確認の道具：`Roomies/Casino/Demo/NPC Talk Check (Play Mode)`。17 項目すべて OK
+  （吹き出しが出る・せりふが変わる・警察が止まって向く・離れると巡回へ戻る・話しても捕まらない・紙袋を持つと案内が出ない・見つけて追いかけて捕まえる）
+
+### 3. カジノの建物の形
+- 3 階建て・エレベーター・中の部屋の配置・外形（x -1.2〜16.8、z -19.6〜-7.8）はそのまま。前への張り出しは、前のひさしと同じ 1.5m まで。左右は出していない
+- 足した物（`RoomiesCasinoArt.Facade.cs`、置く所は `RoomiesTownRebuild.CasinoBuilding.cs` の `CasinoFacade`）
+  - 正面の両角に丸い塔（半径 0.9m。胴はレンガ、階の境に金の帯とピンクのネオンの輪、てっぺんに白い帯・電球・金の丸屋根・飾り玉）
+  - 入口：半円に張り出すひさし（ふちに電球 23 個、下の面が光る）と、その上の金のアーチ（内側にピンクのネオン、中に放射状の飾りと AFTER HOURS の看板）
+  - 屋上：角の丸い段を 2 つ積んだ冠と、CASINO の看板の板。段のふちに電球、てっぺんに王冠のネオンと星の飾り 4 つ
+  - 軒の縁取り：屋上のふちと、階の境に電球の列
+  - 付け柱 4 本（白い柱に金の柱頭）、2 階の窓の日よけ（えんじと白のしま）
+- 外したもの：木のひさしと柱、屋上の木の枠の看板、正面の木の柱、正面の角の木の柱
+- 新しい絵（テクスチャ）は使っていない。形と、いまある色見本・町の素材（レンガ・塗り壁・木）だけ。マテリアルは 10 個のまま
+- 重さ（3 つ全部を入れたあと）：建物の三角形 75,292。カジノ前で、描画 6.91ms、三角形 1,059,010、描画回数 1,658（作業前：6.34ms・958,522・1,652）
+
+### 確認
+- 1 人（Play Mode）：通し確認 125 項目 OK、NPC の確認 17 項目 OK、歩行確認は配達ゾーンの NG 1 件だけ（前と同じ）
+- EditMode：266 件。Roomies の失敗は前と同じ 13 件。NPC のプレハブの割り当てのテストを足した
+- Play Mode のたびに、セーブの控えを取って戻した（ハッシュ一致）。2 つ目のエディタは起こしていない
+- 写真：`D:\TK230088\Leica\brain\tmp_roomies_casino_build_20261123\v3_before`（前）・`v3_after`（中）・`v3_facade`（外観）・`v3_npc`（会話）。報告ページは `v3\index.html`
+
+### 残っていること
+- 2 人での確認（吹き出し・警察の立ち止まり・スロットとブラックジャックの同期）は、まだ実行していない（メモリを空けてもらってから）
+- 壁・床・梁（町の素材の箱）は、角のままの箱。今回は「中の物」と外観だけ
+- Leica のフォルダの `art_rules.md` には「少し角の立ったローポリ形状」と書いてあり、今回の依頼（丸く）と合っていない。ファイルは触っていない
+- 警察の見た目（青い丸い体）と、店の人の見た目は変えていない
+
+## 2026/11/24｜カジノ：ブラックジャックの点数の札を、めくるのと同時に変える
+
+- 親の伏せ札をめくるとき、点数の札は「めくり終わってから」数え直していた。表が見えているのに「3+?」のままの間（約 0.15 秒）があった
+- 半分まで回って表が見えはじめた瞬間に、点数の札を数え直すようにした（`BlackjackTableView.FlipRoutine`）。配る札も同じ（表向きの札は、表が見えた瞬間に足す。伏せ札は置き終わったとき）
+- 通し確認に 1 項目足した：めくっている間を毎フレーム見て、「表が上を向いているのに点数が ? のまま」のフレームが 0 であること
+- 通し確認の直し（確認の道具の側の誤り）：親の点を、めくった直後ではなく引き終わったあとの並びで比べる。配った時点で 21 の回は、賭け金のチップを見ない
+- 確認：Play Mode の通し確認 125 項目 OK（配った時点で 21 の回は 122 項目。その回で出た NG 1 件は上の「チップを見ない」の直しの前のもので、直したあとの通し確認はやり直していない）。
+  EditMode 265 件（Roomies の失敗は前と同じ 13 件）。セーブは毎回控えを取って戻した（ハッシュ一致）
+- 2 人での確認は、まだ実行していない（メモリを空けてもらってから）
+
+## 2026/11/24｜カジノ：ブラックジャックのモニターの案内を読みやすく
+
+- モニターの下の帯の「EでHIT　RでSTAND」「Eでゲーム開始」を、「[E] HIT   [R] STAND」「[E] ゲーム開始」に変えた
+- 原因：「で」の字はフォントに入っている（文字化けではない）。太いフォントの小さな字で、濁点がつぶれて「@」のように見えていた
+- 文字の一覧で確かめた：カジノの画面に出す 183 種類の字のうち、MPLUSU-Black・MPLUSU-Bold のどちらにも無いのは ♠♥♦♣ の 4 つだけ。
+  この 4 つは予備のフォント（LiberationSans SDF - Fallback）から出る。EditMode テスト `CasinoTextsHaveTheirGlyphs` を足して見張る
+- 確認：Play Mode でコマ送りの写真を撮り直し、モニターの字を拡大して見た。EditMode 265 件（Roomies の失敗は前と同じ 13 件）。セーブは控えを取って戻した（ハッシュ一致）
+- 2 人での確認は、まだ実行していない（メモリを空けてもらってから）
+
+## 2026/11/24｜カジノ：スロットの画面を演出つきに、ブラックジャックは台の上の実物のカードに
+
+ゆせさんの依頼（11/24 00:32）。確率と配当は変えていない（演出は見た目と音だけ）。
+
+### スロット（全部の台。`Slot.prefab` と、その Variant の `Slot_2F`）
+- 画面を作り替えた：3 本のリール（見えるのは 3 段。真ん中の段が当たりのライン）が回って、左・中・右の順に止まる
+- リーチ：左と中がそろい、その絵が BAR・王冠・7 のとき。まわりが暗くなり、光が走り、右のリールがゆっくり止まる（外れるときは、そろうはずの絵が 1 つずれて止まる）。
+  チェリーとベルは、そろっても普通の速さで止める（当たりの半分以上がこの 2 つなので、毎回じらすとテンポが落ちる）
+- 当たりの大きさで演出が変わる：小（チェリー・ベル）＝ラインが光る／中（BAR）＝ WIN のロゴときらめき／大（王冠）＝フラッシュ・放射状の光・BIG WIN・コイン 12 枚／
+  7 ぞろい＝フラッシュ 3 回・JACKPOT → FEVER・コイン 24 枚。当たりの額は数字が回って増える。フィーバー中は背景が変わる
+- 筐体のランプ（画面の左右に 4 つずつ）：待機中はゆっくり流れ、回転中は速く、リーチは互い違い、当たりはいっせいに点滅
+- 音 15 本を足した（計算で作る。`ArtSource/Casino/Audio/make_casino_sfx.py`）：回しはじめ・回転・止まる音（左中右で高さが違う）・リーチ・リーチ外れ・外れ・当たり 4 段・コイン・数字の音
+- 作り：`SlotScreen`（見た目だけ）を足し、`SlotMachine` から実行時の UI 生成（`PreparePresentation` など）を消した。画面の部品はすべてプレハブの `Anchor_Screen` の中
+  （`RoomiesCasinoBuilder.SlotScreen.cs` が置く）。ランプは `Anchor_Lamps`
+- **変わった所（遊ぶテンポ）**：1 回の長さは、外れ・小当たりが約 1.5 秒（前と同じ）。リーチは +1.8 秒、当たりの演出のあいだ（小 0.9・中 1.3・大 2.2・7 ぞろい 3.4 秒）は次の回を回せない。
+  配当が口座に入るのは、前と同じくリールが止まった時点
+- シンボルの名前（見た目だけ）：チェリー・ベル・BAR・王冠・7（前は チェリー・STAR・BAR・GEM・7）。重みと配当は同じ
+
+### ブラックジャック（全部の台。`BlackjackTable.prefab` と Variant の `_2F`・`_3F`）
+- 台の上に実物のカードが置かれる：靴（シュー）から滑ってきて、表向きに置かれる。親の 2 枚目は伏せ札で、親の番にめくる。終わると捨て札の箱へ片付く
+- 点数は、台の上の小さな札（遊ぶ人の分と親の分）。置き終わった札だけで数える（伏せ札は「6+?」のように出す）
+- チップ：賭け金の段に合わせた山が置かれる。ダブルダウンは隣にもう 1 山。勝つと親のチップ入れから払い戻しの山が滑ってくる。負けると賭け金の山が親のほうへ下がる
+- 上のモニターは補助だけ（賭け金と結果）。カードの並びは出さない
+- 同期：カードの並び（1 枚 1 文字）を NetworkVariable で全員に配る（`playerCardsNet`・`dealerCardsNet`）。あとから入った人・階の出し入れで表示が戻った人は、その時点の並びにそろえる
+- **変わった所（サーバーの流れ）**：前は、スタンドした瞬間に結果とお金が確定していた。いまは「親の番」（`DealerTurn`）を挟み、伏せ札をめくって引く動きのぶん（1 枚あたり 0.34 秒＋0.35 秒）だけ待ってから確定する。
+  勝ち負けと額は、スタンドした時点で決まっている（待っている間に変わらない）
+- 作り：`BlackjackTableView`（見た目だけ）を足した。カード 16 枚・チップの山・点数の札は、プレハブに置いてあり、実行時には作らない（`RoomiesCasinoBuilder.BlackjackCards.cs`）
+- カードの絵：52 枚＋裏面を 1 枚の絵に（`Assets/_Art/Casino/casino_cards.png`。マテリアル `casino_cards` を 1 つ足した）
+
+### 絵
+- スロットのシンボル・背景・光・コイン・ロゴ、トランプは、いまはコードで描いた絵（`ArtSource/Casino/Screen/make_casino_screen_art.py`）
+- Codex に頼んだ絵（15 枚。依頼は `D:\TK230088\Leica\brain\tmp_roomies_casino_art2_20261124\REQUEST.md`）は、まだ届いていない。
+  届いたら `ArtSource/Casino/Screen/codex/` に置いて、作り直すと差し替わる（`ArtSource/Casino/Screen/README.md`）
+
+### 確認
+- 1 人（Play Mode）：`Roomies/Casino/Check` 124 項目すべて OK（台の上のカード・伏せ札・点数の札・チップ・片付け、スロットのリールが動いて止まる、を足した）
+- EditMode：264 件。Roomies のテストは前と同じ 13 件の失敗、新しい失敗なし（スロットとブラックジャックの割り当て・点数の数え方・音のテストを足した）
+- 重さ：カジノ前の同じ場所で、スロットの画面とランプを切ったときとの差は 描画 +0.13ms・描画回数 +46（`Roomies/Casino/Demo/Perf - Slot Screen Cost`）
+- コマ送りの写真：`Roomies/Casino/Demo/Capture Slot Frames`・`Capture Blackjack Frames`（Play Mode）
+- **2 人での確認は、やり直せていない**。確認の道具には手順を足した（ブラックジャックのカードと、スロットの止まった絵が、2 人の画面で同じか）が、実行していない。理由は下
+- **音は耳で聞いていない**
+
+### Unity が落ちた件（11/24 01:45）
+- 2 人での確認のために Play Mode に入った直後、Player 2（2 つ目のエディタ）が「Fatal Error! Could not allocate memory: System out of memory!」で落ち、メインのエディタも同時に消えた
+- PC 全体のメモリの予約が上限近くまで埋まっていた（上限 123GB のうち空き約 10GB。Unity のほかに多くのアプリが動いている）。今回のコードの書き換えが直接の原因ではない。
+  18:38 の 1 回目（配置ツールの無限呼び出し）とは別の原因
+- エディタを起動し直し、「Recovering Scene Backups」は Yes（控えを残す）。セーブは無事（控えとハッシュが一致）
+- 同じ原因でまた落ちる見込みが高いので、Player 2 は起こしていない。2 人での確認は、メモリに余裕があるときに実行する
+
+### 残っていること
+- 2 人での確認（上のとおり）、Steam 経由・3 人以上・ビルドした実行ファイル
+- Codex の絵が届いたら差し替える。音を聞いて、合わなければ数字を直す
+- ハイ＆ローのカードは、まだ文字の表示（今回の依頼の外）。同じトランプの絵を使える
+- `Assets/_Recovery/` に控えが増えた（コミットに入れていない。消していない）
 
 ## 2026/11/23｜カジノ 仕上げ：マテリアル 10 個・照明の白飛び・音・ブラックジャックの画面・同期
 
