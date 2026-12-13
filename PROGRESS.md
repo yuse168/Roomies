@@ -1,3 +1,9 @@
+## 2026/12/13 深夜｜今日の収支のカードを不透明に（Claude）
+
+- 不透明度 .97 でも、カードの後ろの共同口座の HUD の明るい文字（¥・あと〇日）が薄く透けていた（UI は線形の色で重なるため）。カードの面と合計の帯を不透明（1.0）にした
+- `Roomies/UI/Rebuild Result And Morning Screens` で作り直して GameRoomUI を保存。Play Mode で同じ見本データを撮り直し、透けが無いことを確認（`kuro/12_after_result_black_final.png`。前の画像は `12_mid_black_final_alpha097_leak.png`）
+- EditMode 339/341（♠ は以前から）。セーブは控えから戻した
+
 ## 2026/12/13 夜｜館の送迎受付（町の MansionOffice）の質感を作り直し（Claude、ゆせさんの追加の依頼）
 
 - 怪しい夜のバイトの受付に：青緑のペンキがはがれた板張り（下に土はね・上にすす・釘から錆のすじ）、錆とこけの波板屋根と雨どい・たて樋、

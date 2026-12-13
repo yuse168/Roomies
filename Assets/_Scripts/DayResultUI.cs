@@ -627,7 +627,7 @@ public class DayResultUI : MonoBehaviour
 
         // カード（HUD と同じ：濃い面 ＋ 白く透けたふち ＋ 大きな角丸）
         var cardPart = k.Panel(root, "Card", new Vector2(1480, 880), 40f, 6f, UITheme.MenuEdge,
-            new Color(UITheme.MenuInk.r, UITheme.MenuInk.g, UITheme.MenuInk.b, .97f));   // UI は線形の色で重なるので、.9 だと下のふちと後ろの HUD が灰色に透ける
+            new Color(UITheme.MenuInk.r, UITheme.MenuInk.g, UITheme.MenuInk.b, 1f));   // 不透明。UI は線形の色で重なるので、.97 でも後ろの HUD の明るい文字が薄く透ける
         card = cardPart.rect;
         card.anchoredPosition = new Vector2(0f, -6f);
         UITheme.AddShadow(card.gameObject, .45f, 10f);
@@ -693,7 +693,7 @@ public class DayResultUI : MonoBehaviour
         // 下：今日の合計
         totalGlow = k.Image(card, "Total glow", k.glow, Color.clear).At(new Vector2(250, -320), new Vector2(1500, 520)).image;
         var bar = k.Panel(card, "Total", new Vector2(1400, 140), 70f, 5f, new Color(1, 1, 1, .3f),
-            new Color(.11f, .1f, .15f, .96f));
+            new Color(.11f, .1f, .15f, 1f));
         totalBar = bar.rect;
         totalBar.anchoredPosition = new Vector2(0, -320);
         totalEdge = bar.edge;
