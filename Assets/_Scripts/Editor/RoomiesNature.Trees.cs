@@ -325,7 +325,7 @@ internal static partial class RoomiesNature
     {
         (new Vector3(-33.05f, .22f, 15.05f), TreeKind.GardenA, 20, 1.0f),
         (new Vector3(-26.05f, .22f, 20.05f), TreeKind.GardenB, 140, .95f),
-        (new Vector3(-15.05f, .22f, 16.05f), TreeKind.GardenA, 250, 1.05f),
+        (new Vector3(-15.45f, .22f, 17.15f), TreeKind.GardenA, 250, .82f),
         (new Vector3(-13.05f, .22f, 21.05f), TreeKind.GardenB, 80, 1.0f),
         (new Vector3(31.05f, .22f, 19.05f), TreeKind.GardenA, 310, .95f),
         (new Vector3(35.05f, .22f, 11.05f), TreeKind.GardenB, 200, 1.05f),
