@@ -66,6 +66,39 @@ public class SlotScreen : MonoBehaviour
     [Tooltip("生成から削除までの秒数。最後の粒子が消えるまでの長さにする")]
     [SerializeField, Min(0.1f)] private float jackpotEffectLifetime = 5f;
 
+    // 追加：王冠のエフェクト設定
+    [Header("王冠のパーティクルエフェクト")]
+    [Tooltip("Project内の pfb_eff_slot_crown を割り当てる")]
+    [SerializeField] private GameObject crownEffectPrefab;
+    [Tooltip("生成から削除までの秒数。最後の粒子が消えるまでの長さにする")]
+    [SerializeField, Min(0.1f)] private float crownEffectLifetime = 4f;
+
+
+    // 追加：BARのエフェクト設定
+    [Header("BARのパーティクルエフェクト")]
+    [Tooltip("Project内の pfb_eff_slot_BAR を割り当てる")]
+    [SerializeField] private GameObject barEffectPrefab;
+    [Tooltip("生成から削除までの秒数。最後の粒子が消えるまでの長さにする")]
+    [SerializeField, Min(0.1f)] private float barEffectLifetime = 4f;
+
+    // 追加：ベルのエフェクト設定
+    [Header("ベルのパーティクルエフェクト")]
+    [Tooltip("Project内の pfb_eff_slot_bell を割り当てる")]
+    [SerializeField] private GameObject bellEffectPrefab;
+    [Tooltip("生成から削除までの秒数。最後の粒子が消えるまでの長さにする")]
+    [SerializeField, Min(0.1f)] private float bellEffectLifetime = 4f;
+
+    // 追加：さくらんぼのエフェクト設定
+    [Header("さくらんぼのパーティクルエフェクト")]
+    [Tooltip("Project内の pfb_eff_slot_cherry を割り当てる")]
+    [SerializeField] private GameObject cherryEffectPrefab;
+    [Tooltip("生成から削除までの秒数。最後の粒子が消えるまでの長さにする")]
+    [SerializeField, Min(0.1f)] private float cherryEffectLifetime = 4f;
+
+    // 現在の Slot Symbols の順序：C, L, S, D, 7
+    private const int BellSymbolIndex = 1;
+    private const int CherrySymbolIndex = 0;
+
     // 追加：はずれのエフェクト設定
     [Header("はずれのパーティクルエフェクト")]
     [Tooltip("Project内の pfb_eff_slot_miss を割り当てる")]
@@ -265,7 +298,7 @@ public class SlotScreen : MonoBehaviour
         }
 
         lampMode = 3;
-        yield return Celebrate(tier, reward, at);
+        yield return Celebrate(tier, reward, at, targets);
         lampMode = 0;
         playing = null;
     }
@@ -297,7 +330,7 @@ public class SlotScreen : MonoBehaviour
         if (winLineGlow != null) winLineGlow.gameObject.SetActive(false);
     }
 
-    private IEnumerator Celebrate(Tier tier, int reward, Vector3 at)
+    private IEnumerator Celebrate(Tier tier, int reward, Vector3 at, int[] targets)
     {
         float seconds = CelebrateSeconds(tier);
         bool big = tier >= Tier.Big, jackpot = tier == Tier.Jackpot;
@@ -313,6 +346,90 @@ public class SlotScreen : MonoBehaviour
                     jackpotEffectPoint.rotation);
 
                 Destroy(effect, jackpotEffectLifetime);
+            }
+            else
+            {
+                Debug.LogWarning("[SlotScreen] Jackpot Effect Pointを割り当ててください。", this);
+            }
+        }
+
+        // 追加：王冠が揃ったときに、777と同じ位置・向きでエフェクトを1回生成する
+        if (tier == Tier.Big && crownEffectPrefab != null)
+        {
+            if (jackpotEffectPoint != null)
+            {
+                GameObject effect = Instantiate(
+                    crownEffectPrefab,
+                    jackpotEffectPoint.position,
+                    jackpotEffectPoint.rotation);
+
+                Destroy(effect, crownEffectLifetime);
+            }
+            else
+            {
+                Debug.LogWarning("[SlotScreen] Jackpot Effect Pointを割り当ててください。", this);
+            }
+        }
+
+        // 追加：BARが揃ったときに、777と同じ位置・向きでエフェクトを1回生成する
+        if (tier == Tier.Mid && barEffectPrefab != null)
+        {
+            if (jackpotEffectPoint != null)
+            {
+                GameObject effect = Instantiate(
+                    barEffectPrefab,
+                    jackpotEffectPoint.position,
+                    jackpotEffectPoint.rotation);
+
+                Destroy(effect, barEffectLifetime);
+            }
+            else
+            {
+                Debug.LogWarning("[SlotScreen] Jackpot Effect Pointを割り当ててください。", this);
+            }
+        }
+
+        // 追加：ベル（L）が3つ揃ったときだけ、777と同じ位置・向きで生成する
+        // Tier.Small はチェリー（C）も含むため、絵柄のインデックスも確認する
+        bool isBell = tier == Tier.Small &&
+            targets[0] == BellSymbolIndex &&
+            targets[1] == BellSymbolIndex &&
+            targets[2] == BellSymbolIndex;
+
+        if (isBell && bellEffectPrefab != null)
+        {
+            if (jackpotEffectPoint != null)
+            {
+                GameObject effect = Instantiate(
+                    bellEffectPrefab,
+                    jackpotEffectPoint.position,
+                    jackpotEffectPoint.rotation);
+
+                Destroy(effect, bellEffectLifetime);
+            }
+            else
+            {
+                Debug.LogWarning("[SlotScreen] Jackpot Effect Pointを割り当ててください。", this);
+            }
+        }
+
+        // 追加：さくらんぼ（C）が3つ揃ったときだけ、777と同じ位置・向きで生成する
+        // Tier.Small はベル（L）も含むため、絵柄のインデックスも確認する
+        bool isCherry = tier == Tier.Small &&
+            targets[0] == CherrySymbolIndex &&
+            targets[1] == CherrySymbolIndex &&
+            targets[2] == CherrySymbolIndex;
+
+        if (isCherry && cherryEffectPrefab != null)
+        {
+            if (jackpotEffectPoint != null)
+            {
+                GameObject effect = Instantiate(
+                    cherryEffectPrefab,
+                    jackpotEffectPoint.position,
+                    jackpotEffectPoint.rotation);
+
+                Destroy(effect, cherryEffectLifetime);
             }
             else
             {
