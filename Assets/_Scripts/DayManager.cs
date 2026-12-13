@@ -981,13 +981,16 @@ public class DayManager : NetworkBehaviour
     [SerializeField, Range(.5f, .95f)] private float duskStart = .72f;
     [SerializeField] private Vector2 solarAltitude = new Vector2(17f, 68f);
     [SerializeField] private Vector2 solarAzimuth = new Vector2(-105f, 65f);
+    [SerializeField, Range(0f, 30f)] private float sunriseAltitude = 7f;
+    [SerializeField] private Color sunriseLight = new Color(1f, .69f, .44f);
+    [SerializeField, Range(0f, 1f)] private float sunriseAmbientScale = .58f;
     [SerializeField] private Color sunsetLight = new Color(1f, .53f, .24f);
     [SerializeField, Min(.1f)] private float dawnSeconds = 5f;
     private Material movingSky;
     private float skyProgress = -1f;
     private float dawn = 1f;
     private bool wasNight;
-    private int skyBucket = -1;
+    private int skyBucket = int.MinValue;
     public float NightWeight { get; private set; }
 
     private void UpdateSky()
@@ -1007,19 +1010,21 @@ public class DayManager : NetworkBehaviour
         NightWeight = Mathf.Max(1f - Mathf.SmoothStep(0, 1, dawn), Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.38f, 1, dusk)));
         float amber = Mathf.SmoothStep(0, 1, dusk * 1.8f);
         float noon = Mathf.Sin(Mathf.PI * t);
+        float morning = 1f - Mathf.SmoothStep(0f, 1f, t * 2f);
         if (environmentSun != null)
         {
-            float elevation = Mathf.Lerp(solarAltitude.x, solarAltitude.y, noon);
+            float elevation = Mathf.Lerp(Mathf.Lerp(solarAltitude.x, sunriseAltitude, morning), solarAltitude.y, noon);
             environmentSun.transform.rotation = Quaternion.Euler(elevation, Mathf.Lerp(solarAzimuth.y - 360f, Mathf.Lerp(solarAzimuth.x, solarAzimuth.y, t), dawn), 0);
             environmentSun.intensity = Mathf.Lerp(morningSunIntensity * (.77f + .35f * noon), nightSunIntensity, NightWeight);
-            Color day = Color.Lerp(new Color(1f,.86f,.69f), Color.white, noon);
+            Color day = Color.Lerp(Color.white, sunriseLight, morning);
             environmentSun.color = Color.Lerp(Color.Lerp(day, sunsetLight, amber), new Color(.6f,.72f,1f), NightWeight);
             Shader.SetGlobalVector("_RoomiesSunDir", -environmentSun.transform.forward);
         }
-        Shader.SetGlobalVector("_RoomiesSkyPhase", new Vector4(NightWeight, amber, 0, 0));
-        RenderSettings.ambientIntensity = Mathf.Lerp(morningAmbientIntensity, nightAmbientIntensity, NightWeight);
+        Shader.SetGlobalVector("_RoomiesSkyPhase", new Vector4(NightWeight, amber, morning, 0));
+        float ambient = morningAmbientIntensity * Mathf.Lerp(1f, sunriseAmbientScale, morning);
+        RenderSettings.ambientIntensity = Mathf.Lerp(ambient, nightAmbientIntensity, NightWeight);
         RenderSettings.reflectionIntensity = Mathf.Lerp(morningReflectionIntensity, nightReflectionIntensity, NightWeight);
-        int bucket = Mathf.RoundToInt(NightWeight * 4);
+        int bucket = Mathf.RoundToInt((NightWeight - morning) * 4);
         if (bucket != skyBucket) { skyBucket = bucket; DynamicGI.UpdateEnvironment(); }
     }
 

@@ -46,6 +46,9 @@
     float sun=saturate(dot(d,_RoomiesSunDir));
     float3 top=lerp(float3(.05,.29,.73),float3(.11,.09,.31),sunset);
     float3 rim=lerp(float3(.63,.81,1),float3(1,.32,.085),sunset);
+    float morning=_RoomiesSkyPhase.z;
+    top=lerp(top,float3(.074,.16,.35),morning);
+    rim=lerp(rim,float3(1,.49,.24),morning);
     float3 sky=lerp(rim,top,sqrt(saturate(h*1.5)));
     sky=lerp(sky,lerp(float3(.027,.039,.089),float3(.002,.005,.026),sqrt(h)),night);
     sky+=(1-night)*float3(1,.72,.37)*(pow(sun,32)*.4+smoothstep(.9998,.99995,sun)*4);
@@ -53,6 +56,7 @@
     float n=density(uv);
     float shade=saturate((n-.4)*2.5);
     float3 lit=lerp(float3(1,1,.98),float3(1,.55,.27),sunset);
+    lit=lerp(lit,float3(1,.71,.49),morning);
     float3 cloud=lerp(lit,lerp(float3(.38,.52,.67),float3(.21,.12,.23),sunset),shade);
     cloud+=lit*(1-shade)*pow(sun,8);
     cloud=lerp(cloud,float3(.06,.085,.16)*(1-.72*shade),night);
