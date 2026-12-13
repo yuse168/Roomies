@@ -48,6 +48,7 @@ internal static partial class RoomiesMansionArt
         string TN(string n) => $"{TreasureDir}/{n}_normal.png";
         string TG(string n) => $"{TreasureDir}/{n}_mg.png";
         string w = ruined ? "_worn" : "";
+        string r = ruined ? "_ruined" : "";   // 色合いを変える素材は、綺麗な館と別のファイルにする（同じファイルだと後で作った方の色になる）
         var m = new Material[(int)M.Count];
         // 名前に入れた言葉（wood・carpet・stone）で足音が変わる（FootstepSurfaces）
         m[(int)M.Wall] = MeshKit.LitMaterial($"{MatDir}/mansion_wallpaper{(ruined ? "_torn" : "")}.mat", A(ruined ? "wallpaper_torn" : "wallpaper"), N(ruined ? "wallpaper_torn" : "wallpaper"), G(ruined ? "wallpaper_torn" : "wallpaper"), Color.white);
@@ -59,29 +60,29 @@ internal static partial class RoomiesMansionArt
         m[(int)M.Stone] = MeshKit.LitMaterial($"{MatDir}/mansion_stone.mat", A("stone"), N("stone"), G("stone"), Color.white);
         m[(int)M.Sand] = MeshKit.LitMaterial($"{MatDir}/mansion_sand.mat", A("sand"), N("sand"), G("sand"), Color.white);
         m[(int)M.Gilt] = MeshKit.LitMaterial($"{MatDir}/mansion_gilt_metal.mat", A("gilt"), N("gilt"), G("gilt"), Color.white);
-        m[(int)M.Walnut] = MeshKit.LitMaterial($"{MatDir}/mansion_walnut_wood.mat", TA("walnut"), TN("walnut"), TG("walnut"), ruined ? new Color(.85f, .82f, .8f) : Color.white);
+        m[(int)M.Walnut] = MeshKit.LitMaterial($"{MatDir}/mansion_walnut_wood{r}.mat", TA("walnut"), TN("walnut"), TG("walnut"), ruined ? new Color(.85f, .82f, .8f) : Color.white);
         m[(int)M.Oak] = MeshKit.LitMaterial($"{MatDir}/mansion_oak_wood.mat", TA("oak"), TN("oak"), TG("oak"), Color.white);
         m[(int)M.Iron] = MeshKit.LitMaterial($"{MatDir}/mansion_iron_metal.mat", TA("iron"), TN("iron"), TG("iron"), Color.white);
         m[(int)M.Velvet] = MeshKit.LitMaterial($"{MatDir}/mansion_velvet.mat", TA("velvet"), TN("velvet"), TG("velvet"), new Color(1.25f, 1.1f, 1.1f));
-        m[(int)M.Glass] = Emissive($"{MatDir}/mansion_window_glow.mat", ruined ? new Color(.95f, .9f, .85f) : Color.white, 2.1f, $"{ArtDir}/window_light.png");
+        m[(int)M.Glass] = Emissive($"{MatDir}/mansion_window_glow{r}.mat", ruined ? new Color(.95f, .9f, .85f) : Color.white, 2.1f, $"{ArtDir}/window_light.png");
         m[(int)M.Candle] = Emissive($"{MatDir}/mansion_candle_glow.mat", new Color(1f, .86f, .6f), 3.5f);
         m[(int)M.Fire] = Emissive($"{MatDir}/mansion_fire_glow.mat", new Color(1f, .45f, .12f), 4f);
         m[(int)M.Porcelain] = MeshKit.LitMaterial($"{MatDir}/mansion_porcelain.mat", A("porcelain"), N("porcelain"), G("porcelain"), Color.white);
         m[(int)M.Marble] = MeshKit.LitMaterial($"{MatDir}/mansion_marble_stone.mat", null, null, null, new Color(.9f, .88f, .85f), .65f);
-        m[(int)M.Cloth] = MeshKit.LitMaterial($"{MatDir}/mansion_dust_sheet.mat", "Assets/_Art/Restyle/Textures/Tiles/wall_plaster_albedo.png", "Assets/_Art/Restyle/Textures/Tiles/fabric_normal.png", null, ruined ? new Color(.95f, .9f, .82f) : new Color(1.1f, 1.08f, 1.04f), .1f);
+        m[(int)M.Cloth] = MeshKit.LitMaterial($"{MatDir}/mansion_dust_sheet{r}.mat", "Assets/_Art/Restyle/Textures/Tiles/wall_plaster_albedo.png", "Assets/_Art/Restyle/Textures/Tiles/fabric_normal.png", null, ruined ? new Color(.95f, .9f, .82f) : new Color(1.1f, 1.08f, 1.04f), .1f);
         m[(int)M.BookRed] = MeshKit.LitMaterial($"{MatDir}/mansion_book_red.mat", TA("velvet"), TN("walnut"), null, new Color(1.5f, .9f, .8f), .3f);
         m[(int)M.BookGreen] = MeshKit.LitMaterial($"{MatDir}/mansion_book_green.mat", null, TN("walnut"), null, new Color(.16f, .3f, .2f), .3f);
         m[(int)M.BookBlue] = MeshKit.LitMaterial($"{MatDir}/mansion_book_blue.mat", null, TN("walnut"), null, new Color(.15f, .2f, .38f), .3f);
         m[(int)M.BookBrown] = MeshKit.LitMaterial($"{MatDir}/mansion_book_brown.mat", TA("walnut"), TN("walnut"), null, new Color(1.2f, 1.1f, 1f), .3f);
         string[] paintings = { "portrait_gentleman", "portrait_lady", "landscape_mesa", "landscape_dusk" };
         for (int i = 0; i < 4; i++)
-            m[(int)M.Paint0 + i] = MeshKit.LitMaterial($"{MatDir}/mansion_painting_{i}.mat", $"{ArtDir}/Paintings/{paintings[i]}.png", null, null, ruined ? new Color(.8f, .78f, .76f) : Color.white, .35f);
+            m[(int)M.Paint0 + i] = MeshKit.LitMaterial($"{MatDir}/mansion_painting_{i}{r}.mat", $"{ArtDir}/Paintings/{paintings[i]}.png", null, null, ruined ? new Color(.8f, .78f, .76f) : Color.white, .35f);
         m[(int)M.Cobweb] = Cutout($"{MatDir}/mansion_cobweb.mat", $"{ArtDir}/cobweb_albedo.png");
         m[(int)M.Dark] = MeshKit.LitMaterial($"{MatDir}/mansion_void.mat", null, null, null, new Color(.02f, .015f, .015f), 0f);
         m[(int)M.Cactus] = MeshKit.LitMaterial($"{MatDir}/mansion_cactus_green.mat", A("sand"), N("trashbag"), null, new Color(.42f, .7f, .42f), .25f);
         m[(int)M.Mesa] = MeshKit.LitMaterial($"{MatDir}/mansion_mesa_rock.mat", A("stone"), N("stone"), null, new Color(1.05f, .72f, .62f), .1f);
         m[(int)M.TrashBag] = TrashBagMat();
-        m[(int)M.Plaster] = MeshKit.LitMaterial($"{MatDir}/mansion_ceiling_plaster.mat", "Assets/_Art/Restyle/Textures/Tiles/wall_plaster_albedo.png", "Assets/_Art/Restyle/Textures/Tiles/wall_plaster_normal.png", null, ruined ? new Color(.85f, .78f, .7f) : new Color(1f, .93f, .85f), .15f);
+        m[(int)M.Plaster] = MeshKit.LitMaterial($"{MatDir}/mansion_ceiling_plaster{r}.mat", "Assets/_Art/Restyle/Textures/Tiles/wall_plaster_albedo.png", "Assets/_Art/Restyle/Textures/Tiles/wall_plaster_normal.png", null, ruined ? new Color(.85f, .78f, .7f) : new Color(1f, .93f, .85f), .15f);
         // 床と木は、つやを抑える（部屋の中で空の映り込みが強く出て灰色に見えたため）
         foreach (var i in new[] { M.Floor, M.Walnut, M.Oak, M.Wall, M.Carpet, M.Siding, M.Trim })
         { m[(int)i].SetFloat("_Smoothness", i == M.Floor ? .6f : .5f); EditorUtility.SetDirty(m[(int)i]); }
