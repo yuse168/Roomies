@@ -77,13 +77,16 @@ public sealed class MansionJob : HomeAppliance
         if (Instance == this) Instance = null;
     }
     private void Disconnected(ulong id) { ready.Remove(id); returnPositions.Remove(id); }
+    private bool NearEntrance(ulong sender) =>
+        ServerIsNear(sender) || (MansionOffice.Instance != null && MansionOffice.Instance.NearCounter(sender));
+
     public void VoteReturn() => VoteRpc(true);
     [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
     private void VoteRpc(bool returning, RpcParams rpc = default)
     {
         ulong sender = rpc.Receive.SenderClientId;
         if (!NetworkManager.ConnectedClients.ContainsKey(sender)) return;
-        if (returning ? !Working || map == null || !map.NearExit(sender) : !CanInteract() || !ServerIsNear(sender)) return;
+        if (returning ? !Working || map == null || !map.NearExit(sender) : !CanInteract() || !NearEntrance(sender)) return;
         if (!returning)
             foreach (var obj in NetworkManager.SpawnManager.SpawnedObjectsList)
             {
