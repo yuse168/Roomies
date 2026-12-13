@@ -158,9 +158,9 @@ public class GameMusic : MonoBehaviour
     {
         if (!isActiveAndEnabled || dayTrack == null) return;
 
-        // すでに朝の曲が鳴っている／待っている最中なら何もしない
+        // すでに朝の曲が鳴っている（フェードで入ってくる途中も含む）／待っている最中なら何もしない
         if (waitRoutine != null) return;
-        if (targetClip == dayTrack && current != null && current.isPlaying) return;
+        if (IsOnTrack(dayTrack)) return;
 
         waitRoutine = StartCoroutine(PlayAfterTransition(dayTrack, dayVolume));
     }
@@ -222,13 +222,32 @@ public class GameMusic : MonoBehaviour
             }
             return;
         }
-        if (targetClip == clip && current != null && current.isPlaying) return;
+        // 同じ曲が鳴っている、またはフェードで入ってくる途中なら、頭から鳴らし直さない
+        // （前は「鳴っている方」をフェードが終わるまで古い方のまま見ていたため、0.5 秒ごとの見直しで
+        //   入ってくる途中の曲を毎回頭から鳴らし直し、最初の 1 秒ほどがくり返し聞こえていた。2026/12/14）
+        if (IsOnTrack(clip)) { targetVolume = volume; return; }
 
         targetClip = clip;
         targetVolume = volume;
 
-        if (fadeRoutine != null) StopCoroutine(fadeRoutine);
+        if (fadeRoutine != null)
+        {
+            // フェードの途中で別の曲へ：大きく鳴っている方を「消していく側」にし、小さい方は止めて次に使う
+            StopCoroutine(fadeRoutine);
+            fadeRoutine = null;
+            if (standby != null && current != null && standby.isPlaying && standby.volume > current.volume)
+                (current, standby) = (standby, current);
+            if (standby != null) { standby.Stop(); standby.clip = null; }
+        }
         fadeRoutine = StartCoroutine(CrossFadeRoutine(clip, volume));
+    }
+
+    /// <summary>この曲が鳴っている（またはフェードで入ってくる途中）か。</summary>
+    private bool IsOnTrack(AudioClip clip)
+    {
+        if (clip == null || targetClip != clip) return false;
+        if (fadeRoutine != null) return standby != null && standby.clip == clip && standby.isPlaying;
+        return current != null && current.clip == clip && current.isPlaying;
     }
 
     private IEnumerator CrossFadeRoutine(AudioClip clip, float volume)
@@ -270,6 +289,10 @@ public class GameMusic : MonoBehaviour
 
     private IEnumerator FadeOutRoutine()
     {
+        // フェードの途中で止めるときは、入ってくる途中の方もいっしょに止める（重なって残らないように）
+        if (standby != null && standby != current && standby.isPlaying && current != null && standby.volume > current.volume)
+            (current, standby) = (standby, current);
+        if (standby != null && standby != current) { standby.Stop(); standby.clip = null; }
         AudioSource from = current;
         if (from == null) yield break;
 
