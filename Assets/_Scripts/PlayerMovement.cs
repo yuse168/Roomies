@@ -294,7 +294,7 @@ public class PlayerMovement : NetworkBehaviour
             isCrouching = false;
         }
 
-        if (GameSettings.WasPressedThisFrame(GameAction.Emote))
+        if (GameSettings.WasPressedThisFrame(GameAction.Emote) && EmoteWheelUI.Instance != null)
         {
             isEmoteWheelOpen = true;
             EmoteWheelUI.Instance.Show();
@@ -302,7 +302,7 @@ public class PlayerMovement : NetworkBehaviour
 
         if (GameSettings.IsPressed(GameAction.Emote))
         {
-            if (isEmoteWheelOpen)
+            if (isEmoteWheelOpen && EmoteWheelUI.Instance != null)
             {
                 EmoteWheelUI.Instance.AddMouseInput(mouse.delta.ReadValue());
                 lookInput = Vector2.zero; // ホイール操作中は視点移動を固定
@@ -310,7 +310,7 @@ public class PlayerMovement : NetworkBehaviour
         }
         else if (isEmoteWheelOpen)
         {
-            int selectedIndex = EmoteWheelUI.Instance.CurrentSelectedSlot;
+            int selectedIndex = EmoteWheelUI.Instance != null ? EmoteWheelUI.Instance.CurrentSelectedSlot : 0;
             CancelEmoteWheel();
 
             if (selectedIndex > 0)
