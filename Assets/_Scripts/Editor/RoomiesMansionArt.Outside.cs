@@ -24,7 +24,8 @@ internal static partial class RoomiesMansionArt
     {
         string g = "Desert";
         Box(c, g, M.Sand, new Vector3(-90, -.4f, -90), new Vector3(90, 0, 90), 0, 4f);
-        Solid(c, new Vector3(-90, -.4f, -90), new Vector3(90, 0, 90));
+        // 地面の当たり判定は厚く（薄いと、めり込んだ人や物が下へ押し出されて抜けることがある）
+        Solid(c, new Vector3(-90, -4f, -90), new Vector3(90, 0, 90));
         // 小道（入口から正面の階段まで、平たい石）
         for (float z = BZ0 + 4.5f; z < Z0 - 4.4f; z += .9f)
             BoxR(c, g, M.Stone, new Vector3(c.R(-.15f, .15f), .02f, z), new Vector3(c.R(1.3f, 1.7f), .05f, c.R(.65f, .8f)), Quaternion.Euler(0, c.R(-8, 8), 0), .03f, 1.2f);
@@ -362,9 +363,9 @@ internal static partial class RoomiesMansionArt
                 {
                     var a = rampFrom.Value; var b = rampTo.Value; var d = b - a;
                     var go = new GameObject("Ramp", typeof(BoxCollider)); go.transform.SetParent(col, false);
-                    go.transform.localPosition = (a + b) / 2 + Vector3.down * .05f;
+                    go.transform.localPosition = (a + b) / 2 + Quaternion.LookRotation(d.normalized, Vector3.up) * Vector3.down * .2f;
                     go.transform.localRotation = Quaternion.LookRotation(d.normalized, Vector3.up);
-                    go.GetComponent<BoxCollider>().size = new Vector3(2.2f, .1f, d.magnitude);
+                    go.GetComponent<BoxCollider>().size = new Vector3(2.2f, .4f, d.magnitude);   // 厚く（上の面の高さは前と同じ）
                 }
             }
             if (signAt != null)
