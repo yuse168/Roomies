@@ -11928,6 +11928,63 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 82243137}
   m_Mesh: {fileID: -5862336981120234201, guid: e638fb35099f5444a998ef05ca64c3bb, type: 2}
+--- !u!1001 &82363958
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 3076360174719139453, guid: f0dedd8f3a9cc6e47b7d71ce190fde8a, type: 3}
+      propertyPath: m_Name
+      value: UnderpassWorks
+      objectReference: {fileID: 0}
+    - target: {fileID: 3269938909021995624, guid: f0dedd8f3a9cc6e47b7d71ce190fde8a, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 44.66
+      objectReference: {fileID: 0}
+    - target: {fileID: 3269938909021995624, guid: f0dedd8f3a9cc6e47b7d71ce190fde8a, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3269938909021995624, guid: f0dedd8f3a9cc6e47b7d71ce190fde8a, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3269938909021995624, guid: f0dedd8f3a9cc6e47b7d71ce190fde8a, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.7071068
+      objectReference: {fileID: 0}
+    - target: {fileID: 3269938909021995624, guid: f0dedd8f3a9cc6e47b7d71ce190fde8a, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3269938909021995624, guid: f0dedd8f3a9cc6e47b7d71ce190fde8a, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.7071068
+      objectReference: {fileID: 0}
+    - target: {fileID: 3269938909021995624, guid: f0dedd8f3a9cc6e47b7d71ce190fde8a, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3269938909021995624, guid: f0dedd8f3a9cc6e47b7d71ce190fde8a, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3269938909021995624, guid: f0dedd8f3a9cc6e47b7d71ce190fde8a, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3269938909021995624, guid: f0dedd8f3a9cc6e47b7d71ce190fde8a, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: f0dedd8f3a9cc6e47b7d71ce190fde8a, type: 3}
 --- !u!1 &82559782
 GameObject:
   m_ObjectHideFlags: 0
@@ -104264,6 +104321,11 @@ MonoBehaviour:
   turnDuration: 180
   enableDebugDaySkip: 1
   networkFurniturePrefab: {fileID: 700100000000000001, guid: c3d5a8f4b1e742fc9d8a6b0e5c7f1234, type: 3}
+  duskStart: 0.72
+  solarAltitude: {x: 17, y: 68}
+  solarAzimuth: {x: -105, y: 65}
+  sunsetLight: {r: 1, g: 0.53, b: 0.24, a: 1}
+  dawnSeconds: 5
 --- !u!4 &879239914
 Transform:
   m_ObjectHideFlags: 0
@@ -115461,6 +115523,7 @@ GameObject:
   m_Component:
   - component: {fileID: 972108492}
   - component: {fileID: 972108491}
+  - component: {fileID: 972108493}
   m_Layer: 0
   m_Name: Night town fill - street east
   m_TagString: Untagged
@@ -115548,6 +115611,35 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1804329955}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &972108493
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 972108490}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 474bcb49853aa07438625e644c072ee6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalLightData
+  m_UsePipelineSettings: 1
+  m_AdditionalLightsShadowResolutionTier: 2
+  m_CustomShadowLayers: 0
+  m_LightCookieSize: {x: 1, y: 1}
+  m_LightCookieOffset: {x: 0, y: 0}
+  m_SoftShadowQuality: 0
+  m_RenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_ShadowRenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_Version: 4
+  m_LightLayerMask: 1
+  m_ShadowLayerMask: 1
+  m_RenderingLayers: 1
+  m_ShadowRenderingLayers: 1
 --- !u!1 &972751024
 GameObject:
   m_ObjectHideFlags: 0
@@ -173239,6 +173331,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1453079932}
   - component: {fileID: 1453079931}
+  - component: {fileID: 1453079933}
   m_Layer: 0
   m_Name: Night town fill - street west
   m_TagString: Untagged
@@ -173326,6 +173419,35 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1804329955}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1453079933
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1453079930}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 474bcb49853aa07438625e644c072ee6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalLightData
+  m_UsePipelineSettings: 1
+  m_AdditionalLightsShadowResolutionTier: 2
+  m_CustomShadowLayers: 0
+  m_LightCookieSize: {x: 1, y: 1}
+  m_LightCookieOffset: {x: 0, y: 0}
+  m_SoftShadowQuality: 0
+  m_RenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_ShadowRenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_Version: 4
+  m_LightLayerMask: 1
+  m_ShadowLayerMask: 1
+  m_RenderingLayers: 1
+  m_ShadowRenderingLayers: 1
 --- !u!1 &1453803783
 GameObject:
   m_ObjectHideFlags: 0
@@ -242547,6 +242669,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1999909285}
   - component: {fileID: 1999909284}
+  - component: {fileID: 1999909286}
   m_Layer: 0
   m_Name: Night town fill - store front
   m_TagString: Untagged
@@ -242634,6 +242757,35 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1804329955}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1999909286
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1999909283}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 474bcb49853aa07438625e644c072ee6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalLightData
+  m_UsePipelineSettings: 1
+  m_AdditionalLightsShadowResolutionTier: 2
+  m_CustomShadowLayers: 0
+  m_LightCookieSize: {x: 1, y: 1}
+  m_LightCookieOffset: {x: 0, y: 0}
+  m_SoftShadowQuality: 0
+  m_RenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_ShadowRenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_Version: 4
+  m_LightLayerMask: 1
+  m_ShadowLayerMask: 1
+  m_RenderingLayers: 1
+  m_ShadowRenderingLayers: 1
 --- !u!1 &1999947528
 GameObject:
   m_ObjectHideFlags: 0
@@ -262290,6 +262442,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6817410549113846243, guid: 389477835a8659147bb17d0e92e4ef2c, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
+      objectReference: {fileID: 0}
     - target: {fileID: 7975387530749168646, guid: 389477835a8659147bb17d0e92e4ef2c, type: 3}
       propertyPath: m_Name
       value: MansionJobFlyer
@@ -262394,3 +262550,4 @@ SceneRoots:
   - {fileID: 680681210}
   - {fileID: 349862710}
   - {fileID: 1521876768}
+  - {fileID: 82363958}
