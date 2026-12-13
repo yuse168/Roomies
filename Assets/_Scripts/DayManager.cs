@@ -270,6 +270,7 @@ public class DayManager : NetworkBehaviour
     {
         ShowPendingGameOver();
         if (!IsSpawned || isGameOver.Value) return;
+        UpdateSky();
 
         UpdateTimerUI();
 
@@ -977,8 +978,62 @@ public class DayManager : NetworkBehaviour
         dayText.text = "DAY " + currentDay.Value + " " + timeText;
     }
 
+    [SerializeField, Range(.5f, .95f)] private float duskStart = .72f;
+    [SerializeField] private Vector2 solarAltitude = new Vector2(17f, 68f);
+    [SerializeField] private Vector2 solarAzimuth = new Vector2(-105f, 65f);
+    [SerializeField] private Color sunsetLight = new Color(1f, .53f, .24f);
+    [SerializeField, Min(.1f)] private float dawnSeconds = 5f;
+    private Material movingSky;
+    private float skyProgress = -1f;
+    private float dawn = 1f;
+    private bool wasNight;
+    private int skyBucket = -1;
+    public float NightWeight { get; private set; }
+
+    private void UpdateSky()
+    {
+        if (movingSky == null) return;
+        float target = IsNight ? 1f : Mathf.Clamp01(1f - RemainingSeconds / Mathf.Max(1f, turnDuration));
+        if (skyProgress < 0f || (wasNight && !IsNight))
+        {
+            dawn = skyProgress < 0f ? 1f : 0f;
+            skyProgress = target;
+        }
+        wasNight = IsNight;
+        dawn = Mathf.MoveTowards(dawn, 1f, Time.deltaTime / dawnSeconds);
+        skyProgress = Mathf.MoveTowards(skyProgress, target, Time.deltaTime / dawnSeconds);
+        float t = skyProgress;
+        float dusk = Mathf.InverseLerp(duskStart, 1f, t);
+        NightWeight = Mathf.Max(1f - Mathf.SmoothStep(0, 1, dawn), Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.38f, 1, dusk)));
+        float amber = Mathf.SmoothStep(0, 1, dusk * 1.8f);
+        float noon = Mathf.Sin(Mathf.PI * t);
+        if (environmentSun != null)
+        {
+            float elevation = Mathf.Lerp(solarAltitude.x, solarAltitude.y, noon);
+            environmentSun.transform.rotation = Quaternion.Euler(elevation, Mathf.Lerp(solarAzimuth.y - 360f, Mathf.Lerp(solarAzimuth.x, solarAzimuth.y, t), dawn), 0);
+            environmentSun.intensity = Mathf.Lerp(morningSunIntensity * (.77f + .35f * noon), nightSunIntensity, NightWeight);
+            Color day = Color.Lerp(new Color(1f,.86f,.69f), Color.white, noon);
+            environmentSun.color = Color.Lerp(Color.Lerp(day, sunsetLight, amber), new Color(.6f,.72f,1f), NightWeight);
+            Shader.SetGlobalVector("_RoomiesSunDir", -environmentSun.transform.forward);
+        }
+        Shader.SetGlobalVector("_RoomiesSkyPhase", new Vector4(NightWeight, amber, 0, 0));
+        RenderSettings.ambientIntensity = Mathf.Lerp(morningAmbientIntensity, nightAmbientIntensity, NightWeight);
+        RenderSettings.reflectionIntensity = Mathf.Lerp(morningReflectionIntensity, nightReflectionIntensity, NightWeight);
+        int bucket = Mathf.RoundToInt(NightWeight * 4);
+        if (bucket != skyBucket) { skyBucket = bucket; DynamicGI.UpdateEnvironment(); }
+    }
+
     private void ApplySkyMaterial(int time)
     {
+        if (!IsSpawned) return;
+        if (movingSky == null) movingSky = Resources.Load<Material>("RoomiesSky");
+        if (movingSky != null)
+        {
+            RenderSettings.skybox = movingSky;
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Skybox;
+            UpdateSky();
+            return;
+        }
         bool isMorning = time == 0;
         Material skyMaterial = time == 0 ? morningSkyMaterial : nightSkyMaterial;
 

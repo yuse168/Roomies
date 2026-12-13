@@ -36,7 +36,7 @@ public class RoomTimeOfDayLighting : MonoBehaviour
         bool night = day == null || day.IsNight;
         if (!initialized) { initialized = true; targetNight = night; blend = night ? 1f : 0f; Apply(blend); return; }
         if (night != targetNight) targetNight = night;
-        float goal = targetNight ? 1f : 0f;
+        float goal = day != null && day.IsSpawned ? day.NightWeight : (targetNight ? 1f : 0f);
         if (Mathf.Approximately(blend, goal)) return;
         blend = blendSeconds <= 0f ? goal : Mathf.MoveTowards(blend, goal, Time.deltaTime / blendSeconds);
         Apply(blend);
