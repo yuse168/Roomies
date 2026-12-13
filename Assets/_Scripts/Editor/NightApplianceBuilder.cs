@@ -48,7 +48,7 @@ internal static class NightApplianceBuilder
             return;
         }
 
-        Place<NightFridge>(FridgePath, FridgePosition, 180f);
+        Place<NightFridge>(FridgePath, FridgePosition, RoomiesRoomFixes.FridgeYaw);   // 扉はローカル −Z。0° で扉が部屋の内側（2026/12/14。前の 180° は扉が壁を向いていた）
         Place<HouseBreaker>(BreakerPath, BreakerPosition, 180f);
     }
 

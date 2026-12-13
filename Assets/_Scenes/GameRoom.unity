@@ -23523,6 +23523,40 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 186113988}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &186512673 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 9089937418803430846, guid: 8dca5d629edea7d469446ffc4746f8b8, type: 3}
+  m_PrefabInstance: {fileID: 1301301693}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &186512675
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 186512673}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 474bcb49853aa07438625e644c072ee6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalLightData
+  m_UsePipelineSettings: 1
+  m_AdditionalLightsShadowResolutionTier: 2
+  m_CustomShadowLayers: 0
+  m_LightCookieSize: {x: 1, y: 1}
+  m_LightCookieOffset: {x: 0, y: 0}
+  m_SoftShadowQuality: 0
+  m_RenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_ShadowRenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_Version: 4
+  m_LightLayerMask: 1
+  m_ShadowLayerMask: 1
+  m_RenderingLayers: 1
+  m_ShadowRenderingLayers: 1
 --- !u!1 &186761200
 GameObject:
   m_ObjectHideFlags: 0
@@ -66371,7 +66405,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2076265715190887134, guid: 8c585714baa9bfd42a55de21dba26dd6, type: 3}
       propertyPath: m_LocalRotation.w
-      value: -0.00000004371139
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 2076265715190887134, guid: 8c585714baa9bfd42a55de21dba26dd6, type: 3}
       propertyPath: m_LocalRotation.x
@@ -66379,7 +66413,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2076265715190887134, guid: 8c585714baa9bfd42a55de21dba26dd6, type: 3}
       propertyPath: m_LocalRotation.y
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 2076265715190887134, guid: 8c585714baa9bfd42a55de21dba26dd6, type: 3}
       propertyPath: m_LocalRotation.z
@@ -104324,6 +104358,9 @@ MonoBehaviour:
   duskStart: 0.72
   solarAltitude: {x: 17, y: 68}
   solarAzimuth: {x: -105, y: 65}
+  sunriseAltitude: 7
+  sunriseLight: {r: 1, g: 0.69, b: 0.44, a: 1}
+  sunriseAmbientScale: 0.58
   sunsetLight: {r: 1, g: 0.53, b: 0.24, a: 1}
   dawnSeconds: 5
 --- !u!4 &879239914
@@ -154470,7 +154507,10 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 9089937418803430846, guid: 8dca5d629edea7d469446ffc4746f8b8, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 186512675}
   m_SourcePrefab: {fileID: 100100000, guid: 8dca5d629edea7d469446ffc4746f8b8, type: 3}
 --- !u!1 &1301373664
 GameObject:
@@ -262526,19 +262566,19 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 6394846896379876628, guid: 389477835a8659147bb17d0e92e4ef2c, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 19.2
+      value: 17.6
       objectReference: {fileID: 0}
     - target: {fileID: 6394846896379876628, guid: 389477835a8659147bb17d0e92e4ef2c, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 4.34
+      value: 3.3
       objectReference: {fileID: 0}
     - target: {fileID: 6394846896379876628, guid: 389477835a8659147bb17d0e92e4ef2c, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 18.35
+      value: 13.915
       objectReference: {fileID: 0}
     - target: {fileID: 6394846896379876628, guid: 389477835a8659147bb17d0e92e4ef2c, type: 3}
       propertyPath: m_LocalRotation.w
-      value: 1
+      value: -0.00000004371139
       objectReference: {fileID: 0}
     - target: {fileID: 6394846896379876628, guid: 389477835a8659147bb17d0e92e4ef2c, type: 3}
       propertyPath: m_LocalRotation.x
@@ -262546,7 +262586,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6394846896379876628, guid: 389477835a8659147bb17d0e92e4ef2c, type: 3}
       propertyPath: m_LocalRotation.y
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 6394846896379876628, guid: 389477835a8659147bb17d0e92e4ef2c, type: 3}
       propertyPath: m_LocalRotation.z
@@ -262583,10 +262623,7 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 7634552440668402217, guid: 389477835a8659147bb17d0e92e4ef2c, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 389477835a8659147bb17d0e92e4ef2c, type: 3}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
