@@ -25,6 +25,15 @@ public class RoomiesRegressionTests
     private static T Value<T>(object target, string name) => ((NetworkVariable<T>)Field(target, name)).Value;
     private static void SetValue<T>(object target, string name, T value) => ((NetworkVariable<T>)Field(target, name)).Value = value;
 
+    [TestCase(-120, "-¥120")]
+    [TestCase(0, "¥0")]
+    [TestCase(750, "¥750")]
+    public void DayResultPutsSignBeforeCurrency(int value, string expected)
+    {
+        var format = GameType("DayResultUI").GetMethod("FormatAmount", BindingFlags.NonPublic | BindingFlags.Static);
+        Assert.That(format.Invoke(null, new object[] { value }), Is.EqualTo(expected));
+    }
+
     private GameObject NewObject(string name)
     {
         var go = new GameObject("RoomiesTest_" + name);

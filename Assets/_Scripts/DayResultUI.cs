@@ -207,7 +207,7 @@ public class DayResultUI : MonoBehaviour
             nameRt.sizeDelta = new Vector2(480f, 0f);
 
             // --- 金額（右） ---
-            var amountLabel = UITheme.Label(rowGo.transform, "Amount", $"¥{amt:N0}",
+            var amountLabel = UITheme.Label(rowGo.transform, "Amount", FormatAmount(amt),
                 44f, amt < 0 ? UITheme.Red : UITheme.Lime,
                 TextAlignmentOptions.Right, bold: true);
             amountLabel.textWrappingMode = TextWrappingModes.NoWrap;
@@ -242,6 +242,9 @@ public class DayResultUI : MonoBehaviour
         }
     }
 
+    private static string FormatAmount(int amount) =>
+        amount < 0 ? $"-¥{-(long)amount:N0}" : $"¥{amount:N0}";
+
     private const float CountTime = RevealGap * .8f;
 
     private IEnumerator RevealRow(RectTransform row, TMP_Text amount, int value)
@@ -249,18 +252,18 @@ public class DayResultUI : MonoBehaviour
         row.gameObject.SetActive(true);
         GameAudio.Play("pc/click", tallyVolume);
         int last = 0;
-        amount.text = "¥0";
+        amount.text = FormatAmount(0);
         for (float t = 0; t < CountTime; t += Time.deltaTime)
         {
             float p = t / CountTime;
             float ease = 1f - Mathf.Pow(1f - p, 3);
             int shown = (int)(value * (double)ease);
-            if (last != shown) amount.text = $"¥{shown:N0}";
+            if (last != shown) amount.text = FormatAmount(shown);
             last = shown;
             row.localScale = Vector3.one * (.88f + .12f * ease + .06f * Mathf.Sin(p * Mathf.PI));
             yield return null;
         }
-        amount.text = $"¥{value:N0}";
+        amount.text = FormatAmount(value);
         row.localScale = Vector3.one;
         if (value > 0) GameAudio.Play("store/coins", tallyVolume, .04f);
     }
