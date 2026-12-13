@@ -89,8 +89,8 @@ internal static partial class RoomiesTownRebuild
         Col(t, "Deck collider", new Vector3(0, (FbUnder + FbTop) / 2, (L - FbGirder) / 2), Quaternion.identity, new Vector3(gw * 2, FbTop - FbUnder, L + FbGirder));
         // 手すり：西は南の踊り場（階段の口）をあける、東は北の踊り場（スロープの口）をあける、南の端はふさぐ。北の端は階段へ続く
         float rx = FbHalf + FbGirder / 2;
-        FbRail(t, new Vector3(-rx, FbTop, land), new Vector3(-rx, FbTop, L));
-        FbRail(t, new Vector3(rx, FbTop, 0), new Vector3(rx, FbTop, L - land));
+        FbRail(t, new Vector3(-rx, FbTop, land), new Vector3(-rx, FbTop, L), deckSide: true);
+        FbRail(t, new Vector3(rx, FbTop, 0), new Vector3(rx, FbTop, L - land), deckSide: true);
         FbRail(t, new Vector3(-rx, FbTop, -FbGirder / 2), new Vector3(rx, FbTop, -FbGirder / 2));
         // 階段とスロープの口に点字ブロック
         Box(t, "Tactile strip", -FbHalf + .05f, -FbHalf + .35f, FbTop, FbTop + .015f, .1f, land - .1f, Mat("tactile_yellow"));
@@ -164,7 +164,7 @@ internal static partial class RoomiesTownRebuild
     }
 
     /// <summary>手すり：a から b（柵の足元の線）へ、縦の柵を FbBarStep 以下の間隔で立て、上に手すり。当たり判定は柵ごと（手すりの高さまで）と、その上の見えない板。</summary>
-    static void FbRail(Transform t, Vector3 a, Vector3 b)
+    static void FbRail(Transform t, Vector3 a, Vector3 b, bool deckSide = false)
     {
         var white = Mat("frame_h_white");
         float flat = new Vector2(b.x - a.x, b.z - a.z).magnitude;
@@ -173,13 +173,22 @@ internal static partial class RoomiesTownRebuild
         {
             var p = Vector3.Lerp(a, b, i / (float)n);
             float c = (i == 0 || i == n) ? .045f : .025f;
-            Box(t, i == 0 || i == n ? "Rail post" : "Rail bar", p.x - c, p.x + c, p.y, p.y + FbRailH, p.z - c, p.z + c, white);
+            // BridgeFinish supplies the visible span. The original collision line stays continuous.
+            if (!deckSide || Mathf.Abs(p.z - FbLandOut) > FbLandIn + .001f)
+                Box(t, i == 0 || i == n ? "Rail post" : "Rail bar", p.x - c, p.x + c, p.y, p.y + FbRailH, p.z - c, p.z + c, white);
             Col(t, "Rail bar collider", new Vector3(p.x, p.y + (FbRailH + .05f) / 2 - .05f, p.z), Quaternion.identity, new Vector3(.08f, FbRailH + .15f, .08f));
         }
         // 手すりから上の見えない板（坂でも上下の幅が同じになるよう、傾きの分だけ厚さを縮める）
         var rot = Quaternion.LookRotation(b - a, Vector3.up);
         float cos = flat / Mathf.Max(.001f, (b - a).magnitude), gh = FbGuardH - FbRailH;
         Col(t, "Rail guard collider", (a + b) / 2 + Vector3.up * (FbRailH + gh / 2), rot, new Vector3(.08f, gh * cos, (b - a).magnitude + .08f));
+        if (deckSide)
+        {
+            // Only the landing extends past the teal rail. Connect its grip to the new end.
+            var joint = new Vector3(Mathf.Sign(a.x) * .924f, FbTop, FbLandOut - Mathf.Sign(a.x) * FbLandIn);
+            if (a.x < 0) a = joint;
+            else b = joint;
+        }
         var up = Vector3.up * FbRailH;
         Beam(t, "Handrail", a + up, b + up, .07f, .06f, white);
         Beam(t, "Handrail base", a + Vector3.up * .02f, b + Vector3.up * .02f, .1f, .04f, Mat("frame_house"));
