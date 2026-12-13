@@ -464,9 +464,13 @@ public class LobbyUIManager : MonoBehaviour
         label.textWrappingMode = TextWrappingModes.NoWrap;
         label.raycastTarget = false;
 
-        // 長すぎる名前は札を押し広げてしまうので、幅を切って末尾を省略する。
-        const float nameWidthLimit = 230f;
+        // 長い名前は札を少し広げ（上限 360px）、それでも入らなければ文字を縮めて収める（26→16pt）。
+        // 「…」で切るのは 16pt でも入らないときだけ（2026/12/14。前は 230px で切っていた）
+        const float nameWidthLimit = 360f;
         float nameWidth = Mathf.Min(label.GetPreferredValues(displayName).x, nameWidthLimit);
+        label.enableAutoSizing = true;
+        label.fontSizeMin = 16f;
+        label.fontSizeMax = 26f;
         label.overflowMode = TextOverflowModes.Ellipsis;
 
         var nameRt = label.rectTransform;

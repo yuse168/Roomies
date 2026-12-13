@@ -243,6 +243,9 @@ public class PlayerEarningListUI : MonoBehaviour
         nameLabel.color     = isSelf ? UITheme.Sun : Color.white;
         nameLabel.alignment = TextAlignmentOptions.Left;
         nameLabel.textWrappingMode = TextWrappingModes.NoWrap;
+        nameLabel.enableAutoSizing = true;   // 長い名前は縮めて収める（2026/12/14）
+        nameLabel.fontSizeMin = 15f;
+        nameLabel.fontSizeMax = 26f;
         nameLabel.overflowMode = TextOverflowModes.Ellipsis;
 
         // --- 金額 ---

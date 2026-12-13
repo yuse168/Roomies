@@ -418,12 +418,16 @@ public class RoomiesRegressionTests
     public void SteamNameTruncationDoesNotSplitEmoji()
     {
         var truncate = GameType("PlayerNameDisplay").GetMethod("TruncateForFixedString", BindingFlags.Static | BindingFlags.NonPublic);
-        string fits = new string('あ', 8) + "😀x";
+        // 上限は FixedString128Bytes の 125 バイト（2026/12/14 に 29 バイトから広げた。Steam の名前 32 文字が日本語でも入る）
+        string fits = new string('あ', 40) + "😀x";
         Assert.That(truncate.Invoke(null, new object[] { fits }), Is.EqualTo(fits));
-        string tooLong = new string('あ', 9) + "😀";
+        string tooLong = new string('あ', 41) + "😀";
         string result = (string)truncate.Invoke(null, new object[] { tooLong });
-        Assert.That(result, Is.EqualTo(new string('あ', 9)));
-        Assert.That(System.Text.Encoding.UTF8.GetByteCount(result), Is.LessThanOrEqualTo(29));
+        Assert.That(result, Is.EqualTo(new string('あ', 41)));
+        Assert.That(System.Text.Encoding.UTF8.GetByteCount(result), Is.LessThanOrEqualTo(125));
+        // Steam の名前の最大（32 文字）は日本語でも切らない
+        string steamMax = new string('あ', 32);
+        Assert.That(truncate.Invoke(null, new object[] { steamMax }), Is.EqualTo(steamMax));
     }
 
     [Test]

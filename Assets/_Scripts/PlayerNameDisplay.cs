@@ -24,7 +24,8 @@ public class PlayerNameDisplay : NetworkBehaviour
     public Transform nameCanvasTransform;
     public TextMeshProUGUI nameText;
 
-    private NetworkVariable<FixedString32Bytes> playerName = new NetworkVariable<FixedString32Bytes>(
+    // Steam の名前は最大 32 文字。日本語でも切れないよう 128 バイト（UTF-8 で 125 バイトまで）にする（2026/12/14。前は 29 バイト＝約 9 文字で切れていた）
+    private NetworkVariable<FixedString128Bytes> playerName = new NetworkVariable<FixedString128Bytes>(
         "Player",
         NetworkVariableReadPermission.Everyone,
         NetworkVariableWritePermission.Server
@@ -107,11 +108,11 @@ public class PlayerNameDisplay : NetworkBehaviour
         ServerPlayerNamed?.Invoke(this);
     }
 
-    // FixedString32Bytes（UTF-8で最大29バイト）に収まるよう安全に切り詰める。
+    // FixedString128Bytes（UTF-8で最大125バイト）に収まるよう安全に切り詰める。
     // 日本語名はマルチバイトなので文字数ではなくバイト数で判定する。
     private static string TruncateForFixedString(string s)
     {
-        const int maxBytes = 29;
+        const int maxBytes = 125;
         var sb = new System.Text.StringBuilder();
         int bytes = 0;
         var elements = System.Globalization.StringInfo.GetTextElementEnumerator(s);
@@ -132,7 +133,7 @@ public class PlayerNameDisplay : NetworkBehaviour
         characterColorIndex.OnValueChanged -= OnColorChanged;
     }
 
-    private void OnNameChanged(FixedString32Bytes oldName, FixedString32Bytes newName)
+    private void OnNameChanged(FixedString128Bytes oldName, FixedString128Bytes newName)
     {
         UpdateNameText(newName.ToString());
     }

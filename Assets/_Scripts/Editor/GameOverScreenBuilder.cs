@@ -259,7 +259,7 @@ internal static class GameOverScreenBuilder
         v.offsetMin = new Vector2(300f, 0f); v.offsetMax = new Vector2(-28f, 0f);
         value.alignment = TextAlignmentOptions.MidlineRight;
         value.enableAutoSizing = true;     // 名前が長い・同点で何人も並ぶときは縮める
-        value.fontSizeMin = 20f;
+        value.fontSizeMin = RoomiesRoomFixes.LongNameMinFont;   // 32 文字の名前も入るように（2026/12/14。前は 20）
         value.fontSizeMax = 36f;
         value.textWrappingMode = TextWrappingModes.NoWrap;
         value.overflowMode = TextOverflowModes.Ellipsis;
