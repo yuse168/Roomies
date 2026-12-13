@@ -108,6 +108,11 @@ void RoomiesInteriorVaried_float(float4 UV, float3 ViewTS, float4 Room, float4 L
     float lim = 4.0 * max(length(wx), length(wy)) + 1e-6;
     if (length(gx) > lim) gx = wx;
     if (length(gy) > lim) gy = wy;
+
+    // Minimum footprint in room UV, keeping the larger derivatives at distance.
+    float haze = .009 + .003 * seed;
+    if (dot(gx,gx) < haze*haze) gx = float2(haze,0);
+    if (dot(gy,gy) < haze*haze) gy = float2(0,haze);
     // ---- 明かり（消灯の判定と、窓ごとの電球の色・明るさ）
     float night = saturate(_RoomiesNightAmount);
     float4 ratios = lerp(_OffRatioDay, _OffRatioNight, night);
@@ -167,6 +172,17 @@ void RoomiesInteriorVaried_float(float4 UV, float3 ViewTS, float4 Room, float4 L
         BaseColor = lerp(BaseColor, ov.rgb * _CurtainAlbedo * offCol, a);
         Emission = lerp(Emission, ov.rgb * _OverlayGlow * lightCol * on, a);
     }
+
+    // Dust gathers at the seal. The sky reflection moves with the viewer.
+    float2 edgeUV = min(uv, 1 - uv);
+    float dust = 1 - smoothstep(0, .085, min(edgeUV.x, edgeUV.y));
+    float streak = sin(uv.x * 83 + seed * 17 + sin(uv.y * 4));
+    float fresnel = pow(1 - saturate(abs(d.z)), 4);
+    float sky = smoothstep(-.38, .22, -d.y + .15 * d.x);
+    float3 glass = lerp(float3(.045,.065,.09),float3(.42,.59,.75),sky);
+    float veil = saturate(.17 + .38*fresnel + dust*(.14+.04*streak));
+    BaseColor = lerp(BaseColor,glass,veil);
+    Emission = Emission * (1 - veil) + glass * veil * lerp(.46,.055,saturate(_RoomiesNightAmount));
 }
 
 #endif
