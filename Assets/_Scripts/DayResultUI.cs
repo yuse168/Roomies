@@ -19,7 +19,8 @@ public class DayResultUI : MonoBehaviour
     [SerializeField] private RectTransform   listRoot;
 
     [SerializeField] private TextMeshProUGUI title;
-    private readonly List<GameObject> rows = new List<GameObject>();
+    private readonly List<(RectTransform plate, TMP_Text amount, int value)> rows = new();
+    [SerializeField, Range(0f, 1f)] private float tallyVolume = .55f;
 
     // タイミング
     private const float FadeIn      = 0.4f;
@@ -122,8 +123,9 @@ public class DayResultUI : MonoBehaviour
         // 上位から1つずつドン！
         for (int i = 0; i < rows.Count; i++)
         {
-            yield return RevealRow(rows[i].GetComponent<RectTransform>());
-            yield return new WaitForSeconds(RevealGap);
+            var entry = rows[i];
+            yield return RevealRow(entry.plate, entry.amount, entry.value);
+            yield return new WaitForSeconds(RevealGap - CountTime);
         }
 
         yield return new WaitForSeconds(HoldAfter);
@@ -217,7 +219,7 @@ public class DayResultUI : MonoBehaviour
             amountRt.sizeDelta = new Vector2(300f, 0f);
 
             rowGo.SetActive(false);
-            rows.Add(rowGo);
+            rows.Add((rrt, amountLabel, amt));
         }
     }
 
@@ -240,24 +242,32 @@ public class DayResultUI : MonoBehaviour
         }
     }
 
-    private IEnumerator RevealRow(RectTransform row)
+    private const float CountTime = RevealGap * .8f;
+
+    private IEnumerator RevealRow(RectTransform row, TMP_Text amount, int value)
     {
         row.gameObject.SetActive(true);
-        // ドン！＝大きめから等倍へ一気に
-        float t = 0f, dur = 0.22f;
-        while (t < dur)
+        GameAudio.Play("pc/click", tallyVolume);
+        int last = 0;
+        amount.text = "¥0";
+        for (float t = 0; t < CountTime; t += Time.deltaTime)
         {
-            t += Time.deltaTime;
-            float s = Mathf.Lerp(1.6f, 1f, t / dur);
-            row.localScale = new Vector3(s, s, 1f);
+            float p = t / CountTime;
+            float ease = 1f - Mathf.Pow(1f - p, 3);
+            int shown = (int)(value * (double)ease);
+            if (last != shown) amount.text = $"¥{shown:N0}";
+            last = shown;
+            row.localScale = Vector3.one * (.88f + .12f * ease + .06f * Mathf.Sin(p * Mathf.PI));
             yield return null;
         }
+        amount.text = $"¥{value:N0}";
         row.localScale = Vector3.one;
+        if (value > 0) GameAudio.Play("store/coins", tallyVolume, .04f);
     }
 
     private void ClearRows()
     {
-        foreach (var r in rows) if (r != null) Destroy(r);
+        foreach (var r in rows) if (r.plate != null) Destroy(r.plate.gameObject);
         rows.Clear();
     }
 

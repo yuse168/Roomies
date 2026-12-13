@@ -116,7 +116,7 @@ public class DayTransitionUI : MonoBehaviour
     /// <summary>「○日目」演出を再生する。</summary>
     public void Play(int day)
     {
-        if (dayLabel != null) dayLabel.text = $"{day}日目";
+        if (dayLabel != null) dayLabel.text = $"<color=#{ColorUtility.ToHtmlStringRGB(UITheme.Sun)}>{day}</color>日目";
         StopAllCoroutines();
         StartCoroutine(PlayRoutine());
     }
@@ -139,7 +139,13 @@ public class DayTransitionUI : MonoBehaviour
         {
             t += Time.deltaTime;
             float p = Mathf.Clamp01(t / dur);
-            group.alpha = Mathf.Lerp(from, to, p);
+            group.alpha = Mathf.SmoothStep(from, to, p);
+            if (subLabel != null)
+            {
+                float reveal = to > from ? Mathf.InverseLerp(.35f, .88f, p) : 1f;
+                subLabel.maxVisibleCharacters = Mathf.CeilToInt(subLabel.text.Length * reveal);
+                subLabel.rectTransform.localScale = Vector3.one * Mathf.SmoothStep(.86f, 1f, reveal);
+            }
             if (to > from && dayLabel != null)
             {
                 float eased = 1f - Mathf.Pow(1f - p, 3f);
