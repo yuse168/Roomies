@@ -38,6 +38,8 @@ public sealed class MansionJob : HomeAppliance
     private readonly NetworkVariable<int> lostValue = new(0);
     private readonly HashSet<ulong> ready = new();
     private readonly Dictionary<ulong, Vector3> returnPositions = new();
+    // 出発したときの向き。帰ったときに同じ向きで立たせる（前は 0 度＝町の壁の方を向いて着いていた。2026/12/14）
+    private readonly Dictionary<ulong, float> returnYaws = new();
     private int voteDay = -1;
     private int previousUsedDay = -1;
     private int trashValue;
@@ -52,6 +54,18 @@ public sealed class MansionJob : HomeAppliance
     public string Status => phase.Value == 0 && NetworkManager != null && NetworkManager.ServerTime.Time < resultUntil.Value ? result.Value.ToString() : phase.Value == 0 ? (Available ? $"片付けバイト {readyCount.Value}/{totalCount.Value}（{KindLabel}）" : "片付けバイト：本日の受付終了／依頼待ち") :
         phase.Value == 1 ? "片付けバイト：館を準備中…" : phase.Value == 3 ? "片付けバイト：帰宅中…" :
         $"片付けバイト（{KindLabel}） 残り {Mathf.Max(0, Mathf.CeilToInt((float)(deadline.Value - NetworkManager.ServerTime.Time)))}秒\n帰る {readyCount.Value}/{totalCount.Value}  積荷 ¥{loadedValue.Value:N0}  損傷 ¥{lostValue.Value:N0}";
+    // 画面の表示（MansionJobUI）用
+    public byte Phase => phase.Value;
+    public bool IsRuined => kind.Value == MansionKind.Ruined;
+    public string KindName => KindLabel;
+    public int LoadedValue => loadedValue.Value;
+    public int LostValue => lostValue.Value;
+    public int ReadyCount => readyCount.Value;
+    public int TotalCount => totalCount.Value;
+    public float SecondsLeft => NetworkManager == null ? 0f : Mathf.Max(0f, (float)(deadline.Value - NetworkManager.ServerTime.Time));
+    public float SecondsTotal => Mathf.Max(10, GameBalance.Current.mansionJobSeconds);
+    public bool ShowingResult => phase.Value == 0 && NetworkManager != null && NetworkManager.ServerTime.Time < resultUntil.Value;
+    public string ResultText => result.Value.ToString();
     public override string Label => "片付けバイトに参加／取り消し";
     public override bool CanInteract() => IsSpawned && phase.Value == 0 && Available;
     public override void Interact() => VoteRpc(false);
@@ -76,7 +90,7 @@ public sealed class MansionJob : HomeAppliance
         StopAllCoroutines();
         if (Instance == this) Instance = null;
     }
-    private void Disconnected(ulong id) { ready.Remove(id); returnPositions.Remove(id); }
+    private void Disconnected(ulong id) { ready.Remove(id); returnPositions.Remove(id); returnYaws.Remove(id); }
     private bool NearEntrance(ulong sender) =>
         ServerIsNear(sender) || (MansionOffice.Instance != null && MansionOffice.Instance.NearCounter(sender));
 
@@ -144,9 +158,13 @@ public sealed class MansionJob : HomeAppliance
             return;
         }
         phase.Value = 1;
-        ready.Clear(); returnPositions.Clear(); trashValue = 0; loadedValue.Value = 0; lostValue.Value = 0;
+        ready.Clear(); returnPositions.Clear(); returnYaws.Clear(); trashValue = 0; loadedValue.Value = 0; lostValue.Value = 0;
         foreach (var client in NetworkManager.ConnectedClientsList)
-            if (client.PlayerObject != null) returnPositions[client.ClientId] = client.PlayerObject.transform.position;
+            if (client.PlayerObject != null)
+            {
+                returnPositions[client.ClientId] = client.PlayerObject.transform.position;
+                returnYaws[client.ClientId] = client.PlayerObject.transform.eulerAngles.y;
+            }
     }
     private void SceneChanged(SceneEvent e)
     {
@@ -165,6 +183,7 @@ public sealed class MansionJob : HomeAppliance
             phase.Value = 2;
             ReleaseCarriedItems();
             foreach (var client in NetworkManager.ConnectedClientsList) MoveToMansion(client.ClientId);
+            Announce($"{KindLabel}に到着", "お宝はトラックの荷台へ。ゴミはゴミ捨て場へ。\n全員が帰りのベルを鳴らすか、時間が来ると町へ帰ります。", NightEventManager.StyleInfo);
         }
         else if (e.SceneEventType == SceneEventType.SynchronizeComplete && Working) MoveToMansion(e.ClientId);
         else if (e.SceneEventType == SceneEventType.UnloadEventCompleted && e.SceneName == mansionScene)
@@ -228,7 +247,8 @@ public sealed class MansionJob : HomeAppliance
             if (c.PlayerObject == null) continue;
             c.PlayerObject.GetComponent<PlayerInteract>()?.HeldObject?.ServerRelease();
             Vector3 p = returnPositions.TryGetValue(c.ClientId, out var saved) ? saved : returnAnchor != null ? returnAnchor.position : transform.position + Vector3.right * 2;
-            c.PlayerObject.GetComponent<PlayerSpawnSync>()?.ServerTeleport(p, 0);
+            float yaw = returnYaws.TryGetValue(c.ClientId, out var savedYaw) ? savedYaw : returnAnchor != null ? returnAnchor.eulerAngles.y : transform.eulerAngles.y;
+            c.PlayerObject.GetComponent<PlayerSpawnSync>()?.ServerTeleport(p, yaw);
         }
     }
     private bool EveryoneArrived()

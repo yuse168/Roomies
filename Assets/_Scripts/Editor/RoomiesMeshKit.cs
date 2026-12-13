@@ -46,10 +46,12 @@ internal sealed class MeshKit
         Vector3 h = size * .5f;
         float r = Mathf.Max(0f, Mathf.Min(radius, Mathf.Min(h.x, Mathf.Min(h.y, h.z)) * .95f));
         seg = Mathf.Max(1, seg);
+        if (r <= .0005f) seg = 0;   // 角を丸めない箱は、面ごとに 4 点だけ（頂点を減らす）
         Push(center, rotation ?? Quaternion.identity);
         // 軸ごとの区切り：端の丸み（seg 段）を両側に
         float[] Steps(float half)
         {
+            if (seg == 0) return new[] { -half, half };
             var list = new List<float>();
             for (int k = 0; k <= seg; k++) { float a = Mathf.PI * .5f * k / seg; list.Add(-half + r - r * Mathf.Cos(a)); }
             for (int k = seg; k >= 0; k--) { float a = Mathf.PI * .5f * k / seg; list.Add(half - r + r * Mathf.Cos(a)); }
@@ -251,6 +253,21 @@ internal sealed class MeshKit
         mesh.SetVertices(v); mesh.SetNormals(n); mesh.SetUVs(0, uv);
         mesh.subMeshCount = materialCount;
         for (int i = 0; i < materialCount; i++) mesh.SetTriangles(i < subs.Count ? subs[i] : new List<int>(), i);
+        mesh.RecalculateBounds();
+        mesh.RecalculateTangents();
+        return mesh;
+    }
+
+    /// <summary>使った素材だけのサブメッシュにする（館のように素材の多い組で、空の描画を作らない）。used は元の素材の番号。</summary>
+    public Mesh ToCompactMesh(string name, out int[] used)
+    {
+        var keep = new List<int>();
+        for (int i = 0; i < subs.Count; i++) if (subs[i].Count > 0) keep.Add(i);
+        used = keep.ToArray();
+        var mesh = new Mesh { name = name, indexFormat = v.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
+        mesh.SetVertices(v); mesh.SetNormals(n); mesh.SetUVs(0, uv);
+        mesh.subMeshCount = keep.Count;
+        for (int i = 0; i < keep.Count; i++) mesh.SetTriangles(subs[keep[i]], i);
         mesh.RecalculateBounds();
         mesh.RecalculateTangents();
         return mesh;
