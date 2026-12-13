@@ -52,6 +52,54 @@ public class CarryableObject : NetworkBehaviour
 
     public bool IsHeld => isHeld.Value;
 
+    // ---- 手で持つ見え方（2026/12/14）----
+    // ハンマーや宝箱は、画面の正面に浮かせず、右下に手で持っているように見せる。
+    // ほかの人には、持っている人の右手のあたりに見える（ルートの位置がそこへ動く）。
+    // 持っている人の画面では、見た目（heldVisual）を毎フレーム手元に固定して、ネットワークの遅れを見せない。
+    [Header("手で持つ見え方（右下に持つ物だけ）")]
+    [SerializeField] private bool handHold;
+    [Tooltip("カメラから見た手元の位置（右・上・前、m）。前は 0.35 以上（カメラの近くの切り取りより前）")]
+    [SerializeField] private Vector3 handOffset = new Vector3(.36f, -.34f, .78f);
+    [Tooltip("手元での向き（カメラの向きからの回転）")]
+    [SerializeField] private Vector3 handEuler = new Vector3(8f, -18f, 0f);
+    [Tooltip("手元に固定する見た目（ふつうは子の Visual）。空なら Visual を探す")]
+    [SerializeField] private Transform heldVisual;
+    private Vector3 visualRestPosition;
+    private Quaternion visualRestRotation = Quaternion.identity;
+    private bool visualMoved;
+
+    public bool HandHold => handHold;
+    public Vector3 HandOffset => handOffset;
+    public Quaternion HandRotation => Quaternion.Euler(handEuler);
+
+    private void CacheHeldVisual()
+    {
+        if (heldVisual == null) heldVisual = transform.Find("Visual");
+        if (heldVisual != null && !visualMoved)
+        {
+            visualRestPosition = heldVisual.localPosition;
+            visualRestRotation = heldVisual.localRotation;
+        }
+    }
+
+    /// <summary>持っている人の画面だけ：見た目を手元に固定する（PlayerInteract が毎フレームの最後に呼ぶ）。</summary>
+    public void ApplyLocalHandPose(Vector3 position, Quaternion rotation)
+    {
+        CacheHeldVisual();
+        if (heldVisual == null) return;
+        visualMoved = true;
+        heldVisual.SetPositionAndRotation(position + rotation * visualRestPosition, rotation * visualRestRotation);
+    }
+
+    /// <summary>手元への固定をやめて、見た目を元の位置に戻す。</summary>
+    public void ClearLocalHandPose()
+    {
+        if (!visualMoved || heldVisual == null) return;
+        heldVisual.localPosition = visualRestPosition;
+        heldVisual.localRotation = visualRestRotation;
+        visualMoved = false;
+    }
+
     /// <summary>
     /// 最後に持った人の ClientId（サーバーだけが持つ。まだ誰も持っていなければ ulong.MaxValue）。
     /// 配達トラックが「誰が積んだか」を個人の稼ぎに記録するのに使う。

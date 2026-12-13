@@ -309,6 +309,10 @@ MonoBehaviour:
   serverPickupDistance: 4
   serverMaxHeldDistance: 4.5
   holderDisconnectCheckInterval: 0.5
+  handHold: 1
+  handOffset: {x: 0.44, y: -0.4, z: 0.72}
+  handEuler: {x: -8, y: -10, z: -14}
+  heldVisual: {fileID: 5502004372686874293}
   impactMinSpeed: 10000
   impactLoudSpeed: 7
   impactCooldown: 0.18
@@ -332,4 +336,4 @@ MonoBehaviour:
   upwardSpeed: 1
   targetProtection: 1.5
   swingDuration: 0.3
-  visual: {fileID: 5502004372686874293}
+  visual: {fileID: 2832751445447172517}
