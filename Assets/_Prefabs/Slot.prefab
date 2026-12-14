@@ -201,7 +201,39 @@ Transform:
   - {fileID: 8924496902480816668}
   - {fileID: 5882608691332004656}
   - {fileID: 6781804762520290770}
+  - {fileID: 1629846207856032417}
   m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &3187284169053841264
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1629846207856032417}
+  m_Layer: 0
+  m_Name: Anchor_WinEffect
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1629846207856032417
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3187284169053841264}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 5481766150674181421}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &4164701099758512665
 MonoBehaviour:
@@ -396,9 +428,17 @@ MonoBehaviour:
   coinOrigin: {x: 0, y: -330}
   coinSpeed: 900
   coinGravity: 1500
-  jackpotEffectPrefab: {fileID: 0}
-  jackpotEffectPoint: {fileID: 0}
+  jackpotEffectPrefab: {fileID: 7377039186989309837, guid: 3a5a1b5ba8a13eb44ae1480d8d19b98d, type: 3}
+  jackpotEffectPoint: {fileID: 1629846207856032417}
   jackpotEffectLifetime: 5
+  crownEffectPrefab: {fileID: 1192250930063464334, guid: e91e407cc06f74147a93735b7bf04d08, type: 3}
+  crownEffectLifetime: 4
+  barEffectPrefab: {fileID: 4791741846643423845, guid: 5e0760dbde1812043973de34df90c5fb, type: 3}
+  barEffectLifetime: 4
+  bellEffectPrefab: {fileID: 480860513436397014, guid: 08e576eff206ab143b81a45ec25f75da, type: 3}
+  bellEffectLifetime: 4
+  cherryEffectPrefab: {fileID: 9112030732600719984, guid: e81fcda8fc590344e8c16ec4f2570ef7, type: 3}
+  cherryEffectLifetime: 4
   missEffectPrefab: {fileID: 8812636394107491028, guid: 8036556bb38f1c247946fac60fd373a1, type: 3}
   missEffectLifetime: 1
   winCounter: {fileID: 6109220546679044815}
